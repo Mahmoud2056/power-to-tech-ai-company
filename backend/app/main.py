@@ -62,6 +62,7 @@ from .services.finance import (
     record_ledger_entry,
 )
 from .services.seed_real_data import seed_all_company_data
+from .services.standup import build_standup_meeting
 from .services.tenants import (
     create_tenant_workspace,
     get_tenant_workspace,
@@ -108,9 +109,12 @@ def create_app(db_path: str | None = None, seed: bool = True, enable_live_loop: 
     BRAND_DIR.mkdir(parents=True, exist_ok=True)
     (VIDEO_DIR / "renders").mkdir(parents=True, exist_ok=True)
     WEB_DASH_DIR = BASE_DIR / "web_dashboard"
+    STANDUP_M4A_DIR = BASE_DIR / "standup_audio/m4a"
+    STANDUP_M4A_DIR.mkdir(parents=True, exist_ok=True)
     app.mount("/demos", StaticFiles(directory=str(DEMOS_DIR)), name="demos")
     app.mount("/static/brand", StaticFiles(directory=str(BRAND_DIR)), name="brand")
     app.mount("/static/videos", StaticFiles(directory=str(VIDEO_DIR / "renders")), name="videos")
+    app.mount("/static/standup", StaticFiles(directory=str(STANDUP_M4A_DIR)), name="standup")
     if WEB_DASH_DIR.exists():
         app.mount("/app", StaticFiles(directory=str(WEB_DASH_DIR), html=True), name="dashboard")
 
@@ -639,6 +643,11 @@ def create_app(db_path: str | None = None, seed: bool = True, enable_live_loop: 
                 "enabled": get_control(conn, "daily_schedule_enabled", "true").lower() == "true",
                 "slots": DAILY_CAIRO_SCHEDULE,
             }
+
+    @app.get("/api/standup")
+    def api_standup() -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            return build_standup_meeting(conn)
 
     @app.post("/api/schedule/run/{time_cairo}")
     def api_run_schedule_slot(time_cairo: str) -> dict[str, Any]:

@@ -15,13 +15,16 @@ if EDGE.exists():
     shutil.rmtree(EDGE)
 (FUNCS / "api").mkdir(parents=True, exist_ok=True)
 (EDGE / "static/brand").mkdir(parents=True, exist_ok=True)
+(EDGE / "static/standup").mkdir(parents=True, exist_ok=True)
 
-# 1. Copy compiled Flutter Web Control Center (/app/), Demos (/demos/), Brand Kit (/static/brand/)
+# 1. Copy compiled Flutter Web Control Center (/app/), Demos (/demos/), Brand Kit (/static/brand/), Standup Audio (/static/standup/)
 shutil.copytree(BASE / "web_dashboard", EDGE / "app")
 shutil.copytree(BASE / "demos", EDGE / "demos")
 for img in (BASE / "brand").glob("*"):
     if img.is_file() and img.stat().st_size < 10 * 1024 * 1024:
         shutil.copy2(img, EDGE / "static/brand" / img.name)
+for aud in (BASE / "standup_audio/m4a").glob("*.m4a"):
+    shutil.copy2(aud, EDGE / "static/standup" / aud.name)
 
 # 2. Extract Public Landing HTML from backend/app/main.py into cloudflare_edge/index.html (with direct link to /app/ Control Center!)
 import sys
@@ -30,6 +33,7 @@ from app.main import PUBLIC_LANDING_HTML
 from app.agents.registry import LIGHTWEIGHT_WORKERS
 from app.agents.scheduler import DAILY_CAIRO_SCHEDULE
 from app.config import COMPANY_PROFILE
+from app.services.standup import build_standup_meeting
 
 landing_html = PUBLIC_LANDING_HTML.replace(
     '</section>\n\n    <h2>باقات',
@@ -106,6 +110,7 @@ fb_row = conn.execute("SELECT value_json FROM memories WHERE memory_key='faceboo
 fb_audit = json.loads(fb_row["value_json"]) if fb_row else {}
 fb_audit["relaunch_status"] = "DEPLOYED_LIVE"
 fb_audit["launch_reel_url"] = "https://www.facebook.com/reel/1494829032832089"
+standup_data = build_standup_meeting(conn)
 conn.close()
 
 seed_bundle = {
@@ -124,6 +129,7 @@ seed_bundle = {
     "providers": providers,
     "schedule": DAILY_CAIRO_SCHEDULE,
     "facebook_audit": fb_audit,
+    "standup": standup_data,
 }
 
 (FUNCS / "_data.js").write_text(

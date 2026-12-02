@@ -9,3 +9,6 @@ frontend/build/
 frontend/.dart_tool/
 .DS_Store
 backups/*.tar.gz
+standup_audio/wav/
+video_studio/audio/*.wav
+video_studio/renders/*.mp4

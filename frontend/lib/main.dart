@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'pages/sections_primary.dart';
 import 'pages/sections_secondary.dart';
+import 'pages/standup_meet_section.dart';
 import 'theme.dart';
 
 void main() {
@@ -60,6 +61,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
   List<dynamic> _workspaces = [];
   List<dynamic> _providers = [];
   Map<String, dynamic> _schedule = {};
+  Map<String, dynamic> _standup = {};
 
   static const _quickCommands = [
     'يا عمر، عايز خطة تحقق عشرة آلاف جنيه الشهر ده.',
@@ -72,7 +74,8 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
   ];
 
   static const _navItems = [
-    (Icons.dashboard_rounded, 'النظرة التنفيذية'),
+    (Icons.dashboard_rounded, 'الرصد التنفيذي'),
+    (Icons.video_call_rounded, 'Standup (Meet)'),
     (Icons.groups_rounded, 'المكتب (30 موظف)'),
     (Icons.hub_rounded, 'تواصل الوكلاء'),
     (Icons.handshake_rounded, 'المبيعات CRM'),
@@ -125,6 +128,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
         _api.fetchWorkspaces(),
         _api.fetchProviders(),
         _api.fetchSchedule(),
+        _api.fetchStandup(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -144,6 +148,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
         _workspaces = results[13] as List<dynamic>;
         _providers = results[14] as List<dynamic>;
         _schedule = results[15] as Map<String, dynamic>;
+        _standup = results[16] as Map<String, dynamic>;
         _loading = false;
       });
     } catch (e) {
@@ -412,22 +417,24 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
       case 0:
         return ExecutiveOverviewSection(overview: _overview);
       case 1:
-        return VirtualOfficeSection(employeesData: _employeesData, api: _api, onRefresh: _loadAll);
+        return StandupMeetSection(standup: _standup, api: _api);
       case 2:
-        return AgentCommsSection(tasks: _tasks, events: _events);
+        return VirtualOfficeSection(employeesData: _employeesData, api: _api, onRefresh: _loadAll);
       case 3:
-        return SalesCrmSection(leads: _leads, outreach: _outreach, demos: _demos, api: _api, onRefresh: _loadAll);
+        return AgentCommsSection(tasks: _tasks, events: _events);
       case 4:
-        return MarketingStudioSection(calendarData: _calendarData, competitors: _competitors, api: _api, onRefresh: _loadAll);
+        return SalesCrmSection(leads: _leads, outreach: _outreach, demos: _demos, api: _api, onRefresh: _loadAll);
       case 5:
-        return FinancialCenterSection(finance: _finance, packages: _packages, api: _api);
+        return MarketingStudioSection(calendarData: _calendarData, competitors: _competitors, api: _api, onRefresh: _loadAll);
       case 6:
-        return ChampionshipSection(competitions: _competitions);
+        return FinancialCenterSection(finance: _finance, packages: _packages, api: _api);
       case 7:
-        return PartnershipsSection(partners: _partners);
+        return ChampionshipSection(competitions: _competitions);
       case 8:
-        return WorkspacesSection(workspaces: _workspaces, api: _api);
+        return PartnershipsSection(partners: _partners);
       case 9:
+        return WorkspacesSection(workspaces: _workspaces, api: _api);
+      case 10:
       default:
         return SettingsScheduleSection(providers: _providers, schedule: _schedule, api: _api, onRefresh: _loadAll);
     }

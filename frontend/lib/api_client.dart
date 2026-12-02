@@ -118,6 +118,9 @@ class PttApiClient {
   Future<Map<String, dynamic>> fetchSchedule() async =>
       Map<String, dynamic>.from(await getJson('/api/schedule'));
 
+  Future<Map<String, dynamic>> fetchStandup() async =>
+      Map<String, dynamic>.from(await getJson('/api/standup'));
+
   Future<Map<String, dynamic>> sendFounderCommand(String commandAr) async =>
       Map<String, dynamic>.from(
         await postJson('/api/founder/command', {'command_ar': commandAr}),
