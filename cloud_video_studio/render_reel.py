@@ -1,39 +1,36 @@
 #!/usr/bin/env python3
 """
-Power To Tech 5.0 — Autonomous 24/7 Cloud Video Studio (EMP-011 Fares + EMP-009 Nour + EMP-010 Yara + EMP-012 Jana)
+Power To Tech 5.0 — Autonomous 24/7 Cinema Cloud Video Studio (EMP-011 Fares + EMP-009 Nour + EMP-010 Yara + EMP-012 Jana)
 Renders broadcast-grade 1080x1920 30fps H.264 Egyptian Arabic marketing Reels 100% on the cloud (GitHub Actions ubuntu-latest, 0 EGP).
-Features:
-  1. Live Gemini 3.5 Flash Lite Egyptian Arabic 4-scene Reel script generator (rotating across our 5 Branded Egyptian Series)
-  2. Natural Egyptian Arabic neural voiceover via edge-tts (ar-EG-SalmaNeural / ar-EG-ShakirNeural, 0 EGP)
-  3. Proper RTL Arabic typography via Pillow + arabic-reshaper + python-bidi (zero broken letters)
-  4. Smooth 30fps Ken Burns motion over Yara's real commercial B-roll photography + subtle copyright-free ambient music bed
-  5. Automatic delivery of the finished 30fps MP4 directly to Founder's Telegram (@PowerToTech5ControlBot)
-     + optional direct upload to Power2Tech Facebook Page via official Meta Graph API v22.0
+
+Key Cinema Upgrades (v5.1):
+  1. 100% FLAWLESS Arabic RTL Typography rendered natively by Google Chrome (HarfBuzz + Google Fonts Cairo Bold/Black)
+     into transparent 1080x1920 PNG overlays — ZERO broken, reversed, or disconnected Arabic characters!
+  2. Full Launch Reel #1 After-Effects visual direction:
+     - Scene 1: Floating realistic iOS/WhatsApp dark-glass missed customer notifications
+     - Scene 2: Glowing golden glass KPI impact card (-60% lost sales)
+     - Scene 3: Sleek iPhone 16 Pro WhatsApp AI Sales Chat mockup
+     - Scene 4: Luxury branded editorial spotlight with Power To Tech emblem & golden CTA bar
+  3. Yara's real commercial B-roll photography with smooth 30fps Ken Burns motion + subtle crossfade transitions
+  4. Real Neural Egyptian Female voiceover (ar-EG-SalmaNeural) + warm copyright-free ambient music bed
+  5. Direct MP4 delivery to Founder's Telegram (@PowerToTech5ControlBot) + optional Facebook Meta Graph v22.0 upload
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
 import datetime
+import html as html_lib
 import json
 import os
 import shutil
 import subprocess
-import sys
-import textwrap
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
-
-try:
-    import arabic_reshaper
-    from bidi.algorithm import get_display
-except ImportError:
-    arabic_reshaper = None
-    get_display = None
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 BROLL_DIR = ROOT / "video_studio" / "broll"
@@ -120,70 +117,12 @@ SERIES_FALLBACKS = [
 ]
 
 
-def shape_ar(text: str) -> str:
-    if not text:
-        return ""
-    if arabic_reshaper and get_display:
-        return get_display(arabic_reshaper.reshape(text))
-    return text
-
-
-def wrap_arabic_lines(text: str, max_chars: int = 26) -> list[str]:
-    words = text.strip().split()
-    lines: list[str] = []
-    cur = ""
-    for w in words:
-        candidate = f"{cur} {w}".strip()
-        if len(candidate) <= max_chars or not cur:
-            cur = candidate
-        else:
-            lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
-    return lines
-
-
-def find_arabic_font(bold: bool = True) -> str:
-    candidates = [
-        "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
-        "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf",
-        "/usr/share/fonts/opentype/noto/NotoSansArabic-Bold.ttf",
-        "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
-        "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-        "/System/Library/Fonts/GeezaPro.ttc",
-    ] if bold else [
-        "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-        "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/System/Library/Fonts/GeezaPro.ttc",
-    ]
-    for c in candidates:
-        if Path(c).exists():
-            return c
-    # Download NotoSansArabic-Bold.ttf as clean fallback if missing
-    dl_path = OUT_DIR / "NotoSansArabic-Bold.ttf"
-    if not dl_path.exists():
-        OUT_DIR.mkdir(parents=True, exist_ok=True)
-        url = "https://github.com/google/fonts/raw/main/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf"
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "PowerToTech-VideoStudio/5.0"})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                dl_path.write_bytes(r.read())
-            return str(dl_path)
-        except Exception:
-            pass
-    return candidates[-1]
-
-
 def generate_script_with_gemini(topic: str) -> dict[str, Any]:
     day_idx = datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday
     fallback = SERIES_FALLBACKS[day_idx % len(SERIES_FALLBACKS)]
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
-        return fallback
+        return dict(fallback, script_source="branded_series_fallback")
 
     prompt = f"""أنت فارس (EMP-011 مدير إنتاج الفيديو) ونور (EMP-009 كاتبة محتوى) في شركة Power To Tech مصر.
 اكتب سكريبت ريلز تسويقي احترافي باللهجة المصرية الطبيعية جداً (مدته 25-32 ثانية) لأصحاب المشاريع الصغيرة في مصر (مطاعم، براندات ملابس، عيادات، متاجر).
@@ -235,15 +174,13 @@ def generate_script_with_gemini(topic: str) -> dict[str, Any]:
     except Exception as e:
         print(f"[WARN] Gemini script fallback triggered: {e}")
 
-    fallback = dict(fallback)
-    fallback["script_source"] = "branded_series_fallback"
-    return fallback
+    return dict(fallback, script_source="branded_series_fallback")
 
 
 async def synthesize_edge_tts(text: str, voice: str, out_mp3: Path) -> None:
     import edge_tts
 
-    communicate = edge_tts.Communicate(text=text, voice=voice, rate="+4%", pitch="+0Hz")
+    communicate = edge_tts.Communicate(text=text, voice=voice, rate="+5%", pitch="+0Hz")
     await communicate.save(str(out_mp3))
 
 
@@ -259,104 +196,247 @@ def probe_duration(path: Path) -> float:
     return max(3.0, float(out))
 
 
-def render_overlay_png(
+def get_logo_data_uri() -> str:
+    if LOGO_PATH.exists():
+        b64 = base64.b64encode(LOGO_PATH.read_bytes()).decode("ascii")
+        return f"data:image/png;base64,{b64}"
+    return ""
+
+
+def build_scene_overlay_html(
     scene: dict[str, Any],
     scene_idx: int,
     total_scenes: int,
     series_name: str,
-    out_png: Path,
-) -> None:
-    W, H = 1080, 1920
-    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
+    logo_uri: str,
+) -> str:
+    e = html_lib.escape
+    badge = e(str(scene.get("badge", "Power To Tech")))
+    headline = e(str(scene.get("headline", "")))
+    voiceover = e(str(scene.get("voiceover", "")))
+    series = e(str(series_name)[:34])
 
-    # Top and bottom dark cinematic gradients for crystal-clear readability
-    for y in range(0, 420):
-        alpha = int(205 * (1 - y / 420) ** 1.3)
-        draw.line([(0, y), (W, y)], fill=(6, 12, 24, alpha))
-    for y in range(1080, H):
-        t = (y - 1080) / (H - 1080)
-        alpha = int(235 * (t ** 1.15))
-        draw.line([(0, y), (W, y)], fill=(6, 12, 24, alpha))
-
-    font_bold = find_arabic_font(bold=True)
-    font_reg = find_arabic_font(bold=False)
-
-    f_brand = ImageFont.truetype(font_bold, 30)
-    f_badge = ImageFont.truetype(font_bold, 34)
-    f_head = ImageFont.truetype(font_bold, 66)
-    f_sub = ImageFont.truetype(font_reg, 42)
-    f_cta = ImageFont.truetype(font_bold, 32)
-
-    # Top bar: Brand logo + Power To Tech header pill
-    draw.rounded_rectangle([54, 72, W - 54, 174], radius=28, fill=(10, 20, 38, 190), outline=(0, 212, 255, 170), width=2)
-    if LOGO_PATH.exists():
-        try:
-            logo = Image.open(LOGO_PATH).convert("RGBA")
-            logo.thumbnail((74, 74), Image.Resampling.LANCZOS)
-            img.paste(logo, (W - 146, 86), logo)
-        except Exception:
-            pass
-    header_txt = shape_ar(f"Power To Tech  •  {series_name[:34]}")
-    draw.text((84, 104), header_txt, font=f_brand, fill=(235, 246, 255, 255))
-
-    # Top progress indicator segments (4 scenes)
-    seg_gap = 14
-    seg_w = (W - 108 - seg_gap * (total_scenes - 1)) // total_scenes
-    for i in range(total_scenes):
-        x0 = 54 + i * (seg_w + seg_gap)
-        fill = (0, 212, 255, 245) if i <= scene_idx else (255, 255, 255, 75)
-        draw.rounded_rectangle([x0, 198, x0 + seg_w, 208], radius=5, fill=fill)
-
-    # Scene badge pill (gold/cyan cyber accent)
-    badge_txt = shape_ar(str(scene.get("badge", "Power To Tech")))
-    bb = draw.textbbox((0, 0), badge_txt, font=f_badge)
-    bw = bb[2] - bb[0]
-    bx1 = W - 64
-    bx0 = max(64, bx1 - bw - 56)
-    draw.rounded_rectangle([bx0, 1140, bx1, 1212], radius=36, fill=(0, 212, 255, 230))
-    draw.text((bx0 + 28, 1152), badge_txt, font=f_badge, fill=(6, 14, 28, 255))
-
-    # Big RTL Arabic Headline
-    head_lines = wrap_arabic_lines(str(scene.get("headline", "")), max_chars=22)[:2]
-    y_cursor = 1244
-    for line in head_lines:
-        shaped = shape_ar(line)
-        lb = draw.textbbox((0, 0), shaped, font=f_head)
-        lw = lb[2] - lb[0]
-        # Subtle shadow
-        draw.text((W - 64 - lw + 3, y_cursor + 3), shaped, font=f_head, fill=(0, 0, 0, 200))
-        draw.text((W - 64 - lw, y_cursor), shaped, font=f_head, fill=(255, 255, 255, 255))
-        y_cursor += 92
-
-    # Burned-in Subtitle Glass Card (Egyptian Arabic voiceover text)
-    sub_lines = wrap_arabic_lines(str(scene.get("voiceover", "")), max_chars=34)[:3]
-    card_top = 1465
-    card_h = max(175, 56 + len(sub_lines) * 60)
-    draw.rounded_rectangle(
-        [54, card_top, W - 54, card_top + card_h],
-        radius=28,
-        fill=(8, 16, 32, 210),
-        outline=(255, 215, 102, 185),
-        width=2,
+    progress_html = "".join(
+        f'<div class="seg {"active" if i <= scene_idx else ""}"></div>'
+        for i in range(total_scenes)
     )
-    sy = card_top + 28
-    for sl in sub_lines:
-        shaped = shape_ar(sl)
-        sb = draw.textbbox((0, 0), shaped, font=f_sub)
-        sw = sb[2] - sb[0]
-        draw.text(((W - sw) // 2, sy), shaped, font=f_sub, fill=(255, 244, 210, 255))
-        sy += 58
 
-    # Bottom persistent CTA bar
-    cta_y = 1768
-    draw.rounded_rectangle([54, cta_y, W - 54, cta_y + 84], radius=42, fill=(245, 184, 65, 240))
-    cta_txt = shape_ar("power-to-tech-ai-company.pages.dev  •  7 أدوات مجانية")
-    cb = draw.textbbox((0, 0), cta_txt, font=f_cta)
-    cw = cb[2] - cb[0]
-    draw.text(((W - cw) // 2, cta_y + 20), cta_txt, font=f_cta, fill=(8, 14, 28, 255))
+    if scene_idx == 0:
+        middle_widget = """
+        <div class="notif-stack">
+          <div class="notif green">
+            <div class="notif-top">WhatsApp • عميل جديد (01:14 ص)</div>
+            <div class="notif-msg">لو سمحت بكام الأوردر وهل فيه توصيل للقاهرة؟</div>
+          </div>
+          <div class="notif red">
+            <div class="notif-top">Messenger • لم يتم الرد منذ 38 دقيقة ❌</div>
+            <div class="notif-msg">مفيش حد بيرد؟ خلاص هطلب من صفحة تانية</div>
+          </div>
+        </div>
+        """
+    elif scene_idx == 1:
+        middle_widget = """
+        <div class="kpi-card">
+          <div class="kpi-big">60% خسارة مبيعات</div>
+          <div class="kpi-sub">بسبب التأخير في الرد على رسائل العملاء بالليل</div>
+        </div>
+        """
+    elif scene_idx == 2:
+        middle_widget = """
+        <div class="iphone">
+          <div class="island"></div>
+          <div class="iphone-hdr">🤖 مساعد Power To Tech • شغال 24/7 ✅</div>
+          <div class="bubble cust">السلام عليكم، بكام العرض والتوصيل لإسكندرية؟</div>
+          <div class="bubble ai">
+            وعليكم السلام! السعر الرسمي جاهز عندنا والتوصيل خلال 24 ساعة — أؤكدلك الأوردر؟ ✅
+            <div class="ai-meta">⚡ تم الرد تلقائياً في ثانيتين</div>
+          </div>
+        </div>
+        """
+    else:
+        logo_big = f'<img class="big-logo" src="{logo_uri}" />' if logo_uri else ""
+        middle_widget = f"""
+        <div class="outro-spotlight">
+          <div class="logo-ring">{logo_big}</div>
+          <div class="outro-tag">POWER TO TECH 5.0 • AI GROWTH STUDIO</div>
+        </div>
+        """
 
-    img.save(out_png)
+    logo_img = f'<img class="hdr-logo" src="{logo_uri}" />' if logo_uri else ""
+    badge_cls = "cyan" if scene_idx % 2 == 0 else "gold"
+
+    return f"""<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&display=swap" rel="stylesheet" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', 'Noto Sans Arabic', sans-serif; }}
+  html, body {{
+    width: 1080px; height: 1920px; overflow: hidden;
+    background: transparent !important;
+    color: #fff; direction: rtl;
+  }}
+  .scrim-top {{
+    position: absolute; top: 0; left: 0; right: 0; height: 430px;
+    background: linear-gradient(180deg, rgba(4,10,22,0.88) 0%, rgba(4,10,22,0.0) 100%);
+  }}
+  .scrim-bot {{
+    position: absolute; bottom: 0; left: 0; right: 0; height: 1040px;
+    background: linear-gradient(180deg, rgba(4,10,22,0.04) 0%, rgba(5,11,24,0.84) 44%, rgba(4,9,18,0.97) 100%);
+  }}
+  .hdr {{
+    position: absolute; top: 68px; left: 52px; right: 52px; height: 106px;
+    border-radius: 28px; background: rgba(7,15,30,0.82);
+    border: 2.5px solid rgba(0,212,255,0.68);
+    display: flex; align-items: center; gap: 18px; padding: 0 24px;
+    box-shadow: 0 12px 34px rgba(0,0,0,0.45);
+  }}
+  .hdr-logo {{ width: 72px; height: 72px; border-radius: 16px; object-fit: contain; }}
+  .hdr-title {{ font-size: 31px; font-weight: 800; color: #eef7ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .progress {{
+    position: absolute; top: 196px; left: 52px; right: 52px;
+    display: flex; gap: 14px;
+  }}
+  .seg {{ flex: 1; height: 10px; border-radius: 6px; background: rgba(255,255,255,0.28); }}
+  .seg.active {{ background: #00d4ff; box-shadow: 0 0 14px rgba(0,212,255,0.75); }}
+
+  /* Scene-specific After Effects Motion Widgets */
+  .notif-stack {{
+    position: absolute; top: 300px; left: 66px; right: 66px;
+    display: flex; flex-direction: column; gap: 26px;
+  }}
+  .notif {{
+    background: rgba(12,18,32,0.88); border-radius: 30px; padding: 26px 32px;
+    box-shadow: 0 18px 46px rgba(0,0,0,0.52);
+  }}
+  .notif.green {{ border: 3px solid rgba(37,211,102,0.85); }}
+  .notif.red {{ border: 3px solid rgba(255,86,112,0.88); }}
+  .notif-top {{ font-size: 29px; font-weight: 800; margin-bottom: 10px; }}
+  .notif.green .notif-top {{ color: #6effa8; }}
+  .notif.red .notif-top {{ color: #ff8a9b; }}
+  .notif-msg {{ font-size: 33px; font-weight: 700; color: #ffffff; line-height: 1.45; }}
+
+  .kpi-card {{
+    position: absolute; top: 340px; left: 78px; right: 78px;
+    background: rgba(8,16,30,0.86); border: 3px solid rgba(245,184,65,0.88);
+    border-radius: 36px; padding: 38px 34px; text-align: center;
+    box-shadow: 0 22px 54px rgba(0,0,0,0.55);
+  }}
+  .kpi-big {{ font-size: 80px; font-weight: 900; color: #ffd766; line-height: 1.25; }}
+  .kpi-sub {{ font-size: 34px; font-weight: 700; color: #e5f0ff; margin-top: 12px; }}
+
+  .iphone {{
+    position: absolute; top: 268px; left: 130px; right: 130px;
+    background: rgba(10,18,32,0.92); border: 5px solid rgba(0,212,255,0.8);
+    border-radius: 50px; padding: 24px 34px 36px;
+    box-shadow: 0 26px 65px rgba(0,0,0,0.62);
+  }}
+  .island {{ width: 176px; height: 26px; border-radius: 13px; background: #03070e; margin: 0 auto 22px; }}
+  .iphone-hdr {{ font-size: 30px; font-weight: 800; color: #7ef0ff; margin-bottom: 24px; }}
+  .bubble {{ border-radius: 26px; padding: 22px 26px; font-size: 30px; font-weight: 700; line-height: 1.5; margin-bottom: 18px; }}
+  .bubble.cust {{ background: rgba(255,255,255,0.14); color: #fff; margin-left: 55px; }}
+  .bubble.ai {{
+    background: rgba(0,184,148,0.34); border: 2px solid rgba(0,230,180,0.85);
+    color: #eafff9; margin-right: 40px; font-weight: 800;
+  }}
+  .ai-meta {{ font-size: 24px; color: #7dffcf; margin-top: 10px; font-weight: 700; }}
+
+  .outro-spotlight {{
+    position: absolute; top: 330px; left: 0; right: 0;
+    display: flex; flex-direction: column; align-items: center; gap: 22px;
+  }}
+  .logo-ring {{
+    width: 270px; height: 270px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,212,255,0.35), rgba(8,16,30,0.85) 70%);
+    border: 4px solid rgba(0,212,255,0.8);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 70px rgba(0,212,255,0.55);
+  }}
+  .big-logo {{ width: 195px; height: 195px; object-fit: contain; }}
+  .outro-tag {{
+    background: rgba(8,16,30,0.84); border: 2px solid rgba(245,184,65,0.8);
+    color: #ffd766; padding: 10px 30px; border-radius: 999px;
+    font-size: 28px; font-weight: 900; letter-spacing: 1px; direction: ltr;
+  }}
+
+  /* Bottom Editorial Headline + Synced Subtitle Card + Golden CTA */
+  .bottom-content {{
+    position: absolute; left: 52px; right: 52px; bottom: 200px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 24px;
+  }}
+  .badge {{
+    display: inline-block; padding: 12px 34px; border-radius: 999px;
+    font-size: 36px; font-weight: 900; color: #050e1c;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.4);
+  }}
+  .badge.cyan {{ background: linear-gradient(135deg, #00e0ff, #00a8ff); }}
+  .badge.gold {{ background: linear-gradient(135deg, #ffd766, #f5a623); }}
+  .headline {{
+    font-size: 68px; font-weight: 900; line-height: 1.32; color: #ffffff;
+    text-shadow: 0 6px 24px rgba(0,0,0,0.82);
+  }}
+  .subtitle-card {{
+    width: 100%; background: rgba(6,14,28,0.88);
+    border: 3px solid rgba(245,184,65,0.85); border-radius: 30px;
+    padding: 28px 34px; text-align: center;
+    font-size: 42px; font-weight: 800; line-height: 1.52; color: #fff4d4;
+    box-shadow: 0 18px 42px rgba(0,0,0,0.52);
+  }}
+  .cta {{
+    position: absolute; left: 52px; right: 52px; bottom: 68px; height: 92px;
+    border-radius: 46px; background: linear-gradient(135deg, #ffd766, #f5b841);
+    color: #071020; font-size: 34px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    box-shadow: 0 14px 36px rgba(245,184,65,0.42);
+  }}
+</style>
+</head>
+<body>
+  <div class="scrim-top"></div>
+  <div class="scrim-bot"></div>
+  <div class="hdr">{logo_img}<div class="hdr-title">Power To Tech • {series}</div></div>
+  <div class="progress">{progress_html}</div>
+  {middle_widget}
+  <div class="bottom-content">
+    <div class="badge {badge_cls}">{badge}</div>
+    <div class="headline">{headline}</div>
+    <div class="subtitle-card">{voiceover}</div>
+  </div>
+  <div class="cta"><span>7 أدوات مجانية لأصحاب المشاريع</span><span>•</span><span style="direction:ltr">power-to-tech-ai-company.pages.dev</span></div>
+</body>
+</html>"""
+
+
+async def render_all_overlays_with_chrome(
+    scenes: list[dict[str, Any]],
+    series_name: str,
+    work_dir: Path,
+) -> list[Path]:
+    from playwright.async_api import async_playwright
+
+    logo_uri = get_logo_data_uri()
+    out_paths: list[Path] = []
+    chrome_bin = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+
+    async with async_playwright() as p:
+        launch_kwargs: dict[str, Any] = {"headless": True, "args": ["--no-sandbox", "--disable-gpu"]}
+        if chrome_bin:
+            launch_kwargs["executable_path"] = chrome_bin
+        browser = await p.chromium.launch(**launch_kwargs)
+        page = await browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
+        for idx, scene in enumerate(scenes):
+            html_str = build_scene_overlay_html(scene, idx, len(scenes), series_name, logo_uri)
+            await page.set_content(html_str, wait_until="networkidle")
+            await page.evaluate("document.fonts.ready")
+            out_png = work_dir / f"overlay_{idx}.png"
+            await page.screenshot(path=str(out_png), omit_background=True, full_page=False)
+            out_paths.append(out_png)
+            print(f"[OVERLAY] Chrome Cairo RTL transparent PNG rendered: {out_png.name}")
+        await browser.close()
+    return out_paths
 
 
 def run_cmd(cmd: list[str]) -> None:
@@ -373,24 +453,25 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
 
     voice_name = "ar-EG-SalmaNeural" if voice_gender != "male" else "ar-EG-ShakirNeural"
     scenes = script["scenes"]
-    scene_clips: list[Path] = []
-    total_dur = 0.0
 
+    # Render all 4 crystal-clear transparent Chrome Cairo RTL overlays first!
+    overlay_pngs = asyncio.run(
+        render_all_overlays_with_chrome(scenes, script.get("series_name", "Power To Tech"), work)
+    )
+
+    scene_clips: list[Path] = []
     for idx, scene in enumerate(scenes):
         vo_mp3 = work / f"vo_{idx}.mp3"
         asyncio.run(synthesize_edge_tts(scene["voiceover"], voice_name, vo_mp3))
         vo_dur = probe_duration(vo_mp3)
-        clip_dur = round(vo_dur + 0.55, 2)
-        total_dur += clip_dur
+        clip_dur = round(vo_dur + 0.50, 2)
         frames = max(90, int(round(clip_dur * 30)))
 
-        # Prepare padded 1080x1920 B-roll base
         broll_src = BROLL_DIR / scene["broll"]
         if not broll_src.exists():
             broll_src = BROLL_DIR / "scene_01_owner_busy.jpg"
         broll_1080 = work / f"broll_{idx}.jpg"
         im = Image.open(broll_src).convert("RGB")
-        # Cover-crop to 1080x1920
         target_ratio = 1080 / 1920
         src_ratio = im.width / im.height
         if src_ratio > target_ratio:
@@ -402,39 +483,34 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
             top = (im.height - new_h) // 2
             im = im.crop((0, top, im.width, top + new_h))
         im = im.resize((1200, 2134), Image.Resampling.LANCZOS)
-        im.save(broll_1080, quality=92)
-
-        overlay_png = work / f"overlay_{idx}.png"
-        render_overlay_png(scene, idx, len(scenes), script.get("series_name", "Power To Tech"), overlay_png)
+        im.save(broll_1080, quality=94)
 
         clip_mp4 = work / f"scene_{idx}.mp4"
-        # Alternate subtle zoom-in / zoom-out Ken Burns motion at true 30fps!
         zoom_expr = (
-            "min(zoom+0.0009,1.10)" if idx % 2 == 0 else "if(eq(on,1),1.10,max(zoom-0.0009,1.0))"
+            "min(zoom+0.0010,1.11)" if idx % 2 == 0 else "if(eq(on,1),1.11,max(zoom-0.0010,1.0))"
         )
         filter_complex = (
             f"[0:v]zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30,"
             f"format=rgba[bg];"
             f"[1:v]format=rgba[ov];"
-            f"[bg][ov]overlay=0:0:shortest=1,format=yuv420p[vout];"
+            f"[bg][ov]overlay=0:0:shortest=1,fade=t=in:st=0:d=0.22,format=yuv420p[vout];"
             f"[2:a]apad=whole_dur={clip_dur},aresample=48000,aformat=channel_layouts=stereo[aout]"
         )
         run_cmd([
             "ffmpeg", "-y",
             "-i", str(broll_1080),
-            "-loop", "1", "-t", str(clip_dur), "-i", str(overlay_png),
+            "-loop", "1", "-t", str(clip_dur), "-i", str(overlay_pngs[idx]),
             "-i", str(vo_mp3),
             "-filter_complex", filter_complex,
             "-map", "[vout]", "-map", "[aout]",
             "-t", str(clip_dur),
             "-r", "30",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
             str(clip_mp4),
         ])
         scene_clips.append(clip_mp4)
 
-    # Concatenate all 4 clips cleanly
     concat_list = work / "concat.txt"
     concat_list.write_text("\n".join(f"file '{c.resolve()}'" for c in scene_clips), encoding="utf-8")
     merged_mp4 = work / "merged.mp4"
@@ -443,9 +519,8 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
         "-c", "copy", str(merged_mp4),
     ])
 
-    # Mix subtle warm copyright-free ambient synth bed under normalized Egyptian Arabic narration
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%S")
-    final_mp4 = OUT_DIR / f"power_to_tech_cloud_reel_{stamp}.mp4"
+    final_mp4 = OUT_DIR / f"power_to_tech_cinema_reel_{stamp}.mp4"
     dur_final = probe_duration(merged_mp4)
     run_cmd([
         "ffmpeg", "-y",
@@ -454,9 +529,9 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
         "-f", "lavfi", "-t", str(dur_final), "-i", "sine=frequency=293.66:sample_rate=48000",
         "-filter_complex",
         (
-            "[1:a][2:a]amix=inputs=2:duration=shortest,lowpass=f=600,volume=0.045,afade=t=in:d=1,afade=t=out:st="
+            "[1:a][2:a]amix=inputs=2:duration=shortest,lowpass=f=560,volume=0.04,afade=t=in:d=1,afade=t=out:st="
             f"{max(0.5, dur_final - 1.2):.2f}:d=1.2[bed];"
-            "[0:a]volume=1.15[vo];"
+            "[0:a]volume=1.18[vo];"
             "[vo][bed]amix=inputs=2:duration=first:dropout_transition=2,dynaudnorm[afinal]"
         ),
         "-map", "0:v", "-map", "[afinal]",
@@ -476,9 +551,9 @@ def send_video_to_telegram(mp4_path: Path, script: dict[str, Any], duration: flo
         return {"status": "skipped_missing_telegram_secrets"}
 
     caption = (
-        f"🎬 استوديو الفيديو السحابي — فارس (EMP-011)\n"
+        f"🎬 استوديو الفيديو السينمائي v5.1 — فارس (EMP-011) & يارا (EMP-010)\n"
         f"العنوان: {script.get('title_ar', 'ريل Power To Tech')}\n"
-        f"الجودة: 1080×1920 • 30fps MP4 • صوت مصري طبيعي ({duration:.1f} ثانية • تكلفة 0 جنيه)\n\n"
+        f"الجودة: 1080×1920 • 30fps MP4 • خط Cairo عربي سليم 100% • صوت البنت المصري ({duration:.1f} ثانية • 0 جنيه)\n\n"
         f"{script.get('caption_ar', '')[:700]}"
     )
     out = subprocess.check_output([
@@ -523,7 +598,7 @@ def main() -> int:
     voice_gender = os.environ.get("VIDEO_VOICE", "female").strip().lower()
     publish_fb = os.environ.get("PUBLISH_TO_FACEBOOK", "false").strip().lower() in ("1", "true", "yes")
 
-    print("=== POWER TO TECH 5.0 — CLOUD VIDEO STUDIO (EMP-011 FARES) ===")
+    print("=== POWER TO TECH 5.1 — CINEMA CLOUD VIDEO STUDIO (CHROME CAIRO RTL + FFmpeg 30fps) ===")
     script = generate_script_with_gemini(topic)
     print(f"[SCRIPT] Source={script.get('script_source')} | Title={script.get('title_ar')}")
 
@@ -545,7 +620,7 @@ def main() -> int:
                 "-H", "Content-Type: application/json",
                 "-d", json.dumps({
                     "chat_id": os.environ["TELEGRAM_FOUNDER_CHAT_ID"],
-                    "text": f"📣 جنى (EMP-012) رفعت ريل الفيديو السحابي لايف على Power2Tech!\nالرابط: {fb_res['video_url']}",
+                    "text": f"📣 جنى (EMP-012) رفعت ريل الفيديو السينمائي لايف على Power2Tech!\nالرابط: {fb_res['video_url']}",
                 }, ensure_ascii=False),
             ], check=False)
 
@@ -556,13 +631,14 @@ def main() -> int:
         "size_mb": round(size_mb, 2),
         "resolution": "1080x1920",
         "fps": 30,
+        "typography_engine": "Google Chrome HarfBuzz + Cairo Bold RTL",
         "voice": "ar-EG-SalmaNeural" if voice_gender != "male" else "ar-EG-ShakirNeural",
         "script": script,
         "telegram_ok": bool(tg_res.get("ok")),
         "facebook_result": fb_res,
     }
     (OUT_DIR / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("[DONE] Cloud Video Studio completed successfully at 0 EGP!")
+    print("[DONE] Cinema Cloud Video Studio v5.1 completed successfully at 0 EGP!")
     return 0
 
 
