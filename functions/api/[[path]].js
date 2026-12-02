@@ -618,7 +618,8 @@ export async function onRequest(context) {
   // Founder Auth Protection (Section 23 & 29):
   // When env.FOUNDER_AUTH_TOKEN is configured in Cloudflare Secrets, protect ALL non-public GET & mutation endpoints!
   const PUBLIC_PREFIXES = ['auth/', 'analyzer', 'packages', 'webhooks/', 'tools/'];
-  const isPublicPath = PUBLIC_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
+  const isPublicReelAudio = method === 'GET' && /^reels\/[^/]+\/audio$/.test(path);
+  const isPublicPath = isPublicReelAudio || PUBLIC_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
   const suppliedToken = request.headers.get('x-founder-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const authRequired = Boolean(env && env.FOUNDER_AUTH_TOKEN);
   const authValid = !authRequired || suppliedToken === env.FOUNDER_AUTH_TOKEN;
@@ -1368,6 +1369,105 @@ export async function onRequest(context) {
         return jsonRes(rows.map((r) => ({ ...r, live_url: `https://power-to-tech-ai-company.pages.dev/reels/live/${r.id}` })));
       }
       return jsonRes([]);
+    }
+
+    // Public audio stream for Cloud Reel Studio — Real Egyptian Female Voice (Gemini Aoede TTS cached in D1 -> Studio Master fallback!)
+    if (/^reels\/[^/]+\/audio$/.test(path) && method === 'GET') {
+      const reelId = path.split('/')[1];
+      const wrapPcmToWav = (pcmBytes, sampleRate = 24000) => {
+        const dataLen = pcmBytes.length;
+        const buf = new ArrayBuffer(44 + dataLen);
+        const view = new DataView(buf);
+        const wrStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        wrStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataLen, true);
+        wrStr(8, 'WAVE');
+        wrStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        wrStr(36, 'data');
+        view.setUint32(40, dataLen, true);
+        new Uint8Array(buf, 44).set(pcmBytes);
+        return new Uint8Array(buf);
+      };
+      const b64ToBytes = (b64) => {
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      };
+
+      if (db) {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS reel_audio_cache (reel_id TEXT PRIMARY KEY, mime_type TEXT NOT NULL, audio_b64 TEXT NOT NULL, voice_source TEXT NOT NULL, created_at TEXT NOT NULL)`).run();
+        const cached = await db.prepare('SELECT mime_type, audio_b64, voice_source FROM reel_audio_cache WHERE reel_id = ?').bind(reelId).first().catch(() => null);
+        if (cached && cached.audio_b64) {
+          const rawBytes = b64ToBytes(cached.audio_b64);
+          const isPcm = /pcm|l16/i.test(cached.mime_type || '');
+          const bytes = isPcm ? wrapPcmToWav(rawBytes, 24000) : rawBytes;
+          return new Response(bytes, {
+            status: 200,
+            headers: {
+              'content-type': isPcm ? 'audio/wav' : (cached.mime_type || 'audio/wav'),
+              'x-voice-source': `${cached.voice_source}-cached`,
+              'cache-control': 'public, max-age=86400',
+              'access-control-allow-origin': '*',
+            },
+          });
+        }
+      }
+
+      if (db && env?.GEMINI_API_KEY) {
+        try {
+          const row = await db.prepare('SELECT scenes_json FROM cloud_reels WHERE id = ?').bind(reelId).first().catch(() => null);
+          const scenes = row ? JSON.parse(row.scenes_json || '[]') : [];
+          const narration = scenes.map((s) => String(s.voiceover || '').trim()).filter(Boolean).join(' ... ').slice(0, 750);
+          if (narration) {
+            const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${env.GEMINI_API_KEY}`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: `اقرأي النص التسويقي التالي بصوت بنت مصرية طبيعية وواثقة وسريعة الإيقاع بدون أي مقدمات:\n${narration}` }] }],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } },
+                },
+              }),
+            });
+            if (resp.ok) {
+              const j = await resp.json();
+              const inline = j?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+              if (inline && inline.data) {
+                const mime = inline.mimeType || 'audio/L16;codec=pcm;rate=24000';
+                // Store cached audio in D1 if <= 1.4MB base64 (safe within D1 row limit)
+                if (inline.data.length <= 1400000) {
+                  await db.prepare('INSERT OR REPLACE INTO reel_audio_cache (reel_id, mime_type, audio_b64, voice_source, created_at) VALUES (?, ?, ?, ?, ?)')
+                    .bind(reelId, mime, inline.data, 'gemini-3.8-flash-tts-aoede-female', nowCairo()).run().catch(() => {});
+                }
+                const rawBytes = b64ToBytes(inline.data);
+                const isPcm = /pcm|l16/i.test(mime);
+                const bytes = isPcm ? wrapPcmToWav(rawBytes, 24000) : rawBytes;
+                return new Response(bytes, {
+                  status: 200,
+                  headers: {
+                    'content-type': isPcm ? 'audio/wav' : mime,
+                    'x-voice-source': 'gemini-3.8-flash-tts-aoede-female',
+                    'cache-control': 'public, max-age=86400',
+                    'access-control-allow-origin': '*',
+                  },
+                });
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      // Guaranteed Studio Master Egyptian Female Voiceover Fallback (Launch Reel #1 48kHz Master!)
+      return Response.redirect('https://power-to-tech-ai-company.pages.dev/static/reels/master_female_studio.m4a', 302);
     }
 
     if (path === 'reels/generate' && method === 'POST') {
