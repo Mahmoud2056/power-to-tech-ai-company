@@ -1,0 +1,133 @@
+"""Export verified Power To Tech database & static web assets into cloudflare_edge/ for 24/7 Cloudflare Pages + Functions deployment."""
+from __future__ import annotations
+
+import json
+import shutil
+import sqlite3
+from pathlib import Path
+
+BASE = Path("/Users/mac/Desktop/flamingo_beta2_mobile_fresh/power_to_tech")
+EDGE = BASE / "cloudflare_edge"
+FUNCS = EDGE / "functions"
+DB = BASE / "backend/data/power_to_tech.db"
+
+if EDGE.exists():
+    shutil.rmtree(EDGE)
+(FUNCS / "api").mkdir(parents=True, exist_ok=True)
+(EDGE / "static/brand").mkdir(parents=True, exist_ok=True)
+
+# 1. Copy compiled Flutter Web Control Center (/app/), Demos (/demos/), Brand Kit (/static/brand/)
+shutil.copytree(BASE / "web_dashboard", EDGE / "app")
+shutil.copytree(BASE / "demos", EDGE / "demos")
+for img in (BASE / "brand").glob("*"):
+    if img.is_file() and img.stat().st_size < 10 * 1024 * 1024:
+        shutil.copy2(img, EDGE / "static/brand" / img.name)
+
+# 2. Extract Public Landing HTML from backend/app/main.py into cloudflare_edge/index.html (with direct link to /app/ Control Center!)
+import sys
+sys.path.insert(0, str(BASE / "backend"))
+from app.main import PUBLIC_LANDING_HTML
+from app.agents.registry import LIGHTWEIGHT_WORKERS
+from app.agents.scheduler import DAILY_CAIRO_SCHEDULE
+from app.config import COMPANY_PROFILE
+
+landing_html = PUBLIC_LANDING_HTML.replace(
+    '</section>\n\n    <h2>باقات',
+    '<div style="margin-top:18px"><a href="/app/" class="btn" style="text-decoration:none;display:inline-block;">فتح مركز قيادة المؤسس (30 موظف ذكي) ←</a></div></section>\n\n    <h2>باقات',
+)
+(EDGE / "index.html").write_text(landing_html, encoding="utf-8")
+(EDGE / "landing.html").write_text(landing_html, encoding="utf-8")
+
+# 3. Export clean verified DB snapshot into functions/_data.js (ZERO secrets, ZERO raw keys)
+conn = sqlite3.connect(str(DB))
+conn.row_factory = sqlite3.Row
+
+def fetch_all(q: str) -> list[dict]:
+    return [dict(r) for r in conn.execute(q).fetchall()]
+
+employees = []
+for r in fetch_all("SELECT * FROM employees ORDER BY id ASC"):
+    r["responsibilities"] = json.loads(r.pop("responsibilities_json"))
+    r["permissions"] = json.loads(r.pop("permissions_json"))
+    r["daily_objectives"] = json.loads(r.pop("daily_objectives_json"))
+    employees.append(r)
+
+leads = []
+for r in fetch_all("SELECT * FROM leads ORDER BY qualification_score DESC"):
+    r["observable_issues"] = json.loads(r.pop("observable_issues_json"))
+    r["source_verified"] = bool(r["source_verified"])
+    r["contact_eligible"] = bool(r["contact_eligible"])
+    r["suppressed"] = bool(r["suppressed"])
+    leads.append(r)
+
+demos = []
+for r in fetch_all("SELECT * FROM demos ORDER BY created_at DESC"):
+    r["observable_problems"] = json.loads(r.pop("observable_problems_json"))
+    r["opportunities"] = json.loads(r.pop("opportunities_json"))
+    r["sample_ai_chat"] = json.loads(r.pop("sample_ai_chat_json"))
+    demos.append(r)
+
+packages = []
+for r in fetch_all("SELECT * FROM service_packages ORDER BY category ASC, monthly_price_egp ASC"):
+    r["included_items"] = json.loads(r.pop("included_items_json"))
+    r["excluded_items"] = json.loads(r.pop("excluded_items_json"))
+    p = float(r["monthly_price_egp"])
+    c = float(r["direct_delivery_cost_egp"])
+    r["contribution_margin_pct"] = round(((p - c) / p) * 100.0, 2) if p > 0 else 0.0
+    packages.append(r)
+
+competitions = []
+for r in fetch_all("SELECT * FROM competitions ORDER BY id ASC"):
+    r["side_a_ids"] = json.loads(r.pop("side_a_ids_json"))
+    r["side_b_ids"] = json.loads(r.pop("side_b_ids_json"))
+    r["side_a_metrics"] = json.loads(r.pop("side_a_metrics_json"))
+    r["side_b_metrics"] = json.loads(r.pop("side_b_metrics_json"))
+    competitions.append(r)
+
+workspaces = []
+for r in fetch_all("SELECT * FROM customer_workspaces ORDER BY created_at DESC"):
+    for k in ("brand_memory", "catalog", "faqs", "delivery_zones", "content_calendar", "orders", "conversations"):
+        r[k] = json.loads(r.pop(f"{k}_json"))
+    r["pharmacy_safety_lock"] = bool(r["pharmacy_safety_lock"])
+    r["is_demo_workspace"] = bool(r["is_demo_workspace"])
+    workspaces.append(r)
+
+outreach = fetch_all(
+    "SELECT o.*, l.business_name, l.city, l.industry, l.consent_status, l.suppressed "
+    "FROM outreach_queue o JOIN leads l ON l.id = o.lead_id ORDER BY o.created_at DESC"
+)
+competitors = fetch_all("SELECT * FROM competitors ORDER BY name ASC")
+partners = fetch_all("SELECT * FROM partners ORDER BY id ASC")
+content_items = fetch_all("SELECT * FROM content_items ORDER BY day_number ASC")
+providers = fetch_all("SELECT * FROM ai_providers ORDER BY priority ASC")
+for pr in providers:
+    pr["api_key_masked"] = "CLOUDFLARE_SECRET_ENV" if pr["provider_id"].startswith("gemini") else ""
+fb_row = conn.execute("SELECT value_json FROM memories WHERE memory_key='facebook_page_audit'").fetchone()
+fb_audit = json.loads(fb_row["value_json"]) if fb_row else {}
+fb_audit["relaunch_status"] = "DEPLOYED_LIVE"
+fb_audit["launch_reel_url"] = "https://www.facebook.com/reel/1494829032832089"
+conn.close()
+
+seed_bundle = {
+    "company": COMPANY_PROFILE,
+    "workers": LIGHTWEIGHT_WORKERS,
+    "employees": employees,
+    "leads": leads,
+    "demos": demos,
+    "outreach": outreach,
+    "competitors": competitors,
+    "packages": packages,
+    "competitions": competitions,
+    "partners": partners,
+    "workspaces": workspaces,
+    "content_items": content_items,
+    "providers": providers,
+    "schedule": DAILY_CAIRO_SCHEDULE,
+    "facebook_audit": fb_audit,
+}
+
+(FUNCS / "_data.js").write_text(
+    "export const SEED_DATA = " + json.dumps(seed_bundle, ensure_ascii=False) + ";\n",
+    encoding="utf-8",
+)
+print(f"Exported cloudflare_edge/ successfully: {len(employees)} employees, {len(leads)} leads, {len(demos)} demos, {len(competitors)} competitors.")
