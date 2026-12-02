@@ -1,0 +1,435 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'api_client.dart';
+import 'pages/sections_primary.dart';
+import 'pages/sections_secondary.dart';
+import 'theme.dart';
+
+void main() {
+  runApp(const PowerToTechApp());
+}
+
+class PowerToTechApp extends StatelessWidget {
+  const PowerToTechApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Power To Tech — مركز قيادة الشركة الذكية 4.0',
+      debugShowCheckedModeBanner: false,
+      theme: buildPttTheme(),
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: const FounderControlCenter(),
+    );
+  }
+}
+
+class FounderControlCenter extends StatefulWidget {
+  const FounderControlCenter({super.key});
+
+  @override
+  State<FounderControlCenter> createState() => _FounderControlCenterState();
+}
+
+class _FounderControlCenterState extends State<FounderControlCenter> {
+  final _api = PttApiClient();
+  final _cmdCtrl = TextEditingController();
+  Timer? _livePollTimer;
+  int _selectedIdx = 0;
+  bool _loading = true;
+  bool _autoRefresh = true;
+  String? _error;
+  String _lastCommandResponse = '';
+
+  Map<String, dynamic> _overview = {};
+  Map<String, dynamic> _employeesData = {};
+  List<dynamic> _tasks = [];
+  List<dynamic> _events = [];
+  List<dynamic> _leads = [];
+  List<dynamic> _outreach = [];
+  List<dynamic> _demos = [];
+  List<dynamic> _competitors = [];
+  List<dynamic> _packages = [];
+  Map<String, dynamic> _calendarData = {};
+  Map<String, dynamic> _finance = {};
+  List<dynamic> _competitions = [];
+  List<dynamic> _partners = [];
+  List<dynamic> _workspaces = [];
+  List<dynamic> _providers = [];
+  Map<String, dynamic> _schedule = {};
+
+  static const _quickCommands = [
+    'يا عمر، عايز خطة تحقق عشرة آلاف جنيه الشهر ده.',
+    'يا مريم، اعملي مقارنة أسعار المنافسين.',
+    'يا فارس، اعمل فيديو تسويقي بصوت مصري.',
+    'يا يوسف، دور على أصحاب مشاريع محتاجين خدماتنا.',
+    'يا سلمى، جهزي عرض مخصص للعميل.',
+    'يا مصطفى، احسب الربح الحقيقي.',
+    'يا ريم، راجعي أمان السيستم.',
+  ];
+
+  static const _navItems = [
+    (Icons.dashboard_rounded, 'النظرة التنفيذية'),
+    (Icons.groups_rounded, 'المكتب (30 موظف)'),
+    (Icons.hub_rounded, 'تواصل الوكلاء'),
+    (Icons.handshake_rounded, 'المبيعات CRM'),
+    (Icons.campaign_rounded, 'استوديو التسويق'),
+    (Icons.account_balance_wallet_rounded, 'المركز المالي'),
+    (Icons.emoji_events_rounded, 'بطولات الموظفين'),
+    (Icons.business_center_rounded, 'الشراكات'),
+    (Icons.workspaces_rounded, 'مساحات العملاء'),
+    (Icons.security_rounded, 'الإعدادات والجدولة'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAll();
+    _livePollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (_autoRefresh && mounted) _loadAll(silent: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _livePollTimer?.cancel();
+    _cmdCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAll({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final results = await Future.wait([
+        _api.fetchOverview(),
+        _api.fetchEmployees(),
+        _api.fetchTasks(),
+        _api.fetchEvents(),
+        _api.fetchLeads(),
+        _api.fetchOutreach(),
+        _api.fetchDemos(),
+        _api.fetchCompetitors(),
+        _api.fetchPackages(),
+        _api.fetchMarketingCalendar(),
+        _api.fetchFinance(),
+        _api.fetchCompetitions(),
+        _api.fetchPartners(),
+        _api.fetchWorkspaces(),
+        _api.fetchProviders(),
+        _api.fetchSchedule(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _overview = results[0] as Map<String, dynamic>;
+        _employeesData = results[1] as Map<String, dynamic>;
+        _tasks = results[2] as List<dynamic>;
+        _events = results[3] as List<dynamic>;
+        _leads = results[4] as List<dynamic>;
+        _outreach = results[5] as List<dynamic>;
+        _demos = results[6] as List<dynamic>;
+        _competitors = results[7] as List<dynamic>;
+        _packages = results[8] as List<dynamic>;
+        _calendarData = results[9] as Map<String, dynamic>;
+        _finance = results[10] as Map<String, dynamic>;
+        _competitions = results[11] as List<dynamic>;
+        _partners = results[12] as List<dynamic>;
+        _workspaces = results[13] as List<dynamic>;
+        _providers = results[14] as List<dynamic>;
+        _schedule = results[15] as Map<String, dynamic>;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _runCommand(String cmd) async {
+    if (cmd.trim().isEmpty) return;
+    try {
+      final res = await _api.sendFounderCommand(cmd.trim());
+      final output = res['output'] ?? {};
+      setState(() {
+        _lastCommandResponse =
+            '✅ [${res['assigned_employee_id']}] (${res['id']}): ${output['summary_ar'] ?? res['completion_evidence']}';
+      });
+      _cmdCtrl.clear();
+      _loadAll();
+    } catch (e) {
+      setState(() => _lastCommandResponse = '⚠️ تعذر تنفيذ الأمر: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final emergencyStop = _overview['emergency_stop'] == true;
+    final autoPilot = _overview['auto_pilot_enabled'] == true;
+    final isWide = MediaQuery.of(context).size.width >= 960;
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: PttColors.surface,
+        elevation: 0,
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [PttColors.primary, PttColors.emerald]),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Center(
+                child: Text('P²', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Power To Tech 4.0 — نظام تشغيل الشركة',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (isWide)
+            TextButton.icon(
+              onPressed: () async {
+                final r = await _api.toggleAutoPilot(!autoPilot);
+                if (!mounted) return;
+                setState(() {
+                  _lastCommandResponse = autoPilot
+                      ? '🔒 تم إيقاف Auto-Pilot (موافقة المؤسس مطلوبة)'
+                      : '🤖 تم تفعيل Auto-Pilot (اعتماد تلقائي تحت فحص ريم وهاجر: رسائل=${r['promoted_outreach']}، محتوى=${r['promoted_content']})';
+                });
+                _loadAll(silent: true);
+              },
+              icon: Icon(
+                autoPilot ? Icons.auto_mode_rounded : Icons.pan_tool_rounded,
+                color: autoPilot ? PttColors.emerald : PttColors.amber,
+                size: 18,
+              ),
+              label: Text(
+                autoPilot ? 'Auto-Pilot' : 'يدوي',
+                style: TextStyle(
+                  color: autoPilot ? PttColors.emerald : PttColors.amber,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          else
+            IconButton(
+              tooltip: autoPilot ? 'Auto-Pilot: شغال' : 'Auto-Pilot: يدوي',
+              onPressed: () async {
+                await _api.toggleAutoPilot(!autoPilot);
+                _loadAll(silent: true);
+              },
+              icon: Icon(
+                autoPilot ? Icons.auto_mode_rounded : Icons.pan_tool_rounded,
+                color: autoPilot ? PttColors.emerald : PttColors.amber,
+              ),
+            ),
+          if (isWide)
+            TextButton.icon(
+              onPressed: () async {
+                final r = await _api.runOperationsCycle();
+                if (!mounted) return;
+                setState(() {
+                  _lastCommandResponse =
+                      '⚡ جولة تشغيل حية [${r['employee_id']}]: ${r['evidence'] ?? r['status']}';
+                });
+                _loadAll(silent: true);
+              },
+              icon: const Icon(Icons.bolt_rounded, color: PttColors.emerald, size: 18),
+              label: const Text('جولة الآن', style: TextStyle(color: PttColors.emerald, fontSize: 12)),
+            )
+          else
+            IconButton(
+              tooltip: 'تشغيل جولة الآن',
+              onPressed: () async {
+                await _api.runOperationsCycle();
+                _loadAll(silent: true);
+              },
+              icon: const Icon(Icons.bolt_rounded, color: PttColors.emerald),
+            ),
+          IconButton(
+            onPressed: () => setState(() => _autoRefresh = !_autoRefresh),
+            tooltip: _autoRefresh ? 'التحديث التلقائي كل 12ث مفعل' : 'التحديث التلقائي متوقف',
+            icon: Icon(_autoRefresh ? Icons.sync_rounded : Icons.sync_disabled_rounded,
+                color: _autoRefresh ? PttColors.cyan : PttColors.textSecondary),
+          ),
+          IconButton(onPressed: () => _loadAll(), tooltip: 'تحديث البيانات الحية', icon: const Icon(Icons.refresh)),
+          const SizedBox(width: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: emergencyStop ? PttColors.emerald : PttColors.danger,
+                foregroundColor: Colors.white,
+              ),
+              icon: Icon(emergencyStop ? Icons.play_arrow : Icons.gpp_bad, size: 18),
+              label: Text(emergencyStop ? 'استئناف التشغيل' : 'إيقاف الطوارئ'),
+              onPressed: () async {
+                await _api.toggleEmergencyStop(!emergencyStop);
+                _loadAll();
+              },
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Persistent Founder Egyptian Arabic Command Bar
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: const BoxDecoration(
+              color: PttColors.surfaceAlt,
+              border: Border(bottom: BorderSide(color: PttColors.border)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _cmdCtrl,
+                        onSubmitted: _runCommand,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: 'وجّه أمر مباشر لأي موظف باللهجة المصرية (مثال: يا عمر، عايز خطة تحقق عشرة آلاف جنيه الشهر ده.)',
+                          border: OutlineInputBorder(),
+                          filled: true,
+                          fillColor: PttColors.bg,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton.icon(
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      label: const Text('تنفيذ الأمر'),
+                      onPressed: () => _runCommand(_cmdCtrl.text),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final q in _quickCommands)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: ActionChip(
+                            label: Text(q, style: const TextStyle(fontSize: 11)),
+                            onPressed: () => _runCommand(q),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (_lastCommandResponse.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_lastCommandResponse,
+                        style: const TextStyle(color: PttColors.emerald, fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                if (isWide)
+                  NavigationRail(
+                    backgroundColor: PttColors.surface,
+                    extended: true,
+                    selectedIndex: _selectedIdx,
+                    onDestinationSelected: (i) => setState(() => _selectedIdx = i),
+                    destinations: [
+                      for (final item in _navItems)
+                        NavigationRailDestination(
+                          icon: Icon(item.$1),
+                          label: Text(item.$2, style: const TextStyle(fontSize: 13)),
+                        ),
+                    ],
+                  ),
+                Expanded(
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _error != null
+                          ? Center(
+                              child: pttCard(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.cloud_off, color: PttColors.danger, size: 36),
+                                    const SizedBox(height: 8),
+                                    Text('تعذر الاتصال بسيرفر الشركة (${_api.baseUrl})\n$_error',
+                                        textAlign: TextAlign.center),
+                                    const SizedBox(height: 10),
+                                    ElevatedButton(onPressed: _loadAll, child: const Text('إعادة المحاولة')),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : _buildCurrentSection(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: isWide
+          ? null
+          : NavigationBar(
+              selectedIndex: _selectedIdx.clamp(0, 4),
+              onDestinationSelected: (i) => setState(() => _selectedIdx = i),
+              destinations: [
+                for (final item in _navItems.take(5))
+                  NavigationDestination(icon: Icon(item.$1), label: item.$2),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildCurrentSection() {
+    switch (_selectedIdx) {
+      case 0:
+        return ExecutiveOverviewSection(overview: _overview);
+      case 1:
+        return VirtualOfficeSection(employeesData: _employeesData, api: _api, onRefresh: _loadAll);
+      case 2:
+        return AgentCommsSection(tasks: _tasks, events: _events);
+      case 3:
+        return SalesCrmSection(leads: _leads, outreach: _outreach, demos: _demos, api: _api, onRefresh: _loadAll);
+      case 4:
+        return MarketingStudioSection(calendarData: _calendarData, competitors: _competitors, api: _api, onRefresh: _loadAll);
+      case 5:
+        return FinancialCenterSection(finance: _finance, packages: _packages, api: _api);
+      case 6:
+        return ChampionshipSection(competitions: _competitions);
+      case 7:
+        return PartnershipsSection(partners: _partners);
+      case 8:
+        return WorkspacesSection(workspaces: _workspaces, api: _api);
+      case 9:
+      default:
+        return SettingsScheduleSection(providers: _providers, schedule: _schedule, api: _api, onRefresh: _loadAll);
+    }
+  }
+}

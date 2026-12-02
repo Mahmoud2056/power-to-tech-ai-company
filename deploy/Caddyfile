@@ -1,0 +1,26 @@
+# Caddy Reverse Proxy — Serves Flutter Web Founder Control Center + FastAPI Backend
+:80 {
+    encode gzip zstd
+
+    handle /api/* {
+        reverse_proxy backend:8080
+    }
+    handle /health {
+        reverse_proxy backend:8080
+    }
+    handle /demos/* {
+        reverse_proxy backend:8080
+    }
+    handle /static/* {
+        reverse_proxy backend:8080
+    }
+    handle /landing {
+        reverse_proxy backend:8080
+    }
+
+    handle {
+        root * /srv/dashboard
+        try_files {path} /index.html
+        file_server
+    }
+}

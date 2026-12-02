@@ -1,0 +1,23 @@
+# Render Free Tier Blueprint (Zero Credit Card Required)
+# Serves the ENTIRE Power To Tech 4.0 Platform under ONE HTTPS URL:
+#   /         -> Public Arabic Landing Page + Free Business Analyzer
+#   /app/     -> Arabic RTL Flutter Web Founder Control Center (pre-built in web_dashboard/)
+#   /demos/   -> Personalized Expiring HTML Demo Pages
+#   /api/*    -> 30 AI Employees (7 Lightweight Workers) + Autonomous 24/7 Loop
+# CAVEAT: Render Free spins down after 15m of inactivity unless pinged or hosted on AWS Free Tier EC2.
+services:
+  - type: web
+    name: power-to-tech-ai-company
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: TZ
+        value: Africa/Cairo
+      - key: PTT_ENV
+        value: cloud_render_free
+      - key: GEMINI_API_KEY
+        sync: false

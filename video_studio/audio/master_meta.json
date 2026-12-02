@@ -1,0 +1,14 @@
+[
+  {
+    "name": "male",
+    "path": "/Users/mac/Desktop/flamingo_beta2_mobile_fresh/power_to_tech/video_studio/audio/master_male_48k_stereo.wav",
+    "total_sec": 30.18,
+    "voice_sec": 26.58
+  },
+  {
+    "name": "female",
+    "path": "/Users/mac/Desktop/flamingo_beta2_mobile_fresh/power_to_tech/video_studio/audio/master_female_48k_stereo.wav",
+    "total_sec": 33.1,
+    "voice_sec": 29.5
+  }
+]

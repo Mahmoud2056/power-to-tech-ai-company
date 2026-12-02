@@ -1,0 +1,11 @@
+.env
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+.pytest_cache/
+backend/.venv/
+frontend/build/
+frontend/.dart_tool/
+.DS_Store
+backups/*.tar.gz
