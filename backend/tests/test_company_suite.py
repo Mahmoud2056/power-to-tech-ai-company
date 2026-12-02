@@ -31,8 +31,10 @@ def test_01_agent_to_agent_communication_and_30_employees(test_env):
     res = client.get("/api/employees")
     assert res.status_code == 200
     data = res.json()
-    assert len(data["employees"]) == 31
+    assert len(data["employees"]) == 33
     assert any(e["id"] == "EMP-031" and e["name_en"] == "Assem" for e in data["employees"])
+    assert any(e["id"] == "EMP-032" and e["name_en"] == "Amr" for e in data["employees"])
+    assert any(e["id"] == "EMP-033" and e["name_en"] == "Basma" for e in data["employees"])
     assert len(data["workers"]) == 7
 
     # Omar (EMP-001) assigns a task to Mariam (EMP-006)
@@ -361,9 +363,11 @@ def test_13_scheduled_execution_and_early_warnings(test_env):
     client, _ = test_env
     sched = client.get("/api/schedule").json()
     assert sched["timezone"] == "Africa/Cairo"
-    assert len(sched["slots"]) == 15
+    assert len(sched["slots"]) == 17
     assert any(s["time_cairo"] == "13:00" and s["founder_required"] is True for s in sched["slots"])
     assert any(s["time_cairo"] == "09:30" and s["employee_id"] == "EMP-031" for s in sched["slots"])
+    assert any(s["time_cairo"] == "10:30" and s["employee_id"] == "EMP-033" for s in sched["slots"])
+    assert any(s["time_cairo"] == "11:30" and s["employee_id"] == "EMP-032" for s in sched["slots"])
 
     run13 = client.post("/api/schedule/run/13:00")
     assert run13.status_code == 200

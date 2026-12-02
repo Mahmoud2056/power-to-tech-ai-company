@@ -87,7 +87,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
     (Icons.dashboard_rounded, 'الرصد التنفيذي'),
     (Icons.video_call_rounded, 'غرفة الاجتماعات 13:00'),
     (Icons.trending_up_rounded, 'نمو الجمهور (عاصم)'),
-    (Icons.groups_rounded, 'المكتب (31 موظف)'),
+    (Icons.groups_rounded, 'المكتب (33 موظف)'),
     (Icons.hub_rounded, 'تواصل الوكلاء'),
     (Icons.handshake_rounded, 'المبيعات CRM'),
     (Icons.campaign_rounded, 'استوديو التسويق'),
@@ -296,7 +296,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
                 children: [
                   const ListTile(
                     title: Text('Power To Tech 5.0', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-                    subtitle: Text('31 موظف ذكي • Standup 13:00 القاهرة'),
+                    subtitle: Text('33 موظف ذكي • Standup 13:00 القاهرة'),
                   ),
                   const Divider(),
                   for (var i = 0; i < _navItems.length; i++)
@@ -331,7 +331,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
             const SizedBox(width: 10),
             const Expanded(
               child: Text(
-                'Power To Tech 5.0 — الشركة الذكية المستقلة (31 موظف)',
+                'Power To Tech 5.0 — الشركة الذكية المستقلة (33 موظف)',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
               ),
@@ -434,7 +434,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
                         onSubmitted: _runCommand,
                         decoration: const InputDecoration(
                           isDense: true,
-                          hintText: 'وجّه أمر مباشر لأي موظف من الـ 31 باللهجة المصرية (مثال: يا عاصم، زودت المتابعين كام؟)',
+                          hintText: 'وجّه أمر مباشر لأي موظف من الـ 33 باللهجة المصرية (مثال: يا عمرو / يا بسمة / يا عاصم...)',
                           border: OutlineInputBorder(),
                           filled: true,
                           fillColor: PttColors.bg,

@@ -56,7 +56,7 @@ class _StandupMeetSectionState extends State<StandupMeetSection> {
           .toList();
 
   List<Map<String, dynamic>> get _all31 =>
-      List<dynamic>.from(widget.standup['all_31_reports'] ?? widget.standup['all_30_reports'] ?? [])
+      List<dynamic>.from(widget.standup['all_33_reports'] ?? widget.standup['all_31_reports'] ?? widget.standup['all_30_reports'] ?? [])
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
 
@@ -400,7 +400,7 @@ class _StandupMeetSectionState extends State<StandupMeetSection> {
                   ),
                   DropdownButton<String>(
                     value: _selectedTargetEmp,
-                    hint: const Text('توجيه تلقائي / دعوة موظف (31)', style: TextStyle(fontSize: 12)),
+                    hint: const Text('توجيه تلقائي / دعوة موظف (33)', style: TextStyle(fontSize: 12)),
                     dropdownColor: PttColors.surface,
                     items: [
                       const DropdownMenuItem(value: null, child: Text('توجيه ذكي حسب الكلام', style: TextStyle(fontSize: 12))),
@@ -560,7 +560,7 @@ class _StandupMeetSectionState extends State<StandupMeetSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('كشف الحضور والإنجاز الكامل لجميع الـ 31 موظف (${_all31.length} موظف)',
+              Text('كشف الحضور والإنجاز الكامل لجميع الـ 33 موظف (${_all31.length} موظف)',
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
               for (final e in _all31)

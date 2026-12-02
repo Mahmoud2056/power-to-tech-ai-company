@@ -1061,6 +1061,7 @@ _AUTONOMOUS_ROTATION = [
     ("EMP-006", "مريم (Market Analyst): مراجعة مصفوفة أسعار الـ 14 منافس في السوق المصري والعربي"),
     ("EMP-007", "آدم (Business Analyst): مراجعة درجات التأهيل الموضوعية للفرص وتحديد الباقة الأنسب لكل نشاط"),
     ("EMP-031", "عاصم (Organic Audience Growth): متابعة نمو متابعي صفحة Power2Tech وتجارب السلاسل المصرية الخمسة بدون إعلانات"),
+    ("EMP-033", "بسمة (Community & Business Dev): رصد فرص مجتمعات أصحاب المشاريع في مصر وتحويل مستخدمي الأدوات المجانية لمحادثات حقيقية"),
     # Dept C — Marketing & Creative Production (worker_creative)
     ("EMP-008", "ليلى (Marketing Dir): متابعة إعادة إطلاق هوية Power To Tech وخطة النمو العضوي"),
     ("EMP-009", "نور (Copywriter): مراجعة وصقل نصوص الـ 15 بوست إطلاقي وكابشنز اللهجة المصرية"),
@@ -1074,6 +1075,7 @@ _AUTONOMOUS_ROTATION = [
     ("EMP-016", "أحمد (Closer A - Consultative): تحضير سيناريو البيع الاستشاري للفرص المؤهلة المسندة له"),
     ("EMP-017", "رنا (Closer B - Value-Based): تحضير مقارنة القيمة والعائد ROI للفرص المؤهلة المسندة لها"),
     ("EMP-018", "ملك (Follow-up & Objections): تجهيز ردود الاعتراضات الشائعة ومراجعة تفضيلات التواصل"),
+    ("EMP-032", "عمرو (Multi-Channel Outreach): تجهيز ومراجعة قائمة التواصل متعدد القنوات الآمن (Messenger/Instagram/WhatsApp/Email) بموافقة ومعدل آمن"),
     # Dept E — Partnerships (worker_partnerships)
     ("EMP-019", "شريف (Partnerships Dir): متابعة ملفات وكالات White-Label المستهدفة (Marklinica, Dot IT, GrowAxis)"),
     ("EMP-020", "هنا (Referral Mgr): تنظيم برنامج عمولات الإحالة 15% للمصممين والمطورين في مصر"),

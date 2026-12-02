@@ -29,19 +29,30 @@ with sqlite3.connect(str(DB)) as _c:
     seed_all_company_data(_c)
     _c.commit()
 
+# Preserve static/reels audio before clean rebuild
+_saved_reels = BASE / "video_studio/audio/master_female_studio.m4a"
+if (EDGE / "static/reels/master_female_studio.m4a").exists() and not _saved_reels.exists():
+    shutil.copy2(EDGE / "static/reels/master_female_studio.m4a", _saved_reels)
+
 if EDGE.exists():
     shutil.rmtree(EDGE)
 (EDGE / "static/brand").mkdir(parents=True, exist_ok=True)
 (EDGE / "static/standup").mkdir(parents=True, exist_ok=True)
+(EDGE / "static/broll").mkdir(parents=True, exist_ok=True)
+(EDGE / "static/reels").mkdir(parents=True, exist_ok=True)
 (FUNCS / "api").mkdir(parents=True, exist_ok=True)
 (FUNCS / "demos/live").mkdir(parents=True, exist_ok=True)
 
-# 1. Copy compiled Flutter Web Control Center (/app/), Demos (/demos/), Brand Kit (/static/brand/), Standup Audio (/static/standup/)
+# 1. Copy compiled Flutter Web Control Center (/app/), Demos (/demos/), Brand Kit, B-roll, Reels Audio, Standup Audio
 shutil.copytree(BASE / "web_dashboard", EDGE / "app")
 shutil.copytree(BASE / "demos", EDGE / "demos")
 for img in (BASE / "brand").glob("*"):
     if img.is_file() and img.stat().st_size < 10 * 1024 * 1024:
         shutil.copy2(img, EDGE / "static/brand" / img.name)
+for broll in (BASE / "video_studio/broll").glob("*.jpg"):
+    shutil.copy2(broll, EDGE / "static/broll" / broll.name)
+if _saved_reels.exists():
+    shutil.copy2(_saved_reels, EDGE / "static/reels/master_female_studio.m4a")
 for aud in (BASE / "standup_audio/m4a").glob("*.m4a"):
     shutil.copy2(aud, EDGE / "static/standup" / aud.name)
 

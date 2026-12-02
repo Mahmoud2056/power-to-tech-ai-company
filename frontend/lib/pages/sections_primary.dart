@@ -200,7 +200,7 @@ class _VirtualOfficeSectionState extends State<VirtualOfficeSection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('مكتب الشركة الافتراضي — 31 موظف ذكاء اصطناعي (بما فيهم عاصم EMP-031)',
+                  Text('مكتب الشركة الافتراضي — 33 موظف ذكاء اصطناعي (بما فيهم عاصم وعمرو وبسمة)',
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   Text('يعملون على 7 عمال تنفيذ خفاف (Lightweight Workers) — الحالة تعكس أحداث السيرفر الحقيقية فقط.',
                       style: TextStyle(color: PttColors.textSecondary, fontSize: 13)),

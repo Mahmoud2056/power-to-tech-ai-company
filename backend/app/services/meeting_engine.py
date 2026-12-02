@@ -31,6 +31,8 @@ VOICE_PROFILE_BY_EMPLOYEE = {
     "EMP-002": {"gemini_voice": "Fenrir", "browser_gender": "male", "pitch": 0.96, "rate": 1.02},
     "EMP-003": {"gemini_voice": "Orus", "browser_gender": "male", "pitch": 1.0, "rate": 1.04},
     "EMP-031": {"gemini_voice": "Puck", "browser_gender": "male", "pitch": 1.05, "rate": 1.04},
+    "EMP-032": {"gemini_voice": "Orus", "browser_gender": "male", "pitch": 0.99, "rate": 1.03},
+    "EMP-033": {"gemini_voice": "Leda", "browser_gender": "female", "pitch": 1.13, "rate": 1.02},
     "EMP-008": {"gemini_voice": "Aoede", "browser_gender": "female", "pitch": 1.12, "rate": 1.0},
     "EMP-009": {"gemini_voice": "Kore", "browser_gender": "female", "pitch": 1.14, "rate": 1.02},
     "EMP-010": {"gemini_voice": "Leda", "browser_gender": "female", "pitch": 1.15, "rate": 1.0},
@@ -51,9 +53,11 @@ DEFAULT_STANDUP_PARTICIPANTS = [
     "EMP-002",  # Ziad - CTO
     "EMP-003",  # Seif - Growth
     "EMP-031",  # Assem - Organic Audience Growth
+    "EMP-033",  # Basma - Community & Business Development
     "EMP-008",  # Layla - Marketing
     "EMP-011",  # Fares - Video
     "EMP-013",  # Mazen - Sales
+    "EMP-032",  # Amr - Multi-Channel Outreach
     "EMP-019",  # Sherif - Partnerships
     "EMP-022",  # Mahmoud - Operations
     "EMP-027",  # Mostafa - CFO

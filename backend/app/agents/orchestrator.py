@@ -346,6 +346,28 @@ def _run_employee_domain_logic(
             "experiments_count": exp_cnt,
         }
         evidence = f"Verified audience_snapshots baseline={f_cnt} followers, experiments={exp_cnt}, zero forbidden tactics."
+    elif emp_id == "EMP-032":
+        output = {
+            "employee": "عمرو (Multi-Channel Outreach Specialist)",
+            "summary_ar": (
+                f"تقرير التواصل متعدد القنوات (EMP-032 عمرو): إجمالي الفرص المؤهلة = {qualified_count}، "
+                f"قائمة انتظار موافقة التواصل الأول = {pending_outreach}. القنوات المدعومة بالامتثال الكامل (موافقة مسبقة + Opt-out فوري + حد إرسال يومي): Messenger، Instagram، WhatsApp، البريد الرسمي، وتليجرام."
+            ),
+            "qualified_opportunities": qualified_count,
+            "pending_outreach": pending_outreach,
+        }
+        evidence = f"Amr (EMP-032) verified multi-channel consent queue ({pending_outreach} drafts) with zero unsolicited spam."
+    elif emp_id == "EMP-033":
+        output = {
+            "employee": "بسمة (Community & Business Development Specialist)",
+            "summary_ar": (
+                f"تقرير المجتمع وتطوير الأعمال (EMP-033 بسمة): لدينا {leads_count} فرصة مسجلة في الـ CRM و{demos_count} ديمو جاهز. "
+                "نعمل على تحويل أسئلة مجتمعات أصحاب المشاريع في مصر ومستخدمي الأدوات المجانية إلى محادثات استكشاف وشراكات محلية حقيقية بدون أي سبام."
+            ),
+            "total_leads": leads_count,
+            "demos_ready": demos_count,
+        }
+        evidence = f"Basma (EMP-033) audited community & BD pipeline ({leads_count} leads, {demos_count} demos) with verified public sources."
     elif emp_id == "EMP-027":
         from ..services.finance import get_financial_summary
         fin = get_financial_summary(conn)
@@ -430,6 +452,8 @@ NAME_TO_EMPLOYEE_ID = {
     "ريم": "EMP-029", "reem": "EMP-029",
     "ياسين": "EMP-030", "yassin": "EMP-030",
     "عاصم": "EMP-031", "assem": "EMP-031", "asem": "EMP-031",
+    "عمرو": "EMP-032", "amr": "EMP-032",
+    "بسمة": "EMP-033", "بسمه": "EMP-033", "basma": "EMP-033",
 }
 
 

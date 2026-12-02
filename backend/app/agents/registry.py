@@ -17,10 +17,10 @@ LIGHTWEIGHT_WORKERS = [
     },
     {
         "worker_id": "worker_growth",
-        "name": "Growth, Organic Audience & Market Intelligence Worker",
+        "name": "Growth, Organic Audience, Community & Market Intelligence Worker",
         "departments": ["B"],
-        "employee_ids": ["EMP-003", "EMP-004", "EMP-005", "EMP-006", "EMP-007", "EMP-031"],
-        "description": "Runs intent hunting, lead deduplication, pricing intelligence, business qualification, and Assem's organic Facebook/Instagram audience growth engine.",
+        "employee_ids": ["EMP-003", "EMP-004", "EMP-005", "EMP-006", "EMP-007", "EMP-031", "EMP-033"],
+        "description": "Runs intent hunting, authorized public opportunity discovery, lead deduplication, pricing intelligence, business qualification, Assem's organic audience growth, and Basma's community & business development.",
     },
     {
         "worker_id": "worker_creative",
@@ -31,10 +31,10 @@ LIGHTWEIGHT_WORKERS = [
     },
     {
         "worker_id": "worker_sales",
-        "name": "Sales & Personalized Demo Worker",
+        "name": "Sales, Multi-Channel Outreach & Personalized Demo Worker",
         "departments": ["D"],
-        "employee_ids": ["EMP-013", "EMP-014", "EMP-015", "EMP-016", "EMP-017", "EMP-018"],
-        "description": "Runs personalized demos, eligible outreach drafts, consultative vs value closing, and follow-ups.",
+        "employee_ids": ["EMP-013", "EMP-014", "EMP-015", "EMP-016", "EMP-017", "EMP-018", "EMP-032"],
+        "description": "Runs personalized demos, Amr's safe multi-channel outreach (Messenger, Instagram, WhatsApp, Email, Telegram), consultative vs value closing, and follow-ups.",
     },
     {
         "worker_id": "worker_partnerships",
@@ -172,6 +172,25 @@ EMPLOYEES_SPEC: list[dict[str, Any]] = [
             "Report verified follower delta, top content, and blockers at 13:00 Founder Standup",
         ],
     },
+    {
+        "id": "EMP-033", "name_ar": "بسمة", "name_en": "Basma", "role": "Community and Business Development Specialist",
+        "department": "Growth and Market Intelligence", "department_code": "B", "worker_group": "worker_growth",
+        "manager_id": "EMP-003", "personality": "Warm, relationship-first Egyptian SMB community builder and ethical business developer.",
+        "avatar_color": "#EC4899",
+        "responsibilities": [
+            "Build authentic Egyptian SMB founder communities across authorized channels without spam",
+            "Identify real local business associations, co-marketing collaborators, and referral ecosystems",
+            "Coordinate founder-approved manual community engagement queues with Assem and Sherif",
+            "Convert inbound community questions and free-tool users into qualified business discovery calls",
+            "Maintain verified source URLs and consent records for every business development opportunity",
+        ],
+        "permissions": ["lead:create", "lead:read", "community:manage", "manual_queue:create", "partner:propose"],
+        "daily_objectives": [
+            "Run 10:30 Africa/Cairo community & business development opportunity review",
+            "Coordinate compliant Egyptian SMB community outreach with Assem (EMP-031) & Sherif (EMP-019)",
+            "Report real inbound community leads and partnerships at 13:00 Founder Standup",
+        ],
+    },
     # DEPARTMENT C — MARKETING AND CREATIVE PRODUCTION
     {
         "id": "EMP-008", "name_ar": "ليلى", "name_en": "Layla", "role": "Marketing Director",
@@ -305,6 +324,24 @@ EMPLOYEES_SPEC: list[dict[str, Any]] = [
         ],
         "permissions": ["outreach:followup_draft", "consent:update"],
         "daily_objectives": ["Respect opt-outs immediately", "Coordinate scheduled demos and follow up on approved proposals"],
+    },
+    {
+        "id": "EMP-032", "name_ar": "عمرو", "name_en": "Amr", "role": "Multi-Channel Outreach Specialist",
+        "department": "Sales", "department_code": "D", "worker_group": "worker_sales",
+        "manager_id": "EMP-013", "personality": "Disciplined, consent-first multi-channel outreach operator focused on high-relevance personalization.",
+        "avatar_color": "#EA580C",
+        "responsibilities": [
+            "Orchestrate authorized multi-channel outreach across Messenger, Instagram DM, WhatsApp, Email, and Telegram",
+            "Enforce strict daily rate caps, consent verification, and immediate opt-out compliance with Reem (EMP-029)",
+            "Personalize outreach drafts using real verified opportunity evidence and Salma's private demos",
+            "Track channel-level reply rates and hand qualified replies immediately to Ahmed (EMP-016) & Rana (EMP-017)",
+        ],
+        "permissions": ["outreach:draft", "outreach:multichannel_queue", "lead:read", "consent:verify"],
+        "daily_objectives": [
+            "Run 11:30 Africa/Cairo compliant multi-channel outreach queue review (zero spam)",
+            "Coordinate Messenger, Instagram, WhatsApp & Email outreach approvals with Mazen & Reem",
+            "Report channel response metrics honestly at 13:00 Founder Standup",
+        ],
     },
     # DEPARTMENT E — PARTNERSHIPS
     {

@@ -9,7 +9,9 @@ const CAIRO_SLOTS = [
   { hhmm: '09:00', emp: 'EMP-007', title: 'Business Qualification (Adam)' },
   { hhmm: '09:30', emp: 'EMP-031', title: 'Organic Audience Growth Analysis (Assem)' },
   { hhmm: '10:00', emp: 'EMP-015', title: 'Personalized Demos & Content Preparation (Salma, Nour & Yara)' },
+  { hhmm: '10:30', emp: 'EMP-033', title: 'Community & Business Development Review (Basma)' },
   { hhmm: '11:00', emp: 'EMP-013', title: 'Sales Opportunity Processing (Mazen, Ahmed & Rana)' },
+  { hhmm: '11:30', emp: 'EMP-032', title: 'Safe Multi-Channel Outreach Queue Review (Amr)' },
   { hhmm: '12:00', emp: 'EMP-012', title: 'Approved Social Media Publishing (Jana)' },
   { hhmm: '12:45', emp: 'EMP-001', title: 'Prepare 13:00 Founder Standup Briefing & Telegram Reminder' },
   { hhmm: '13:00', emp: 'EMP-001', title: 'Daily Live Founder Standup Window (13:00 Africa/Cairo)' },
@@ -21,10 +23,13 @@ const CAIRO_SLOTS = [
   { hhmm: '21:00', emp: 'EMP-027', title: 'Financial Report & Independent Performance Audit (Mostafa & Yassin)' },
 ];
 
-const ROTATION_31 = [
-  'EMP-001','EMP-002','EMP-003','EMP-004','EMP-005','EMP-006','EMP-007','EMP-031',
+const MAX_DAILY_TASKS = 120;
+const MAX_DAILY_GEMINI_CALLS = 150;
+
+const ROTATION_33 = [
+  'EMP-001','EMP-002','EMP-003','EMP-004','EMP-005','EMP-006','EMP-007','EMP-031','EMP-033',
   'EMP-008','EMP-009','EMP-010','EMP-011','EMP-012','EMP-013','EMP-014','EMP-015',
-  'EMP-016','EMP-017','EMP-018','EMP-019','EMP-020','EMP-021','EMP-022','EMP-023',
+  'EMP-016','EMP-017','EMP-018','EMP-032','EMP-019','EMP-020','EMP-021','EMP-022','EMP-023',
   'EMP-024','EMP-025','EMP-026','EMP-027','EMP-028','EMP-029','EMP-030',
 ];
 
@@ -226,6 +231,40 @@ async function getLiveBriefingMetrics(db) {
   return { followers, netNew, leads, tasks, cronRuns };
 }
 
+async function checkMetaTokenHealth(env, db, cairo) {
+  if (!env?.META_PAGE_ACCESS_TOKEN) return { valid: false, reason: 'META_PAGE_ACCESS_TOKEN missing' };
+  try {
+    const r = await fetch(`https://graph.facebook.com/v22.0/me?fields=id,name&access_token=${encodeURIComponent(env.META_PAGE_ACCESS_TOKEN)}`);
+    const d = await r.json().catch(() => ({}));
+    const valid = Boolean(r.ok && d.id);
+    await db.prepare(
+      `CREATE TABLE IF NOT EXISTS token_health_checks (id TEXT PRIMARY KEY, provider TEXT NOT NULL, valid INTEGER NOT NULL, detail_json TEXT NOT NULL, checked_at TEXT NOT NULL)`
+    ).run();
+    await db.prepare('INSERT INTO token_health_checks (id, provider, valid, detail_json, checked_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(uid('THK'), 'meta_graph_v22', valid ? 1 : 0, JSON.stringify({ id: d.id || null, name: d.name || null, error: d.error || null }), cairo.iso).run();
+    if (!valid) {
+      await notifyTelegram(env, `⚠️ تنبيه أمان (علي EMP-025): توكن فيسبوك Power2Tech يحتاج إعادة ربط! الخطأ: ${JSON.stringify(d.error || {}).slice(0, 200)}`);
+    }
+    return { valid, page_id: d.id || null };
+  } catch (e) {
+    return { valid: false, reason: String(e) };
+  }
+}
+
+async function getAndIncrementQuota(db, dateStr, field, limit) {
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS daily_quotas (date_cairo TEXT PRIMARY KEY, tasks_count INTEGER NOT NULL DEFAULT 0, gemini_calls INTEGER NOT NULL DEFAULT 0, recovered_errors INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`
+  ).run();
+  const row = await db.prepare('SELECT tasks_count, gemini_calls, recovered_errors FROM daily_quotas WHERE date_cairo = ?').bind(dateStr).first().catch(() => null);
+  const current = Number(row?.[field] || 0);
+  if (current >= limit) return { allowed: false, current, limit };
+  await db.prepare(
+    `INSERT INTO daily_quotas (date_cairo, tasks_count, gemini_calls, recovered_errors, updated_at) VALUES (?, ?, ?, 0, ?)
+     ON CONFLICT(date_cairo) DO UPDATE SET ${field} = ${field} + 1, updated_at = excluded.updated_at`
+  ).bind(dateStr, field === 'tasks_count' ? 1 : 0, field === 'gemini_calls' ? 1 : 0, new Date().toISOString()).run();
+  return { allowed: true, current: current + 1, limit };
+}
+
 async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') {
   const t0 = Date.now();
   const cairo = getCairoNow();
@@ -250,6 +289,27 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
     return { id, status: 'paused_emergency_stop', cairo_time: cairo.iso };
   }
 
+  // Daily task execution limit & quota protection (Requirement 13)
+  const taskQuota = await getAndIncrementQuota(db, cairo.date, 'tasks_count', MAX_DAILY_TASKS);
+  if (!taskQuota.allowed) {
+    const id = uid('CRN');
+    await db.prepare('INSERT INTO cron_executions (id, trigger_source, cairo_time, matched_slot, tasks_executed, summary_ar, status, duration_ms, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)')
+      .bind(id, triggerSource, cairo.iso, 'quota_guard', `تم الوصول للحد اليومي للمهام (${MAX_DAILY_TASKS}) لحماية الحصص المجانية.`, 'skipped_daily_task_cap', Date.now() - t0, cairo.iso).run();
+    return { id, status: 'skipped_daily_task_cap', cairo_time: cairo.iso, quota: taskQuota };
+  }
+
+  // Periodic 6-hour Meta token validity monitor (00:00, 06:00, 12:00, 18:00 Cairo)
+  const recoveredErrors = [];
+  if (cairo.minute < 15 && cairo.hour % 6 === 0) {
+    const thKey = `meta_token_health_${cairo.date}_${cairo.hour}`;
+    const alreadyTh = await db.prepare('SELECT idem_key FROM idempotency_keys WHERE idem_key = ?').bind(thKey).first().catch(() => null);
+    if (!alreadyTh) {
+      await db.prepare('INSERT OR IGNORE INTO idempotency_keys (idem_key, action_type, result_json, created_at) VALUES (?, ?, ?, ?)')
+        .bind(thKey, 'meta_token_health', '{}', cairo.iso).run();
+      await checkMetaTokenHealth(env, db, cairo).catch((e) => recoveredErrors.push(`token_health:${e}`));
+    }
+  }
+
   // Match any Cairo slot whose window falls in this 15-min tick (idempotent per day!)
   let matchedSlot = 'autonomous_heartbeat';
   let targetEmp = null;
@@ -269,40 +329,44 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
         await db.prepare('INSERT INTO idempotency_keys (idem_key, action_type, result_json, created_at) VALUES (?, ?, ?, ?)')
           .bind(slotKey, 'cairo_schedule_slot', JSON.stringify({ slot: s.hhmm, emp: s.emp }), cairo.iso).run();
 
-        if (s.hhmm === '09:30') {
-          await syncMetaFollowersLive(env, db, cairo);
-        }
-        if (s.hhmm === '12:00') {
-          await publishScheduledFacebookPostIfDue(env, db, cairo);
-        }
-        if (s.hhmm === '12:45') {
-          const m = await getLiveBriefingMetrics(db);
-          await notifyTelegram(
-            env,
-            `🎙 تذكير Power To Tech 5.0 (12:45 بتوقيت القاهرة):\nاجتماع الـ Standup اليومي الساعة 1:00 ظهراً جاهز بالتقارير الحقيقية للـ 31 موظف.\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew}) | 📋 فرص CRM جديدة: ${m.leads} | ⚙️ مهام D1: ${m.tasks}\nادخل من موبايلك: https://power-to-tech-ai-company.pages.dev/app/`
-          );
-        }
-        if (s.hhmm === '18:00') {
-          await generateDailyCloudReel(env, db, cairo);
-        }
-        if (s.hhmm === '21:00') {
-          await syncMetaFollowersLive(env, db, cairo);
-          const m = await getLiveBriefingMetrics(db);
-          await notifyTelegram(
-            env,
-            `📊 ملخص Power To Tech 5.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 بدون توقف (${m.cronRuns} دورة Cron | تكلفة 0 جنيه).\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: 0.00 ج.م (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
-          );
+        try {
+          if (s.hhmm === '09:30') {
+            await syncMetaFollowersLive(env, db, cairo);
+          }
+          if (s.hhmm === '12:00') {
+            await publishScheduledFacebookPostIfDue(env, db, cairo);
+          }
+          if (s.hhmm === '12:45') {
+            const m = await getLiveBriefingMetrics(db);
+            await notifyTelegram(
+              env,
+              `🎙 تذكير Power To Tech 5.1 (12:45 بتوقيت القاهرة):\nاجتماع الـ Standup اليومي الساعة 1:00 ظهراً جاهز بالتقارير الحقيقية للـ 33 موظف.\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew}) | 📋 فرص CRM: ${m.leads} | ⚙️ مهام D1: ${m.tasks}\nادخل من موبايلك: https://power-to-tech-ai-company.pages.dev/app/`
+            );
+          }
+          if (s.hhmm === '18:00') {
+            await generateDailyCloudReel(env, db, cairo);
+          }
+          if (s.hhmm === '21:00') {
+            await syncMetaFollowersLive(env, db, cairo);
+            const m = await getLiveBriefingMetrics(db);
+            await notifyTelegram(
+              env,
+              `📊 ملخص Power To Tech 5.1 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: 0.00 ج.م (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
+            );
+          }
+        } catch (slotErr) {
+          recoveredErrors.push(`slot_${s.hhmm}:${String(slotErr).slice(0, 120)}`);
         }
         break;
       }
     }
   }
 
-  // If no new exact slot matched, run next employee in autonomous 31-employee rotation!
+  // If no new exact slot matched, run next employee in autonomous 33-employee rotation!
   if (!targetEmp) {
     const cntRow = await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first();
-    const idx = Number(cntRow?.cnt || 0) % ROTATION_31.length;
-    targetEmp = ROTATION_31[idx];
+    const idx = Number(cntRow?.cnt || 0) % ROTATION_33.length;
+    targetEmp = ROTATION_33[idx];
     objective = `[Cloudflare 24/7 Autonomous Worker] دورة تشغيل سحابية مستقلة للموظف ${targetEmp} (${cairo.hhmm} القاهرة)`;
   }
 
@@ -310,33 +374,45 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
   let aiSummary = `${objective} — تم التنفيذ المستقل على سحابة Cloudflare D1 بنجاح.`;
   let execMode = 'cloudflare_cron_independent';
   if (env && env.GEMINI_API_KEY) {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: `أنت الموظف ${targetEmp} في شركة Power To Tech مصر. اكتب سطراً واحداً فقط باللهجة المصرية يوثق تنفيذ المهمة المجدولة: ${objective}. ممنوع اختلاق أرباح أو عملاء.` }] }],
-          generationConfig: { temperature: 0.3, maxOutputTokens: 120 },
-        }),
-      });
-      if (r.ok) {
-        const j = await r.json();
-        const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (txt) {
-          aiSummary = txt;
-          execMode = 'cloudflare_cron_live_gemini_3_5_flash_lite';
+    const gemQuota = await getAndIncrementQuota(db, cairo.date, 'gemini_calls', MAX_DAILY_GEMINI_CALLS);
+    if (gemQuota.allowed) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: `أنت الموظف ${targetEmp} في شركة Power To Tech مصر. اكتب سطراً واحداً فقط باللهجة المصرية يوثق تنفيذ المهمة المجدولة: ${objective}. ممنوع اختلاق أرباح أو عملاء.` }] }],
+            generationConfig: { temperature: 0.3, maxOutputTokens: 120 },
+          }),
+        });
+        if (r.ok) {
+          const j = await r.json();
+          const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (txt) {
+            aiSummary = txt;
+            execMode = 'cloudflare_cron_live_gemini_3_5_flash_lite';
+          }
+        } else {
+          recoveredErrors.push(`gemini_http_${r.status}`);
         }
+      } catch (e) {
+        recoveredErrors.push(`gemini_net:${String(e).slice(0, 80)}`);
       }
-    } catch (_) {}
+    } else {
+      execMode = 'quota_protected_deterministic';
+    }
+  }
+  if (recoveredErrors.length) {
+    await db.prepare('UPDATE daily_quotas SET recovered_errors = recovered_errors + ? WHERE date_cairo = ?').bind(recoveredErrors.length, cairo.date).run().catch(() => {});
   }
 
-  const evidence = `Cloudflare Cron Worker (${triggerSource}, ${execMode}) executed independently at ${cairo.iso} Africa/Cairo without local machine.`;
+  const evidence = `Cloudflare Cron Worker (${triggerSource}, ${execMode}, daily_tasks=${taskQuota.current}/${MAX_DAILY_TASKS}, recovered_errors=${recoveredErrors.length}) executed independently at ${cairo.iso} Africa/Cairo without local machine.`;
   await db.prepare(
     `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
      VALUES (?, ?, 'CLOUDFLARE_CRON', 'Autonomous Cloud', 'cloudflare_cron_worker', ?, ?, ?, '[]', 'completed', ?, ?)`
   ).bind(
     taskId, targetEmp, objective,
-    JSON.stringify({ employee: targetEmp, summary_ar: aiSummary, mode: execMode }),
+    JSON.stringify({ employee: targetEmp, summary_ar: aiSummary, mode: execMode, recovered_errors: recoveredErrors }),
     evidence, cairo.iso, cairo.iso
   ).run();
 
@@ -346,16 +422,17 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
   ).bind(targetEmp, cairo.iso).run();
 
   await db.prepare('INSERT INTO events (event_type, actor_id, department, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
-    .bind('cron.independent_execution', targetEmp, 'F', JSON.stringify({ task_id: taskId, slot: matchedSlot, cairo_time: cairo.iso }), cairo.iso).run();
+    .bind('cron.independent_execution', targetEmp, 'F', JSON.stringify({ task_id: taskId, slot: matchedSlot, cairo_time: cairo.iso, recovered_errors: recoveredErrors }), cairo.iso).run();
 
   const cronId = uid('CRN');
   const duration = Date.now() - t0;
+  const finalStatus = recoveredErrors.length ? 'recovered_with_fallback' : 'completed';
   await db.prepare(
     `INSERT INTO cron_executions (id, trigger_source, cairo_time, matched_slot, tasks_executed, summary_ar, status, duration_ms, created_at)
-     VALUES (?, ?, ?, ?, 1, ?, 'completed', ?, ?)`
-  ).bind(cronId, triggerSource, cairo.iso, matchedSlot, `${targetEmp}: ${objective}`, duration, cairo.iso).run();
+     VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`
+  ).bind(cronId, triggerSource, cairo.iso, matchedSlot, `${targetEmp}: ${objective}`, finalStatus, duration, cairo.iso).run();
 
-  return { id: cronId, status: 'completed', trigger_source: triggerSource, cairo_time: cairo.iso, matched_slot: matchedSlot, employee_id: targetEmp, task_id: taskId, duration_ms: duration };
+  return { id: cronId, status: finalStatus, trigger_source: triggerSource, cairo_time: cairo.iso, matched_slot: matchedSlot, employee_id: targetEmp, task_id: taskId, daily_tasks_used: taskQuota.current, max_daily_tasks: MAX_DAILY_TASKS, recovered_errors: recoveredErrors, duration_ms: duration };
 }
 
 export default {

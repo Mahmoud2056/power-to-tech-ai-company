@@ -90,8 +90,8 @@ export async function onRequest(context) {
 </head>
 <body>
   <div class="header">
-    <div class="badge">🎬 الإخراج السينمائي — Power To Tech 5.0 (فارس EMP-011 &amp; يارا EMP-010)</div>
-    <div class="badge badge-gold">🎙 صوت البنت المصري • 1080×1920 • 30fps • 0 جنيه</div>
+    <div class="badge">🎬 معاينة المتصفح التفاعلية (Browser Preview) — Power To Tech 5.1</div>
+    <div class="badge badge-gold">🎙 صوت البنت المصري • (الريندر السحابي المستقل MP4 يعمل على GitHub Actions)</div>
   </div>
   <div class="layout">
     <div class="stage-wrap">
