@@ -1361,6 +1361,44 @@ export async function onRequest(context) {
       return jsonRes({ publication_id: pubId, status: 'failed', http_status: resp.status, error: data }, 502);
     }
 
+    if (path === 'integrations/meta/schedule' && method === 'POST') {
+      if (controls.emergency_stop) return jsonRes({ detail: 'BLOCKED: Emergency stop active.' }, 403);
+      const b = await request.json();
+      const msg = String(b.message_ar || '').trim();
+      if (!msg) return jsonRes({ detail: 'message_ar is required' }, 400);
+      if (hasInjection(msg)) return jsonRes({ detail: 'BLOCKED_PROMPT_INJECTION' }, 403);
+      const pubId = uid('PUB');
+      const now = nowCairo();
+      const idem = String(b.idempotency_key || `sched_${pubId}`);
+      if (db) {
+        await db.prepare(
+          'INSERT INTO social_publications (id, content_id, platform, post_type, message_ar, media_url, status, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).bind(pubId, b.content_id || null, 'facebook', b.post_type || 'text', msg, b.media_url || '', 'approved_scheduled', idem, now).run();
+      }
+      await logEvent(env, 'social.meta_scheduled', 'EMP-012', 'C', { publication_id: pubId, content_id: b.content_id || null });
+      return jsonRes({ publication_id: pubId, status: 'approved_scheduled', scheduled_slot_cairo: '12:00 Africa/Cairo', created_at: now });
+    }
+
+    if (path === 'integrations/whatsapp/send-test' && method === 'POST') {
+      if (controls.emergency_stop || !controls.external_communication) {
+        return jsonRes({ detail: 'BLOCKED: Emergency stop or external_communication is paused.' }, 403);
+      }
+      const b = await request.json();
+      const to = String(b.to || '').replace(/[^0-9]/g, '');
+      const text = String(b.text_ar || 'أهلاً بحضرتك من Power To Tech 5.0 (مساعد مبيعات بالذكاء الاصطناعي).');
+      if (!to) return jsonRes({ detail: 'Recipient phone number (to) is required in E.164 digits without +' }, 400);
+      if (!env?.WHATSAPP_CLOUD_ACCESS_TOKEN || !env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) {
+        return jsonRes({ status: 'requires_whatsapp_cloud_credentials', blocker: 'Add WHATSAPP_CLOUD_PHONE_NUMBER_ID and WHATSAPP_CLOUD_ACCESS_TOKEN in Cloudflare Secrets after attaching a Meta Business Portfolio.' }, 412);
+      }
+      const r = await fetch(`https://graph.facebook.com/v22.0/${env.WHATSAPP_CLOUD_PHONE_NUMBER_ID}/messages`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${env.WHATSAPP_CLOUD_ACCESS_TOKEN}` },
+        body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: text } }),
+      });
+      const data = await r.json().catch(() => ({}));
+      return jsonRes({ status: r.ok ? 'sent_via_whatsapp_cloud_api' : 'failed', http_status: r.status, response: data }, r.ok ? 200 : 502);
+    }
+
     if (path === 'integrations/meta/insights' && (method === 'GET' || method === 'POST')) {
       const token = env?.META_PAGE_ACCESS_TOKEN;
       const pageId = env?.META_PAGE_ID || '146942974167044';
@@ -1439,7 +1477,24 @@ export async function onRequest(context) {
         const cnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM whatsapp_conversations').first())?.cnt || 0) : handled.length;
         const closerId = cnt % 2 === 0 ? 'EMP-016' : 'EMP-017';
         const closerName = closerId === 'EMP-016' ? 'أحمد' : 'رنا';
-        const replyAr = `أهلاً بحضرتك يا ${item.sender_name || 'فندم'} في Power To Tech — معاك ${closerName} (مساعد مبيعات بالذكاء الاصطناعي). أنسب باقة لنشاطك (${bizType}) هي ${pkgTxt}. تحب سلمى تجهزلك ديمو مجاني باسم مشروعك؟`;
+        let replyAr = `أهلاً بحضرتك يا ${item.sender_name || 'فندم'} في Power To Tech — معاك ${closerName} (مساعد مبيعات بالذكاء الاصطناعي). أنسب باقة لنشاطك (${bizType}) هي ${pkgTxt}. تحب سلمى تجهزلك ديمو مجاني باسم مشروعك؟`;
+        if (env?.GEMINI_API_KEY && !hasInjection(item.text)) {
+          try {
+            const gResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: `أنت ${closerName} (مساعد مبيعات بالذكاء الاصطناعي في شركة Power To Tech مصر). اكتب رداً طبيعياً محترماً باللهجة المصرية (جملتين أو 3 كحد أقصى) لعميل اسمه "${item.sender_name || 'فندم'}" بعت على واتساب: "${item.text.slice(0, 300)}". لازم تذكر بوضوح إنك مساعد ذكاء اصطناعي، وتقترح فقط الباقة الرسمية المناسبة ${pkgTxt} بدون اختراع أي سعر تاني أو خصم غير معتمد، وتعرض ديمو مجاني من سلمى.` }] }],
+                generationConfig: { temperature: 0.4, maxOutputTokens: 180 },
+              }),
+            });
+            if (gResp.ok) {
+              const gj = await gResp.json();
+              const gt = gj?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+              if (gt && gt.length >= 20) replyAr = gt;
+            }
+          } catch (_) {}
+        }
 
         let delivery = 'recorded_outbound_requires_wa_token';
         if (env?.WHATSAPP_CLOUD_ACCESS_TOKEN && env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) {
@@ -1459,6 +1514,18 @@ export async function onRequest(context) {
           await db.prepare('INSERT INTO whatsapp_conversations (id, wa_id, sender_name, channel, message_text, reply_text, detected_intent, business_type, assigned_closer_id, recommended_package_id, lead_id, ai_disclosed, delivery_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)').bind(convId, item.wa_id, item.sender_name, 'whatsapp_cloud_api', item.text, replyAr, intent, bizType, closerId, pkgId, leadId, delivery, now).run();
         }
         await logEvent(env, 'whatsapp.sales_handled', closerId, 'D', { conv_id: convId, lead_id: leadId, delivery });
+        if (env?.TELEGRAM_BOT_TOKEN && env?.TELEGRAM_FOUNDER_CHAT_ID) {
+          try {
+            await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                chat_id: env.TELEGRAM_FOUNDER_CHAT_ID,
+                text: `💬 عميل جديد على واتساب (${leadId})!\nالاسم: ${item.sender_name || item.wa_id}\nالرسالة: ${item.text.slice(0, 160)}\nالمسؤول: ${closerName} (${closerId}) | الباقة: ${pkgTxt}\nحالة الإرسال: ${delivery}`,
+              }),
+            });
+          } catch (_) {}
+        }
         handled.push({ conversation_id: convId, lead_id: leadId, detected_intent: intent, business_type: bizType, assigned_closer_id: closerId, recommended_package_id: pkgId, ai_disclosed: true, reply_ar: replyAr, delivery_status: delivery });
       }
       return jsonRes({ status: 'accepted', verified: true, handled });
@@ -1525,8 +1592,39 @@ export async function onRequest(context) {
       if (low === '/stop' || low === '/emergency') { await setControlVal(env, 'emergency_stop', 'true'); replyAr = '🛑 تم تفعيل إيقاف الطوارئ فوراً!'; }
       else if (low === '/resume') { await setControlVal(env, 'emergency_stop', 'false'); replyAr = '✅ تم استئناف التشغيل في Power To Tech 5.0.'; }
       else if (low === '/pause_publishing') { await setControlVal(env, 'control_publishing', 'false'); replyAr = '⏸ تم إيقاف النشر الاجتماعي مؤقتاً.'; }
-      else if (low === '/sales' || low === '/finance') { replyAr = '💰 تقرير مصطفى (CFO): الكاش المحصل المؤكد = 0.00 ج.م | العملاء الدافعون = 0/6 | المصروفات = 0.00 ج.م.'; }
-      else if (low === '/followers') { const ag = await getAudienceDashboard(env); replyAr = `📈 تقرير عاصم: المتابعون الحاليون = ${ag.kpis.current_followers} | صافي الزيادة = +${ag.kpis.net_new_followers} | هدف الشهر 1 = +100 إلى +300.`; }
+      else if (low === '/resume_publishing') { await setControlVal(env, 'control_publishing', 'true'); replyAr = '▶️ تم استئناف النشر الاجتماعي المعتمد.'; }
+      else if (low === '/status') {
+        const ag = await getAudienceDashboard(env);
+        const leads = await getAllLeads(env);
+        const cronCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first())?.cnt || 0) : 0;
+        const taskCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first())?.cnt || 0) : 0;
+        replyAr = `🟢 حالة Power To Tech 5.0 (لايف 24/7):\n• الوضع: ${controls.operation_mode} | الطوارئ: ${controls.emergency_stop ? 'مفعل' : 'متوقف'}\n• متابعو Power2Tech: ${ag.kpis.current_followers} (+${ag.kpis.net_new_followers})\n• فرص CRM: ${leads.length} | مهام D1: ${taskCnt} | دورات Cron: ${cronCnt}\n• الكاش المحصل المؤكد: 0.00 ج.م | مصروف السحابة والإعلانات: 0.00 ج.م`;
+      }
+      else if (low === '/leads') {
+        const leads = await getAllLeads(env);
+        const top3 = leads.slice(0, 3).map((l, i) => `${i + 1}. ${l.business_name} (${l.industry}) — ${l.stage}`).join('\n');
+        replyAr = `📋 أحدث فرص المبيعات في CRM (إجمالي ${leads.length}):\n${top3 || 'لا توجد فرص بعد.'}`;
+      }
+      else if (low === '/sales' || low === '/finance') {
+        const leads = await getAllLeads(env);
+        replyAr = `💰 تقرير مصطفى (CFO): الكاش المحصل المؤكد = 0.00 ج.م | العملاء الدافعون = 0/6 | فرص CRM المؤهلة = ${leads.length} | مصروفات الإعلانات والسحابة = 0.00 ج.م.`;
+      }
+      else if (low === '/followers' || low === '/sync_followers') {
+        if (low === '/sync_followers' && env?.META_PAGE_ACCESS_TOKEN) {
+          try {
+            const pageId = env.META_PAGE_ID || '146942974167044';
+            const r = await fetch(`https://graph.facebook.com/v22.0/${pageId}?fields=name,followers_count,fan_count&access_token=${encodeURIComponent(env.META_PAGE_ACCESS_TOKEN)}`);
+            const d = await r.json().catch(() => ({}));
+            if (r.ok && d.followers_count !== undefined && db) {
+              const ag0 = await getAudienceDashboard(env);
+              await db.prepare('INSERT INTO audience_snapshots (id, platform, page_id, snapshot_date, followers_count, net_new_followers, data_source, notes_ar, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                .bind(uid('SNAP'), 'facebook', pageId, todayCairo(), Number(d.followers_count), Number(d.followers_count) - ag0.kpis.baseline_followers, 'telegram_live_sync', `Telegram live sync (${d.name})`, nowCairo()).run();
+            }
+          } catch (_) {}
+        }
+        const ag = await getAudienceDashboard(env);
+        replyAr = `📈 تقرير عاصم: المتابعون الحاليون = ${ag.kpis.current_followers} | صافي الزيادة = +${ag.kpis.net_new_followers} | هدف الشهر 1 = +100 إلى +300.`;
+      }
       else if (low === '/standup' || low === '/meeting') { replyAr = '🎙 موعد اجتماع الـ Standup اليومي: 1:00 ظهراً بتوقيت القاهرة.\nادخل الآن: https://power-to-tech-ai-company.pages.dev/app/'; }
       else {
         const target = resolveEmployeeFromArabic(text || 'يا عمر، اديني ملخص اليوم');
