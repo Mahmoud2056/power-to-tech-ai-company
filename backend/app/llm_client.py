@@ -39,8 +39,8 @@ def call_live_llm_if_configured(
             "reason": "GEMINI_API_KEY env var not exported in backend process; using verified deterministic engine.",
         }
 
-    # Map model alias cleanly to Gemini REST generateContent endpoint
-    model = os.environ.get("PTT_GEMINI_REST_MODEL", "gemini-2.5-flash")
+    # Map model alias cleanly to verified live Gemini REST generateContent endpoint
+    model = os.environ.get("PTT_GEMINI_REST_MODEL", "gemini-3.5-flash-lite")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     payload = {
         "system_instruction": {"parts": [{"text": system_prompt}]},

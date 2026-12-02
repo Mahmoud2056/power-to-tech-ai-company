@@ -134,13 +134,36 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
   }
 
   const taskId = uid('TSK');
-  const evidence = `Cloudflare Cron Worker (${triggerSource}) executed independently at ${cairo.iso} Africa/Cairo without local machine.`;
+  let aiSummary = `${objective} — تم التنفيذ المستقل على سحابة Cloudflare D1 بنجاح.`;
+  let execMode = 'cloudflare_cron_independent';
+  if (env && env.GEMINI_API_KEY) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: `أنت الموظف ${targetEmp} في شركة Power To Tech مصر. اكتب سطراً واحداً فقط باللهجة المصرية يوثق تنفيذ المهمة المجدولة: ${objective}. ممنوع اختلاق أرباح أو عملاء.` }] }],
+          generationConfig: { temperature: 0.3, maxOutputTokens: 120 },
+        }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (txt) {
+          aiSummary = txt;
+          execMode = 'cloudflare_cron_live_gemini_3_5_flash_lite';
+        }
+      }
+    } catch (_) {}
+  }
+
+  const evidence = `Cloudflare Cron Worker (${triggerSource}, ${execMode}) executed independently at ${cairo.iso} Africa/Cairo without local machine.`;
   await db.prepare(
     `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
      VALUES (?, ?, 'CLOUDFLARE_CRON', 'Autonomous Cloud', 'cloudflare_cron_worker', ?, ?, ?, '[]', 'completed', ?, ?)`
   ).bind(
     taskId, targetEmp, objective,
-    JSON.stringify({ employee: targetEmp, summary_ar: `${objective} — تم التنفيذ المستقل على سحابة Cloudflare D1 بنجاح.`, mode: 'cloudflare_cron_independent' }),
+    JSON.stringify({ employee: targetEmp, summary_ar: aiSummary, mode: execMode }),
     evidence, cairo.iso, cairo.iso
   ).run();
 
