@@ -1,35 +1,19 @@
-# POWER TO TECH — AUTOMATED TEST & VERIFICATION RESULTS
+# POWER TO TECH 5.0 — PRODUCTION ACCEPTANCE TEST RESULTS (SECTION 30)
 
-**Test Run Date:** 2026-12-02 (Africa/Cairo)  
-**Environment:** Local macOS workstation (`Python 3.9.6`, `FastAPI 0.128.8`, `pytest 8.4.2`, `Flutter 3.44.2`)
+**Executed:** 2026-12-02 (Africa/Cairo)  
+**Local Suite (`pytest`):** `18/18 PASSED` in `1.80s` (`backend/tests/test_company_suite.py`)  
+**Flutter Web Suite (`flutter analyze` + `flutter test`):** `0 analyzer issues`, `1/1 PASSED` (verified RTL Arabic on desktop + `390x844` mobile viewport with zero overflow), release compiled in `22.9s`.  
+**Live Production Target:** `https://power-to-tech-ai-company.pages.dev`
 
-## 1. Backend Automated Suite (`backend/tests/test_company_suite.py`)
-**Result:** `14 passed in 1.30s` (0 failed, 0 skipped)
-
-| # | Mandatory Section 28 Test Area | Test Function | Status |
-|---|---|---|---|
-| 1 | Agent-to-agent communication & 30 employees / 7 workers | `test_01_agent_to_agent_communication_and_30_employees` | PASSED |
-| 2 | Workflow dependencies & Egyptian Arabic Founder commands | `test_02_workflow_dependencies_and_founder_arabic_command` | PASSED |
-| 3 | Lead deduplication | `test_03_lead_deduplication` | PASSED |
-| 4 | Qualification scoring & fair closer rotation (Ahmed vs Rana) | `test_04_qualification_and_fair_closer_assignment` | PASSED |
-| 5 | Sales lifecycle state transitions (valid & illegal) | `test_05_sales_state_transitions` | PASSED |
-| 6 | Consent enforcement, opt-out suppression & anti-spam | `test_06_consent_enforcement_and_opt_out` | PASSED |
-| 7 | Payment verification gate & unpaid/deferred revenue separation | `test_07_payment_verification_and_revenue_integrity` | PASSED |
-| 8 | Financial calculations, ≥65% margin gate & cohort projections | `test_08_financial_calculations_and_margin_gate` | PASSED |
-| 9 | Budget protection (Month-1 0 EGP ad rule & Month-2 5,000 cap) | `test_09_budget_protection` | PASSED |
-| 10 | Multi-tenant isolation & pharmacy medical safety lock | `test_10_tenant_isolation_and_pharmacy_safety` | PASSED |
-| 11 | Prompt injection protection (English & Arabic) | `test_11_prompt_injection_protection` | PASSED |
-| 12 | Global emergency stop | `test_12_global_emergency_stop` | PASSED |
-| 13 | Africa/Cairo scheduled execution & early warning detection | `test_13_scheduled_execution_and_early_warnings` | PASSED |
-| 14 | Meta webhook HMAC-SHA256 signature & AI quota exhaustion | `test_14_webhook_hmac_and_ai_quota_protection` | PASSED |
-
-## 2. Frontend Flutter Web Verification
-- `flutter analyze`: Passed (0 issues)
-- `flutter test`: Passed (`PowerToTechApp boots with RTL Arabic Founder Control Center shell`)
-- `flutter build web --release`: Verified cleanly into `frontend/build/web`
-
-## 3. Media, Backup & Live E2E Verification
-- **Brand Assets:** Visually audited via image inspection (native CoreText Arabic RTL shaping confirmed zero clipping/reversals).
-- **Egyptian Arabic Videos:** All 4 vertical 1080×1920 H.264/AAC MP4 files exported and verified on disk (30.0s male cuts, 31.7s female cuts) with real `gemini-3.8-flash-tts` Egyptian Arabic voiceovers.
-- **Backup & Recovery Script (`deploy/backup.sh`):** Verified live backup creation + `PRAGMA integrity_check == ok` + row counts.
-- **Unverified / Pending Remote Items:** 24/7 cloud uptime (not yet deployed to external AWS/Cloudflare/Render account), live Meta Graph API publishing (waiting Founder approval & Meta tokens), live paying customers (`0` collected cash today — honestly reported).
+| Test | Scope | Local Backend (`pytest`) | Live Cloudflare Production (`pages.dev`) | Honest Notes / Remaining Gate |
+|---|---|---|---|---|
+| **TEST A — Cloud Independence** | Independent cloud execution without Mac/Antigravity | `PASS` (local scheduler verified) | `PARTIAL` (`HTTP 200`, `version: 5.0.0`, `31` employees live; `d1_connected: false`, `cron_executions: 0`) | Needs Cloudflare D1 (`power-to-tech-db`) + Cron Worker (`power-to-tech-cron`, `*/15 * * * *`) bound on Cloudflare Free Tier |
+| **TEST B — Facebook Publishing** | Official Meta Graph API v22.0 + idempotency | `PASS` (auth gate & idempotency verified) | `REQUIRES_AUTHORIZATION` (`HTTP 200`, honestly returns `requires_authorization`) | Add `META_PAGE_ACCESS_TOKEN` secret in Cloudflare to publish live & capture real post ID/URL |
+| **TEST C — Audience Growth** | Baseline, strategy, forbidden guard, free tools | `PASS` (`test_15`) | `PASS (Baseline & Engine)` — `EMP-031`, `46` baseline followers, `5` Egyptian series, forbidden tactic blocked (`403`), free tools live | Add `META_PAGE_ACCESS_TOKEN` for automatic live Meta Insights polling |
+| **TEST D — WhatsApp Sales** | HMAC webhook, AI disclosure, Ahmed/Rana, CRM | `PASS` (`test_18`) | `PASS (Webhook & AI Flow)` — invalid HMAC `403`, valid HMAC `200`, `EMP-016` assigned, `ai_disclosed: true` | Add `WHATSAPP_CLOUD_ACCESS_TOKEN` + `WHATSAPP_CLOUD_PHONE_NUMBER_ID` for outbound WhatsApp delivery |
+| **TEST E — Daily Meeting (13:00)** | 13:00 Africa/Cairo schedule, join, live Arabic responses | `PASS` (`test_16`) | `PASS` (`15` Cairo slots, `13:00` official standup, `MTG-638DFEB4` started with 4 live speakers) | Mobile viewport (`390x844`) & `ar-EG` browser mic/TTS implemented |
+| **TEST F — Voice Command -> Task** | Meeting instruction -> real chained backend tasks | `PASS` (`test_16`: 8 chained tasks `EMP-031..EMP-012`) | `BLOCKED_ON_D1` (`404` across separate Cloudflare isolates without D1) | Resolves immediately once Cloudflare D1 (`DB`) is bound to Pages |
+| **TEST G — Agent Collaboration** | Lead -> Qualification -> Demo -> QA -> Compliance -> Sales | `PASS` (`test_17`: 5 chained tasks + demo) | `BLOCKED_ON_D1` (`404` across separate Cloudflare isolates without D1) | Resolves immediately once Cloudflare D1 (`DB`) is bound to Pages |
+| **TEST H — Telegram Control** | Secret auth, founder commands, execution | `PASS` (`test_18`) | `PASS (Webhook)` — invalid secret `403`, authorized `/followers` `200` returning live `46`-follower report | Add `TELEGRAM_BOT_TOKEN` + `TELEGRAM_FOUNDER_CHAT_ID` for real bot push |
+| **TEST I — Security & Budgets** | Injection, Month-1 0 EGP ads, pharmacy, tenant isolation, controls | `PASS` (`tests 06–12, 14, 18`) | `PASS` — Injection `403`, Month-1 Ad `403`, Pharmacy `PHARMACY_SAFETY_POLICY`, Cross-tenant `403` | All critical security/budget invariants verified live |
+| **TEST J — Persistence** | Survives deployments & runtime restarts | `PASS` (SQLite WAL + `backups/pre_v5_backup_20261202_223002.db` ok) | `BLOCKED_ON_D1` (`d1_connected: false`) | Resolves immediately once Cloudflare D1 (`power-to-tech-db`) is created & bound as `DB` |
