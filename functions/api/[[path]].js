@@ -335,6 +335,9 @@ export async function onRequest(context) {
     if (path === 'schedule' && method === 'GET') {
       return jsonRes({ timezone: 'Africa/Cairo', enabled: true, slots: st.schedule });
     }
+    if (path === 'standup' && method === 'GET') {
+      return jsonRes(st.standup || { spoken_segments: [], all_30_reports: [] });
+    }
 
     if (path === 'marketing/calendar' && method === 'GET') {
       return jsonRes({
