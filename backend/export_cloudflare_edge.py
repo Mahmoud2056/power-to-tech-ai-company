@@ -34,6 +34,7 @@ if EDGE.exists():
 (EDGE / "static/brand").mkdir(parents=True, exist_ok=True)
 (EDGE / "static/standup").mkdir(parents=True, exist_ok=True)
 (FUNCS / "api").mkdir(parents=True, exist_ok=True)
+(FUNCS / "demos/live").mkdir(parents=True, exist_ok=True)
 
 # 1. Copy compiled Flutter Web Control Center (/app/), Demos (/demos/), Brand Kit (/static/brand/), Standup Audio (/static/standup/)
 shutil.copytree(BASE / "web_dashboard", EDGE / "app")
@@ -73,6 +74,30 @@ FREE_TOOLS_SECTION = """
           <button class="btn" type="button" onclick="runDesc()">اكتب كابشن بيعي</button>
           <div id="tDescOut" style="margin-top:10px;font-size:13px;color:#FDE68A;white-space:pre-line"></div>
         </div>
+        <div class="card">
+          <h3>٤) أمثلة نصوص إعلانات مجانية (3 صيغ مصرية)</h3>
+          <input id="tAdBiz" placeholder="اسم مشروعك" />
+          <input id="tAdInd" placeholder="المجال (ملابس، مطاعم، تجميل...)" />
+          <input id="tAdOffer" placeholder="العرض أو الميزة (مثال: توصيل خلال 24 ساعة)" />
+          <button class="btn" type="button" onclick="runAds()">ولّد 3 نصوص إعلانات</button>
+          <div id="tAdOut" style="margin-top:10px;font-size:13px;color:#C4B5FD;white-space:pre-line"></div>
+        </div>
+        <div class="card">
+          <h3>٥) ديمو شات AI خدمة عملاء تفاعلي</h3>
+          <select id="tSupSec">
+            <option value="clothing">متجر ملابس (أسعار ومقاسات)</option>
+            <option value="restaurant">مطعم / كافيه (منيو وتوصيل)</option>
+            <option value="pharmacy">صيدلية (بقفل الأمان الطبي)</option>
+          </select>
+          <input id="tSupMsg" value="بكام الهودي وهل فيه توصيل؟" placeholder="جرّب اسأل المساعد الذكي..." />
+          <button class="btn" type="button" onclick="runSupport()">جرّب المساعد الذكي الآن</button>
+          <div id="tSupOut" style="margin-top:10px;font-size:13px;color:#6EE7B7"></div>
+        </div>
+        <div class="card">
+          <h3>٦) خطة محتوى 30 يوم مجانية (Excel / CSV)</h3>
+          <p style="font-size:13px;color:#CBD5E1">حمّل جدول المحتوى المصري الكامل (30 بوست وريلز لأصحاب المشاريع في مصر) جاهز للتعديل والجدولة مجاناً:</p>
+          <a class="btn" href="/api/tools/calendar_csv" download="power_to_tech_30day_calendar.csv" style="text-decoration:none;display:inline-block;">⬇️ تحميل خطة الـ 30 يوم (CSV)</a>
+        </div>
       </div>
     </section>
     <script>
@@ -91,6 +116,16 @@ FREE_TOOLS_SECTION = """
         const d = await r.json();
         document.getElementById('tDescOut').innerText = d.facebook_caption_ar || '';
       }
+      async function runAds(){
+        const r = await fetch('/api/tools/ad_copy_examples',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_name:document.getElementById('tAdBiz').value||'مشروعك',industry:document.getElementById('tAdInd').value||'تجارة',offer:document.getElementById('tAdOffer').value||'توصيل سريع ومعاينة'})});
+        const d = await r.json();
+        document.getElementById('tAdOut').innerText = (d.examples_ar||[]).map(x=>'['+x.framework+']\n'+x.copy_ar).join('\n\n');
+      }
+      async function runSupport(){
+        const r = await fetch('/api/tools/support_demo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sector:document.getElementById('tSupSec').value,message_ar:document.getElementById('tSupMsg').value})});
+        const d = await r.json();
+        document.getElementById('tSupOut').innerText = d.reply_ar || '';
+      }
     </script>
 """
 
@@ -108,6 +143,7 @@ landing_html = PUBLIC_LANDING_HTML.replace(
 # 3. Copy Cloudflare Pages Functions templates into root functions/
 shutil.copy2(BASE / "cloudflare_edge_templates/health.js", FUNCS / "health.js")
 shutil.copy2(BASE / "cloudflare_edge_templates/api_catchall.js", FUNCS / "api/[[path]].js")
+shutil.copy2(BASE / "cloudflare_edge_templates/demo_live.js", FUNCS / "demos/live/[id].js")
 
 # 4. Export verified DB seed snapshot into SERVER-SIDE functions/_data.js (NEVER placed in public cloudflare_edge/!)
 conn = sqlite3.connect(str(DB))

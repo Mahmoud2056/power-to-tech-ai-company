@@ -149,6 +149,14 @@ def create_app(db_path: str | None = None, seed: bool = True, enable_live_loop: 
     # ------------------------------------------------------------------
     # HEALTH & OVERVIEW
     # ------------------------------------------------------------------
+    @app.get("/api/auth/status")
+    def api_auth_status() -> dict[str, Any]:
+        return {"auth_required": False, "authenticated": True, "mode": "local_dev"}
+
+    @app.post("/api/auth/verify")
+    def api_auth_verify() -> dict[str, Any]:
+        return {"authenticated": True, "auth_required": False}
+
     @app.get("/health")
     def health() -> dict[str, Any]:
         with db_session(db_path) as conn:

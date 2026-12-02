@@ -39,10 +39,14 @@ class FounderControlCenter extends StatefulWidget {
 class _FounderControlCenterState extends State<FounderControlCenter> {
   final _api = PttApiClient();
   final _cmdCtrl = TextEditingController();
+  final _tokenCtrl = TextEditingController();
   Timer? _livePollTimer;
   int _selectedIdx = 0;
   bool _loading = true;
   bool _autoRefresh = true;
+  bool _authRequired = false;
+  bool _locked = false;
+  String _authError = '';
   String? _error;
   String _lastCommandResponse = '';
 
@@ -107,7 +111,28 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
   void dispose() {
     _livePollTimer?.cancel();
     _cmdCtrl.dispose();
+    _tokenCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _unlockWithToken() async {
+    final tok = _tokenCtrl.text.trim();
+    if (tok.isEmpty) return;
+    try {
+      final r = await _api.verifyFounderToken(tok);
+      if (r['authenticated'] == true) {
+        _api.founderToken = tok;
+        setState(() {
+          _locked = false;
+          _authError = '';
+        });
+        _loadAll();
+      } else {
+        setState(() => _authError = 'رمز الدخول غير صحيح.');
+      }
+    } catch (_) {
+      setState(() => _authError = 'رمز الدخول غير صحيح أو تم رفضه من السيرفر.');
+    }
   }
 
   Future<void> _loadAll({bool silent = false}) async {
@@ -118,6 +143,21 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
       });
     }
     try {
+      final auth = await _api.fetchAuthStatus().catchError((_) => {'auth_required': false, 'authenticated': true});
+      final reqAuth = auth['auth_required'] == true;
+      final isAuthed = auth['authenticated'] == true;
+      if (reqAuth && !isAuthed) {
+        if (mounted) {
+          setState(() {
+            _authRequired = true;
+            _locked = true;
+            _loading = false;
+          });
+        }
+        return;
+      }
+      _authRequired = reqAuth;
+      _locked = false;
       final results = await Future.wait([
         _api.fetchOverview(),
         _api.fetchEmployees(),
@@ -196,6 +236,55 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
     final emergencyStop = _overview['emergency_stop'] == true;
     final autoPilot = _overview['auto_pilot_enabled'] == true;
     final isWide = MediaQuery.of(context).size.width >= 960;
+
+    if (_locked) {
+      return Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 420,
+            child: pttCard(
+              borderColor: PttColors.emerald.withValues(alpha: 0.6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.lock_rounded, color: PttColors.emerald, size: 42),
+                  const SizedBox(height: 12),
+                  const Text('🔒 قفل قيادة المؤسس — Power To Tech 5.0',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800), textAlign: TextAlign.center),
+                  const SizedBox(height: 6),
+                  const Text('هذه اللوحة محمية برمز FOUNDER_AUTH_TOKEN في Cloudflare Secrets. أدخل رمز المؤسس للفتح:',
+                      style: TextStyle(color: PttColors.textSecondary, fontSize: 12), textAlign: TextAlign.center),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _tokenCtrl,
+                    obscureText: true,
+                    onSubmitted: (_) => _unlockWithToken(),
+                    decoration: const InputDecoration(
+                      labelText: 'رمز المؤسس (FOUNDER_AUTH_TOKEN)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (_authError.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(_authError, style: const TextStyle(color: PttColors.danger, fontSize: 12)),
+                    ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _unlockWithToken,
+                      icon: const Icon(Icons.lock_open_rounded),
+                      label: const Text('دخول المؤسس'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       drawer: isWide
@@ -278,28 +367,52 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
               icon: const Icon(Icons.bolt_rounded, color: PttColors.emerald, size: 18),
               label: const Text('جولة الآن', style: TextStyle(color: PttColors.emerald, fontSize: 12)),
             ),
+          if (isWide)
+            IconButton(
+              onPressed: () => setState(() => _autoRefresh = !_autoRefresh),
+              tooltip: _autoRefresh ? 'التحديث التلقائي مفعل' : 'التحديث التلقائي متوقف',
+              icon: Icon(_autoRefresh ? Icons.sync_rounded : Icons.sync_disabled_rounded,
+                  color: _autoRefresh ? PttColors.cyan : PttColors.textSecondary),
+            ),
           IconButton(
-            onPressed: () => setState(() => _autoRefresh = !_autoRefresh),
-            tooltip: _autoRefresh ? 'التحديث التلقائي مفعل' : 'التحديث التلقائي متوقف',
-            icon: Icon(_autoRefresh ? Icons.sync_rounded : Icons.sync_disabled_rounded,
-                color: _autoRefresh ? PttColors.cyan : PttColors.textSecondary),
+            tooltip: _authRequired ? 'اللوحة محمية برمز المؤسس (مفعل)' : 'حماية اللوحة: أضف FOUNDER_AUTH_TOKEN في Cloudflare لقفلها بكلمة سر',
+            icon: Icon(_authRequired ? Icons.lock_rounded : Icons.lock_open_rounded,
+                color: _authRequired ? PttColors.emerald : PttColors.amber),
+            onPressed: () {
+              setState(() {
+                _lastCommandResponse = _authRequired
+                    ? '🔒 اللوحة محمية برمز FOUNDER_AUTH_TOKEN.'
+                    : '🔓 لقفل اللوحة بكلمة سر: أضف Secret باسم FOUNDER_AUTH_TOKEN في Cloudflare Pages Settings → Variables and Secrets.';
+              });
+            },
           ),
           IconButton(onPressed: () => _loadAll(), tooltip: 'تحديث البيانات', icon: const Icon(Icons.refresh)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: emergencyStop ? PttColors.emerald : PttColors.danger,
-                foregroundColor: Colors.white,
+          if (isWide)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: emergencyStop ? PttColors.emerald : PttColors.danger,
+                  foregroundColor: Colors.white,
+                ),
+                icon: Icon(emergencyStop ? Icons.play_arrow : Icons.gpp_bad, size: 18),
+                label: Text(emergencyStop ? 'استئناف' : 'إيقاف الطوارئ'),
+                onPressed: () async {
+                  await _api.toggleEmergencyStop(!emergencyStop);
+                  _loadAll(silent: true);
+                },
               ),
-              icon: Icon(emergencyStop ? Icons.play_arrow : Icons.gpp_bad, size: 18),
-              label: Text(emergencyStop ? 'استئناف' : 'إيقاف الطوارئ'),
+            )
+          else
+            IconButton(
+              tooltip: emergencyStop ? 'استئناف التشغيل' : 'إيقاف الطوارئ',
+              icon: Icon(emergencyStop ? Icons.play_circle_fill : Icons.gpp_bad,
+                  color: emergencyStop ? PttColors.emerald : PttColors.danger),
               onPressed: () async {
                 await _api.toggleEmergencyStop(!emergencyStop);
                 _loadAll(silent: true);
               },
             ),
-          ),
         ],
       ),
       body: Column(

@@ -85,7 +85,10 @@ class PttApiClient {
   Future<Map<String, dynamic>> fetchSchedule() async => Map<String, dynamic>.from(await getJson('/api/schedule'));
   Future<Map<String, dynamic>> fetchStandup() async => Map<String, dynamic>.from(await getJson('/api/standup'));
 
-  // Power To Tech 5.0 APIs
+  // Power To Tech 5.0 Auth & APIs
+  Future<Map<String, dynamic>> fetchAuthStatus() async => Map<String, dynamic>.from(await getJson('/api/auth/status'));
+  Future<Map<String, dynamic>> verifyFounderToken(String token) async =>
+      Map<String, dynamic>.from(await postJson('/api/auth/verify', {'token': token}));
   Future<Map<String, dynamic>> fetchAudienceGrowth() async => Map<String, dynamic>.from(await getJson('/api/audience-growth'));
   Future<Map<String, dynamic>> fetchIntegrationsStatus() async => Map<String, dynamic>.from(await getJson('/api/integrations/status'));
   Future<List<dynamic>> fetchMeetings() async => List<dynamic>.from(await getJson('/api/meetings'));

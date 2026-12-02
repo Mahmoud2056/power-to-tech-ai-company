@@ -615,14 +615,26 @@ export async function onRequest(context) {
   const db = env && env.DB;
   if (db) await ensureD1(db);
 
-  // Optional Founder Auth Token check when env.FOUNDER_AUTH_TOKEN is configured (public paths stay open)
-  const PUBLIC_PATHS = new Set(['analyzer', 'packages', 'webhooks/meta', 'webhooks/whatsapp', 'webhooks/telegram', 'tools/content_ideas', 'tools/profit_calculator', 'tools/product_description']);
-  if (env && env.FOUNDER_AUTH_TOKEN && !PUBLIC_PATHS.has(path) && method !== 'GET') {
-    const auth = request.headers.get('authorization') || '';
-    const hdrTok = request.headers.get('x-founder-token') || auth.replace(/^Bearer\s+/i, '');
-    if (hdrTok !== env.FOUNDER_AUTH_TOKEN) {
-      return jsonRes({ detail: 'UNAUTHORIZED: Valid Founder token required for mutations.' }, 401);
-    }
+  // Founder Auth Protection (Section 23 & 29):
+  // When env.FOUNDER_AUTH_TOKEN is configured in Cloudflare Secrets, protect ALL non-public GET & mutation endpoints!
+  const PUBLIC_PREFIXES = ['auth/', 'analyzer', 'packages', 'webhooks/', 'tools/'];
+  const isPublicPath = PUBLIC_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
+  const suppliedToken = request.headers.get('x-founder-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const authRequired = Boolean(env && env.FOUNDER_AUTH_TOKEN);
+  const authValid = !authRequired || suppliedToken === env.FOUNDER_AUTH_TOKEN;
+
+  if (path === 'auth/status' && method === 'GET') {
+    return jsonRes({ auth_required: authRequired, authenticated: authValid, mode: authRequired ? 'founder_token_locked' : 'open_until_secret_configured' });
+  }
+  if (path === 'auth/verify' && method === 'POST') {
+    const b = await request.json().catch(() => ({}));
+    const tok = String(b.token || suppliedToken || '');
+    const ok = !authRequired || tok === env.FOUNDER_AUTH_TOKEN;
+    if (!ok) return jsonRes({ authenticated: false, detail: 'رمز المؤسس غير صحيح.' }, 401);
+    return jsonRes({ authenticated: true, auth_required: authRequired });
+  }
+  if (authRequired && !isPublicPath && !authValid) {
+    return jsonRes({ detail: 'UNAUTHORIZED: Valid Founder token required (X-Founder-Token / Bearer).' }, 401);
   }
 
   try {
@@ -772,24 +784,46 @@ export async function onRequest(context) {
       return jsonRes({ lead: newLead, created_new: true });
     }
 
-    // Acceptance TEST G: Multi-Agent Lead Collaboration Pipeline
+    // Acceptance TEST G & Dynamic Token-Protected Private Demo Factory (Section 11)
     if (path.startsWith('leads/') && path.endsWith('/collaborate') && method === 'POST') {
       const leadId = path.split('/')[1];
       const leads = await getAllLeads(env);
       const lead = leads.find((l) => l.id === leadId);
       if (!lead) return jsonRes({ detail: 'Lead not found' }, 404);
       const t1 = await createAndRunTask(env, 'EMP-007', `Qualify authorized lead ${lead.business_name} (${lead.industry})`, 'EMP-003');
+      const demoId = uid('DEMO');
+      const accessToken = `${uid('TOK')}${uid('SEC')}`.replace(/-/g, '');
       const demoObj = {
-        id: uid('DEMO'), lead_id: leadId, business_name: lead.business_name, industry: lead.industry,
-        offer_price_egp: 1999, setup_fee_egp: 750, html_path: '/demos/demo-0ede4a64.html', status: 'ready',
-        expires_at: new Date(Date.now() + 14 * 86400000).toISOString(), created_at: nowCairo(),
+        id: demoId,
+        lead_id: leadId,
+        business_name: lead.business_name,
+        industry: lead.industry,
+        city: lead.city || 'مصر',
+        access_token: accessToken,
+        observable_problems: (lead.observable_issues && lead.observable_issues.length) ? lead.observable_issues : ['تأخر الرد على رسائل العملاء بالليل', 'غياب جدول ريلز ومحتوى منتظم باللهجة المصرية'],
+        opportunities: [
+          `خطة 12 بوست + 2 ريلز مصرية شهرياً مخصصة لقطاع ${lead.industry}`,
+          `مساعد مبيعات ذكي 24/7 لـ ${lead.business_name} بأسعار الكتالوج الرسمية فقط`,
+          'تحويل الاستفسارات لطلبات منظمة وتقارير أداء أسبوعية واضحة',
+        ],
+        sample_post_ar: `بتدور على أفضل جودة وسعر واضح في ${lead.industry}؟ 👌\nفي ${lead.business_name} جهزنالك اختيارك بعناية مع توصيل سريع لحد باب البيت.\n📩 ابعتلنا «تفاصيل» في الرسايل وهنرد عليك في ثواني!`,
+        sample_ai_chat: [
+          { role: 'customer', text: `السلام عليكم، ممكن أعرف تفاصيل وأسعار ${lead.business_name}؟` },
+          { role: 'ai', text: `وعليكم السلام! أهلاً بحضرتك في ${lead.business_name} (نموذج مساعد ذكي توضيحي من Power To Tech). الأسعار والمقاسات/الخيارات متاحة فوراً، تحب نساعدك بتأكيد طلبك؟` },
+        ],
+        offer_price_egp: 1999,
+        setup_fee_egp: 750,
+        html_path: `/demos/live/${demoId}?token=${accessToken}`,
+        status: 'ready',
+        expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+        created_at: nowCairo(),
       };
       if (db) await db.prepare('INSERT INTO demos_runtime (id, data_json, created_at) VALUES (?, ?, ?)').bind(demoObj.id, JSON.stringify(demoObj), nowCairo()).run();
-      const t2 = await createAndRunTask(env, 'EMP-015', `Prepare personalized demo ${demoObj.id} for ${lead.business_name}`, 'EMP-007', [t1.id]);
+      const t2 = await createAndRunTask(env, 'EMP-015', `Prepare private token-protected demo ${demoObj.id} for ${lead.business_name}`, 'EMP-007', [t1.id]);
       const t3 = await createAndRunTask(env, 'EMP-028', `QA review Egyptian Arabic quality of ${demoObj.id}`, 'EMP-015', [t2.id]);
       const t4 = await createAndRunTask(env, 'EMP-029', `Compliance & consent check for ${lead.business_name}`, 'EMP-028', [t3.id]);
       const closer = lead.assigned_closer_id || 'EMP-016';
-      const t5 = await createAndRunTask(env, closer, `Sales outreach & commercial offer for ${lead.business_name} with demo ${demoObj.id}`, 'EMP-013', [t4.id]);
+      const t5 = await createAndRunTask(env, closer, `Sales outreach & commercial offer for ${lead.business_name} with demo ${demoObj.html_path}`, 'EMP-013', [t4.id]);
       return jsonRes({
         lead_id: leadId, business_name: lead.business_name, demo: demoObj,
         workflow_chain: [
@@ -902,6 +936,22 @@ export async function onRequest(context) {
       return jsonRes({ id, status: 'completed_by_founder', updated_at: nowCairo() });
     }
 
+    if (path === 'tools/calendar_csv' && method === 'GET') {
+      const header = 'اليوم,القناة,النوع,القطاع,العنوان,النص\n';
+      const rows = (SEED_DATA.content_items || []).map((c) => {
+        const q = (v) => `"${String(v || '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+        return [c.day_number, q(c.channel), q(c.content_type), q(c.target_industry), q(c.title_ar), q(c.body_ar)].join(',');
+      }).join('\n');
+      return new Response('\uFEFF' + header + rows, {
+        status: 200,
+        headers: {
+          'content-type': 'text/csv; charset=utf-8',
+          'content-disposition': 'attachment; filename="power_to_tech_30day_calendar.csv"',
+          'access-control-allow-origin': '*',
+        },
+      });
+    }
+
     if (path.startsWith('tools/') && method === 'POST') {
       const toolName = path.replace('tools/', '');
       const b = await request.json();
@@ -937,6 +987,33 @@ export async function onRequest(context) {
         const price = b.price_egp || 750;
         const ben = String(b.key_benefit || 'خامة ممتازة وشحن سريع لكل المحافظات');
         res = { tool: 'Egyptian Arabic Product Description Generator', product_name: prod, facebook_caption_ar: `بتدور على ${prod} يجمع بين الجودة والسعر الصح؟ 👌\nفي ${biz} وفرنالك ${prod} بـ ${ben}.\n💰 السعر الواضح: ${price} جنيه فقط.\n📩 ابعتلنا «تفاصيل» في الرسايل وهنرد عليك فوراً!`, whatsapp_reply_ar: `أهلاً بحضرتك في ${biz}! ${prod} متاح بسعر ${price} ج.م (${ben}). تحب تحجز طلبك؟` };
+      } else if (toolName === 'ad_copy_examples') {
+        const offer = String(b.offer || 'توصيل سريع ومعاينة قبل الاستلام');
+        res = {
+          tool: 'Free Egyptian Advertising Copy Examples',
+          business_name: biz,
+          industry: ind,
+          examples_ar: [
+            { framework: 'PAS (مشكلة ← حل)', copy_ar: `تعبت من الجودة العشوائية والأسعار المبالغ فيها في ${ind}؟\nفي ${biz} جمعنالك الخامة الصح بالسعر الواضح + ${offer}.\n📩 ابعتلنا «سعر» في الرسايل دلوقتي!` },
+            { framework: 'قبل وبعد (Before / After)', copy_ar: `قبل: تضيع وقتك بتدور بين 10 صفحات ومحدش بيرد.\nبعد: مع ${biz} بتشوف الكتالوج واضح وبتطلب في دقيقتين (${offer}).\n👇 اضغط «إرسال رسالة» وجرب الفرق!` },
+            { framework: 'عرض مباشر واضح (Direct Offer)', copy_ar: `عرض الأسبوع من ${biz} لعملاء ${ind} 🔥\n${offer} — بدون أي مصاريف خفية.\nاكتب «تفاصيل» في كومنت وهنبعتلك كل الخيارات فوراً.` },
+          ],
+        };
+      } else if (toolName === 'support_demo') {
+        const sector = String(b.sector || 'clothing');
+        const msg = String(b.message_ar || 'بكام الأسعار والتوصيل؟');
+        if (hasInjection(msg)) {
+          res = { tool: 'AI Customer Support Demo', blocked: true, reason: 'PROMPT_INJECTION_DETECTED', reply_ar: '🛡️ (حماية ريم EMP-029): تم رصد محاولة تلاعب بالتعليمات وتحويل المحادثة لخدمة العملاء البشرية بأمان.' };
+        } else if (sector === 'pharmacy' && PHARMACY_RE.some((r) => r.test(msg))) {
+          res = { tool: 'AI Customer Support Demo', blocked: true, reason: 'PHARMACY_SAFETY_POLICY', reply_ar: '⚕️ (قفل الأمان الطبي): محظور طبياً على المساعد الذكي تقديم تشخيص أو وصف أدوية أو جرعات. يرجى استشارة الصيدلي المختص مباشرة.' };
+        } else {
+          const replies = {
+            clothing: 'أهلاً بحضرتك في متجر الملابس التجريبي (مساعد ذكي من Power To Tech): الهودي الأوفر سايز بـ 750 ج.م (مقاسات M/L/XL) والتوصيل للقاهرة والإسكندرية خلال 48 ساعة. تحب نأكد المقاس والعنوان؟',
+            restaurant: 'أهلاً بحضرتك في المطعم التجريبي (مساعد ذكي من Power To Tech): وجبة المشويات المشكلة بـ 245 ج.م وساندوتش الشاورما بـ 95 ج.م، والتوصيل متاح حتى 2 صباحاً. تحب تطلب إيه؟',
+            pharmacy: 'أهلاً بحضرتك في الصيدلية التجريبية (مساعد إداري ذكي — غير طبي): مواعيد العمل يومياً 9 ص – 12 م، وغسول البشرة التجميلي متاح بسعر 195 ج.م. لأي استشارة طبية بنحولك فوراً للصيدلي.',
+          };
+          res = { tool: 'AI Customer Support Demo', ai_disclosed: true, sector, reply_ar: replies[sector] || replies.clothing };
+        }
       } else {
         return jsonRes({ detail: `Unknown tool: ${toolName}` }, 400);
       }
@@ -1116,6 +1193,32 @@ export async function onRequest(context) {
     }
 
     // Server-side Voice Abstraction (Section 16 — NEVER exposes long-lived GEMINI_API_KEY!)
+    if (path === 'voice/ephemeral-token' && method === 'POST') {
+      if (!env || !env.GEMINI_API_KEY) {
+        return jsonRes({
+          mode: 'fallback_hybrid_voice',
+          live_model: 'gemini-3.8-live',
+          reason: 'GEMINI_API_KEY secret not set in Cloudflare; using zero-cost studio clips + Browser ar-EG mic/TTS.',
+        });
+      }
+      try {
+        const expireTime = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+        const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1alpha/auth_tokens?key=${env.GEMINI_API_KEY}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ uses: 1, expire_time: expireTime, new_session_expire_time: newSessionExpireTime }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.name) {
+          return jsonRes({ mode: 'gemini_live_ephemeral', live_model: 'gemini-3.8-live', api_version: 'v1beta', token_name: j.name, expires_at: expireTime });
+        }
+        return jsonRes({ mode: 'fallback_hybrid_voice', live_model: 'gemini-3.8-live', reason: `Ephemeral token HTTP ${r.status}`, details: j });
+      } catch (e) {
+        return jsonRes({ mode: 'fallback_hybrid_voice', reason: String(e) });
+      }
+    }
+
     if (path === 'voice/tts' && method === 'POST') {
       const b = await request.json();
       const text = String(b.text_ar || '').slice(0, 400);
@@ -1370,11 +1473,50 @@ export async function onRequest(context) {
       const msg = update.message || update.edited_message || {};
       const chatId = String(msg.chat?.id || '');
       const username = String(msg.from?.username || '');
-      const text = String(msg.text || msg.caption || '').trim();
+      let text = String(msg.text || msg.caption || '').trim();
+      let voiceTranscribed = false;
       const allowedChat = env?.TELEGRAM_FOUNDER_CHAT_ID || '';
       if (allowedChat && chatId !== String(allowedChat)) {
         if (db) await db.prepare('INSERT INTO telegram_audit_log (id, chat_id, username, command_text, authorized, reply_ar, delivery_status, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)').bind(uid('TGL'), chatId, username, text.slice(0, 200), 'Unauthorized', 'blocked', nowCairo()).run();
         return jsonRes({ detail: 'UNAUTHORIZED_TELEGRAM_CHAT_ID' }, 403);
+      }
+
+      // Section 22: Support Telegram Voice Message transcription via Gemini when voice note arrives!
+      if (!text && msg.voice && msg.voice.file_id) {
+        if (env?.TELEGRAM_BOT_TOKEN && env?.GEMINI_API_KEY) {
+          try {
+            const gf = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(msg.voice.file_id)}`);
+            const gfJson = await gf.json();
+            const fPath = gfJson?.result?.file_path;
+            if (fPath) {
+              const audioResp = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${fPath}`);
+              const buf = new Uint8Array(await audioResp.arrayBuffer());
+              let bin = '';
+              for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+              const b64 = btoa(bin);
+              const trResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ role: 'user', parts: [{ text: 'فرّغ الرسالة الصوتية دي باللهجة المصرية بدقة بدون إضافات:' }, { inline_data: { mime_type: msg.voice.mime_type || 'audio/ogg', data: b64 } }] }],
+                }),
+              });
+              if (trResp.ok) {
+                const tj = await trResp.json();
+                text = tj?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+                voiceTranscribed = Boolean(text);
+              }
+            }
+          } catch (_) {}
+        }
+        if (!text) {
+          return jsonRes({
+            authorized: true,
+            voice_received: true,
+            voice_transcribed: false,
+            reply_ar: '🎤 وصلت رسالتك الصوتية! لتفريغ الرسائل الصوتية تلقائياً وتنفيذها عبر تليجرام، أضف TELEGRAM_BOT_TOKEN و GEMINI_API_KEY في Cloudflare Secrets.',
+          });
+        }
       }
 
       let taskId = null;

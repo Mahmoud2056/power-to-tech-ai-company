@@ -548,6 +548,14 @@ class SalesCrmSection extends StatelessWidget {
                       statusChip('${l['stage']}', PttColors.primary),
                       const SizedBox(width: 6),
                       statusChip(l['assigned_closer_id'] == 'EMP-016' ? 'أحمد' : 'رنا', PttColors.amber),
+                      const SizedBox(width: 6),
+                      OutlinedButton(
+                        onPressed: () async {
+                          await api.runLeadCollaboration(l['id'].toString());
+                          onRefresh();
+                        },
+                        child: const Text('ديمو + 5 وكلاء', style: TextStyle(fontSize: 11)),
+                      ),
                     ],
                   ),
                 ),
