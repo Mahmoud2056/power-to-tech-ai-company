@@ -1361,6 +1361,74 @@ export async function onRequest(context) {
       return jsonRes({ publication_id: pubId, status: 'failed', http_status: resp.status, error: data }, 502);
     }
 
+    if (path === 'reels' && method === 'GET') {
+      if (db) {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS cloud_reels (id TEXT PRIMARY KEY, series_name TEXT NOT NULL, title_ar TEXT NOT NULL, caption_ar TEXT NOT NULL, scenes_json TEXT NOT NULL, script_source TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'ready', created_at TEXT NOT NULL)`).run();
+        const rows = (await db.prepare('SELECT id, series_name, title_ar, script_source, status, created_at FROM cloud_reels ORDER BY created_at DESC LIMIT 20').all()).results || [];
+        return jsonRes(rows.map((r) => ({ ...r, live_url: `https://power-to-tech-ai-company.pages.dev/reels/live/${r.id}` })));
+      }
+      return jsonRes([]);
+    }
+
+    if (path === 'reels/generate' && method === 'POST') {
+      const b = await request.json().catch(() => ({}));
+      const topic = String(b.topic || 'إزاي أتمتة الردود والمحتوى المنظم بتضاعف مبيعات صفحتك في مصر بدون ما تضيع عملاء بالليل');
+      const now = nowCairo();
+      let reelData = {
+        series_name: 'سلسلة: ليه بتخسر عملاء بالليل؟',
+        title_ar: topic.slice(0, 80),
+        caption_ar: `العميل في مصر بيسأل الساعة 1 بالليل… ولو مردّتش خلال 5 دقايق بيكلم المنافس! 💡\nجرّب الـ 7 أدوات المجانية لأصحاب المشاريع في مصر:\nhttps://power-to-tech-ai-company.pages.dev/\nاكتب «ديمو» في التعليقات لنموذج مجاني باسم مشروعك 👇\n#PowerToTech #تسويق_رقمي #مشاريع_مصر`,
+        scenes: [
+          { badge: 'الحقيقة الصعبة', headline: 'العميل بيسأل بالليل… وإنت قافل!', voiceover: 'تخيّل إن نص عملاء صفحتك في مصر بيبعتوا رسايل بعد الساعة عشرة بالليل، ولما محدش يرد عليهم بيروحوا للمنافس فوراً.' },
+          { badge: 'المشكلة اليومية', headline: 'رد متأخر = مبيعات ضايعة كل يوم', voiceover: 'السؤال عن السعر والمقاسات والتوصيل بيتكرر ميت مرة في اليوم، والتأخير في الرد بيضيع عليك آلاف الجنيهات.' },
+          { badge: 'الحل الذكي', headline: 'مساعد مبيعات مصري شغال 24 ساعة', voiceover: 'مع باور تو تيك بنجهّزلك مساعد مبيعات ذكي بيتكلم مصري طبيعي، يرد بالأسعار الرسمية فقط ويسجّل الأوردر وإنت مرتاح.' },
+          { badge: 'ابدأ مجاناً', headline: '7 أدوات مجانية لمشروعك دلوقتي', voiceover: 'ادخل دلوقتي على موقع باور تو تيك وجرّب السبع أدوات المجانية لأصحاب المشاريع، واكتب ديمو في التعليقات.' },
+        ],
+        script_source: 'branded_series_fallback',
+      };
+      if (env?.GEMINI_API_KEY) {
+        try {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: `أنت فارس (EMP-011) ونور (EMP-009) في Power To Tech مصر. اكتب سكريبت ريلز تسويقي احترافي باللهجة المصرية الطبيعية من 4 مشاهد حول: "${topic}". ممنوع اختلاق أرباح أو عملاء. أرجع JSON فقط بهذا الشكل: {"series_name":"...","title_ar":"...","caption_ar":"... مع رابط https://power-to-tech-ai-company.pages.dev/","scenes":[{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"ابدأ مجاناً","headline":"...","voiceover":"..."}]}` }] }],
+              generationConfig: { temperature: 0.6, maxOutputTokens: 900, responseMimeType: 'application/json' },
+            }),
+          });
+          if (r.ok) {
+            const j = await r.json();
+            let txt = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+            if (txt.startsWith('```')) txt = txt.split('\n', 1)[1]?.split('```')[0]?.trim() || txt;
+            const parsed = JSON.parse(txt);
+            if (Array.isArray(parsed.scenes) && parsed.scenes.length === 4) {
+              reelData = { ...parsed, script_source: 'gemini-3.5-flash-lite' };
+            }
+          }
+        } catch (_) {}
+      }
+      const reelId = uid('REEL');
+      if (db) {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS cloud_reels (id TEXT PRIMARY KEY, series_name TEXT NOT NULL, title_ar TEXT NOT NULL, caption_ar TEXT NOT NULL, scenes_json TEXT NOT NULL, script_source TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'ready', created_at TEXT NOT NULL)`).run();
+        await db.prepare('INSERT INTO cloud_reels (id, series_name, title_ar, caption_ar, scenes_json, script_source, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(reelId, reelData.series_name, reelData.title_ar, reelData.caption_ar, JSON.stringify(reelData.scenes), reelData.script_source, 'ready', now).run();
+      }
+      const liveUrl = `https://power-to-tech-ai-company.pages.dev/reels/live/${reelId}`;
+      if (b.notify_telegram !== false && env?.TELEGRAM_BOT_TOKEN && env?.TELEGRAM_FOUNDER_CHAT_ID) {
+        try {
+          await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: env.TELEGRAM_FOUNDER_CHAT_ID,
+              text: `🎬 فارس (EMP-011) جهّز ريل فيديو سحابي جديد (1080×1920 • 30fps • 0 جنيه)!\nالعنوان: ${reelData.title_ar}\nالمصدر: ${reelData.script_source}\nافتحه وشغّله أو نزّله 30fps الآن:\n${liveUrl}`,
+            }),
+          });
+        } catch (_) {}
+      }
+      await logEvent(env, 'video.cloud_reel_generated', 'EMP-011', 'C', { reel_id: reelId, live_url: liveUrl });
+      return jsonRes({ id: reelId, live_url: liveUrl, ...reelData, created_at: now });
+    }
+
     if (path === 'integrations/meta/schedule' && method === 'POST') {
       if (controls.emergency_stop) return jsonRes({ detail: 'BLOCKED: Emergency stop active.' }, 403);
       const b = await request.json();
@@ -1626,6 +1694,22 @@ export async function onRequest(context) {
         replyAr = `📈 تقرير عاصم: المتابعون الحاليون = ${ag.kpis.current_followers} | صافي الزيادة = +${ag.kpis.net_new_followers} | هدف الشهر 1 = +100 إلى +300.`;
       }
       else if (low === '/standup' || low === '/meeting') { replyAr = '🎙 موعد اجتماع الـ Standup اليومي: 1:00 ظهراً بتوقيت القاهرة.\nادخل الآن: https://power-to-tech-ai-company.pages.dev/app/'; }
+      else if (low === '/reel' || low.startsWith('/reel ')) {
+        const topic = text.slice(5).trim() || 'إزاي تحوّل استفسارات صفحتك بالليل لمبيعات حقيقية في مصر';
+        const nowR = nowCairo();
+        const reelId = uid('REEL');
+        const scenes = [
+          { badge: 'الحقيقة الصعبة', headline: 'عميلك بيسأل بالليل… وإنت قافل!', voiceover: 'تخيّل إن نص عملاء صفحتك في مصر بيبعتوا رسايل بعد الساعة عشرة بالليل، ولما محدش يرد بيروحوا للمنافس.' },
+          { badge: 'الحل العملي', headline: 'رد مصري فوري بالأسعار الرسمية', voiceover: 'مع باور تو تيك بنجهّزلك مساعد مبيعات ذكي بيتكلم مصري طبيعي ويرد بالأسعار الرسمية فقط على مدار 24 ساعة.' },
+          { badge: 'نتيجة منظمة', headline: 'كل استفسار بيتسجّل في CRM', voiceover: 'ولا رسالة بتضيع، وكل عميل محتمل بيتسجّل بتفاصيله عشان تقفل البيعة الصبح بكل سهولة.' },
+          { badge: 'ابدأ مجاناً', headline: '7 أدوات مجانية لمشروعك دلوقتي', voiceover: 'ادخل دلوقتي على موقع باور تو تيك وجرّب السبع أدوات المجانية، واكتب ديمو في التعليقات.' },
+        ];
+        if (db) {
+          await db.prepare(`CREATE TABLE IF NOT EXISTS cloud_reels (id TEXT PRIMARY KEY, series_name TEXT NOT NULL, title_ar TEXT NOT NULL, caption_ar TEXT NOT NULL, scenes_json TEXT NOT NULL, script_source TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'ready', created_at TEXT NOT NULL)`).run();
+          await db.prepare('INSERT INTO cloud_reels (id, series_name, title_ar, caption_ar, scenes_json, script_source, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(reelId, 'سلسلة Power To Tech السحابية', topic.slice(0, 80), `${topic}\nجرّب الـ 7 أدوات المجانية: https://power-to-tech-ai-company.pages.dev/\n#PowerToTech #تسويق_رقمي`, JSON.stringify(scenes), 'telegram_on_demand', 'ready', nowR).run();
+        }
+        replyAr = `🎬 فارس (EMP-011) جهّز ريل الفيديو السحابي (1080×1920 • 30fps • 0 جنيه)!\nافتحه وشغّله أو نزّله الآن من موبايلك:\nhttps://power-to-tech-ai-company.pages.dev/reels/live/${reelId}`;
+      }
       else {
         const target = resolveEmployeeFromArabic(text || 'يا عمر، اديني ملخص اليوم');
         const done = await createAndRunTask(env, target, text || 'ملخص الشركة اليومي عبر تليجرام', 'FOUNDER_TELEGRAM');

@@ -151,6 +151,62 @@ async function publishScheduledFacebookPostIfDue(env, db, cairo) {
   }
 }
 
+async function generateDailyCloudReel(env, db, cairo) {
+  const fallback = {
+    series_name: 'سلسلة: ليه بتخسر عملاء بالليل؟',
+    title_ar: 'إزاي تحوّل رسائل بالليل لطلبات مؤكدة تلقائياً',
+    caption_ar: 'العميل في مصر بيسأل الساعة 1 بالليل… ولو مردّتش خلال 5 دقايق بيكلم المنافس!\nجرّب الـ 7 أدوات المجانية لأصحاب المشاريع في مصر:\nhttps://power-to-tech-ai-company.pages.dev/\nاكتب «ديمو» في التعليقات وهنجهّزلك نموذج مجاني باسم مشروعك 👇\n#PowerToTech #تسويق_رقمي #مشاريع_مصر',
+    scenes: [
+      { badge: 'الحقيقة الصعبة', headline: 'العميل بيسأل بالليل… وإنت قافل!', voiceover: 'تخيّل إن نص عملاء صفحتك في مصر بيبعتوا رسايل بعد الساعة عشرة بالليل، ولما محدش يرد عليهم بيروحوا للمنافس فوراً.' },
+      { badge: 'المشكلة اليومية', headline: 'رد متأخر = مبيعات ضايعة كل يوم', voiceover: 'السؤال عن السعر والمقاسات والتوصيل بيتكرر ميت مرة في اليوم، والتأخير في الرد بيضيع عليك آلاف الجنيهات.' },
+      { badge: 'الحل الذكي', headline: 'مساعد مبيعات مصري شغال 24 ساعة', voiceover: 'مع باور تو تيك بنجهّزلك مساعد مبيعات ذكي بيتكلم مصري طبيعي، يرد بالأسعار الرسمية فقط ويسجّل الأوردر وإنت مرتاح.' },
+      { badge: 'ابدأ مجاناً', headline: '7 أدوات مجانية لمشروعك دلوقتي', voiceover: 'ادخل دلوقتي على موقع باور تو تيك وجرّب السبع أدوات المجانية لأصحاب المشاريع، واكتب ديمو في التعليقات.' },
+    ],
+    script_source: 'branded_series_fallback',
+  };
+  let reelData = fallback;
+  if (env?.GEMINI_API_KEY) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: `أنت فارس (EMP-011) ونور (EMP-009) في Power To Tech مصر. اكتب سكريبت ريلز مصري طبيعي من 4 مشاهد لتاريخ ${cairo.date} لأصحاب المشاريع في مصر بدون اختلاق أرقام. أرجع JSON فقط بهذا الشكل: {"series_name":"...","title_ar":"...","caption_ar":"... مع رابط https://power-to-tech-ai-company.pages.dev/","scenes":[{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"ابدأ مجاناً","headline":"...","voiceover":"..."}]}` }] }],
+          generationConfig: { temperature: 0.6, maxOutputTokens: 900, responseMimeType: 'application/json' },
+        }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        let txt = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        if (txt.startsWith('```')) txt = txt.split('\n', 1)[1]?.split('```')[0]?.trim() || txt;
+        const parsed = JSON.parse(txt);
+        if (Array.isArray(parsed.scenes) && parsed.scenes.length === 4) {
+          reelData = { ...parsed, script_source: 'gemini-3.5-flash-lite' };
+        }
+      }
+    } catch (_) {}
+  }
+
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS cloud_reels (
+       id TEXT PRIMARY KEY, series_name TEXT NOT NULL, title_ar TEXT NOT NULL,
+       caption_ar TEXT NOT NULL, scenes_json TEXT NOT NULL, script_source TEXT NOT NULL,
+       status TEXT NOT NULL DEFAULT 'ready', created_at TEXT NOT NULL
+     )`
+  ).run();
+  const reelId = uid('REEL');
+  await db.prepare(
+    'INSERT INTO cloud_reels (id, series_name, title_ar, caption_ar, scenes_json, script_source, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(reelId, reelData.series_name, reelData.title_ar, reelData.caption_ar, JSON.stringify(reelData.scenes), reelData.script_source, 'ready', cairo.iso).run();
+
+  const liveUrl = `https://power-to-tech-ai-company.pages.dev/reels/live/${reelId}`;
+  await notifyTelegram(
+    env,
+    `🎬 فارس (EMP-011) جهّز ريل الفيديو السحابي اليومي (18:00 القاهرة • 0 جنيه)!\nالعنوان: ${reelData.title_ar}\nالمصدر: ${reelData.script_source}\nافتحه وشغّله أو نزّله 30fps من موبايلك الآن:\n${liveUrl}`
+  );
+  return { id: reelId, url: liveUrl, title_ar: reelData.title_ar };
+}
+
 async function getLiveBriefingMetrics(db) {
   let followers = 47;
   let netNew = 1;
@@ -225,6 +281,9 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
             env,
             `🎙 تذكير Power To Tech 5.0 (12:45 بتوقيت القاهرة):\nاجتماع الـ Standup اليومي الساعة 1:00 ظهراً جاهز بالتقارير الحقيقية للـ 31 موظف.\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew}) | 📋 فرص CRM جديدة: ${m.leads} | ⚙️ مهام D1: ${m.tasks}\nادخل من موبايلك: https://power-to-tech-ai-company.pages.dev/app/`
           );
+        }
+        if (s.hhmm === '18:00') {
+          await generateDailyCloudReel(env, db, cairo);
         }
         if (s.hhmm === '21:00') {
           await syncMetaFollowersLive(env, db, cairo);
