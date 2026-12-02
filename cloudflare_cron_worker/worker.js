@@ -1,4 +1,5 @@
 // Power To Tech 5.0 — Independent 24/7 Cloudflare Scheduled Cron Worker (0 EGP Free Tier)
+// Production D1 Binding: power-to-tech-db (ee132301-7c15-47d7-bfc2-27e55962cbcd) | Cron: */15 * * * *
 // Runs every 15 minutes on Cloudflare's Edge even when Antigravity, Chrome, and Founder's Mac are completely powered off.
 // Shares the exact same durable Cloudflare D1 Database (env.DB) as power-to-tech-ai-company.pages.dev!
 
