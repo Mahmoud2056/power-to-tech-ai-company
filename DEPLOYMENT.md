@@ -26,6 +26,10 @@ docker compose up -d --build
 ./deploy/backup.sh     # Automated DB backup + PRAGMA integrity_check verification
 ```
 
-## 3. Current Deployment Status
-- **Local Verification:** Implemented, tested (`14/14` backend tests + Flutter Web release built + backup script tested).
-- **Cloud 24/7 Production Status:** `Requires authentication` / `Requires approval` — Waiting for Founder to create/verify AWS Free Tier account (or authorize Cloudflare Pages + Render zero-card fallback) so Hassan can deploy and verify live 24/7 uptime.
+## 3. Current Deployment Status — **DEPLOYED LIVE 24/7 (0 EGP)**
+- **Production Live Base URL (Cloudflare Pages + Edge Functions):** `https://power-to-tech-ai-company.pages.dev/`
+- **Founder Control Center (Live RTL Flutter Web):** `https://power-to-tech-ai-company.pages.dev/app/`
+- **24/7 Edge Healthcheck:** `https://power-to-tech-ai-company.pages.dev/health`
+- **Autonomous 24/7 Heartbeat Workflow:** `.github/workflows/autonomous_24_7_ops.yml` (runs every 15 minutes on GitHub Cloud Runners even when Founder's Mac is shut down).
+- **Important Technical Note on Edge State Persistence:** Cloudflare Edge Functions serve all 30 employees, CRM, demos, and Auto-Pilot globally 24/7 at 0 EGP; to persist new runtime writes across cold edge isolates long-term, bind a free **Cloudflare D1 SQLite database (5 GB free)** or mirror onto **AWS Free Tier EC2** (`docker-compose.yml`).
+- **GitHub Source Repository:** `https://github.com/Mahmoud2056/power-to-tech-ai-company` (Founder can switch visibility to Private via Settings -> Danger Zone -> Change visibility).

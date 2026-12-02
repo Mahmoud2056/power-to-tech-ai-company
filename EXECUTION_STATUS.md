@@ -23,7 +23,7 @@
 | 14-Category Automated Backend Test Suite | EMP-028 Hager / EMP-029 Reem | `Tested` | `14 passed` via pytest (`TEST_RESULTS.md`) |
 | Automated Backup & Recovery Script | EMP-026 Hassan | `Tested` | `deploy/backup.sh` verified with `PRAGMA integrity_check == ok` |
 | Cloud Infrastructure Eligibility Research | EMP-026 Hassan | `Tested` | AWS Free Tier ($100–$200 credits / 6m) + Cloudflare / Render fallbacks verified |
-| 24/7 Cloud Production Deployment | EMP-026 Hassan | `Requires authentication` | Needs Founder signup on AWS Free Tier (or Cloudflare Pages + Render approval) |
+| 24/7 Cloud Production Deployment (Cloudflare Pages + Edge Functions + GitHub Actions Cron) | EMP-026 Hassan | `Deployed` | Live 24/7 at `https://power-to-tech-ai-company.pages.dev/` (`/app/`, `/health`, `/demos/*`), 0 EGP, zero card |
 | Official Meta WhatsApp / Messenger Live API Tokens | EMP-025 Ali | `Requires authentication` | HMAC webhook endpoint verified; live Graph API tokens require Meta App setup & approval |
 | Month-2 Paid Advertising (Max 5,000 EGP) | EMP-008 Layla / EMP-027 Mostafa | `Blocked` | Intentionally locked until Month 2 + verified cash reserve + Founder approval |
 | All 22 Required Company Documents | EMP-001 Omar | `Implemented` | All 22 Markdown files present in `power_to_tech/` root |
