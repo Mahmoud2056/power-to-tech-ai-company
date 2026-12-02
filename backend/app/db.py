@@ -1,4 +1,4 @@
-"""Database connection & migration runner (SQLite WAL with PostgreSQL-compatible SQL)."""
+"""Database connection & migration runner (SQLite WAL & Cloudflare D1-compatible SQL)."""
 from __future__ import annotations
 
 import json
@@ -34,21 +34,30 @@ def db_session(db_path: str | None = None) -> Iterator[sqlite3.Connection]:
 
 
 def init_db(db_path: str | None = None) -> None:
-    migration_file = MIGRATIONS_DIR / "001_initial_schema.sql"
-    sql = migration_file.read_text(encoding="utf-8")
+    migration_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
     with db_session(db_path) as conn:
-        conn.executescript(sql)
+        for mf in migration_files:
+            conn.executescript(mf.read_text(encoding="utf-8"))
         now = now_cairo_iso()
         defaults = {
             "emergency_stop": "false",
+            "operation_mode": "AUTOPILOT",  # MANUAL | SEMI_AUTONOMOUS | AUTOPILOT
             "auto_pilot_enabled": "true",
             "current_month": "1",
             "month_two_ads_approved": "false",
             "month_two_ad_budget_cap_egp": "5000.0",
             "public_publishing_approved": "true",
+            "editorial_policy_approved": "true",
             "first_contact_approval_required": "false",
             "daily_schedule_enabled": "true",
-            "cloud_deployment_status": "local_verified_pending_cloud_signup",
+            "daily_meeting_time_cairo": "13:00",
+            "daily_meeting_duration_min": "15",
+            "control_publishing": "true",
+            "control_sales": "true",
+            "control_research": "true",
+            "control_video_production": "true",
+            "control_external_communication": "true",
+            "cloud_deployment_status": "cloudflare_pages_d1_cron_ready",
         }
         for key, value in defaults.items():
             conn.execute(

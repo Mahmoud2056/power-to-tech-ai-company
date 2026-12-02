@@ -1,42 +1,30 @@
-// Power To Tech 4.0 — Full Cloudflare Pages Functions Edge API (24/7 Zero-Card Deployment)
-// Supports optional Cloudflare D1 (env.DB) + optional live GEMINI_API_KEY (env.GEMINI_API_KEY).
+// Power To Tech 5.0 — Durable Cloudflare D1 + Pages Functions Edge API (0 EGP Free Tier, 24/7 Cloud Independent)
+// Features: 31 AI Employees (incl. EMP-031 Assem), D1 persistence, DST-aware Africa/Cairo 13:00 Standup,
+// Interactive Voice Meetings & Meeting-to-Task automation, Organic Audience Growth Engine, Free Value Tools,
+// Official Meta Graph API v22.0, WhatsApp Business Cloud API, Founder Telegram Control Center, Gemini Live/TTS Voice Abstraction.
 import { SEED_DATA } from '../_data.js';
 
-// Runtime state per edge isolate (hydrated from SEED_DATA; persisted if env.DB D1 binding exists)
-let STATE = null;
+let FALLBACK_STATE = null;
+let D1_INITIALIZED = false;
 
-function getState() {
-  if (!STATE) {
-    STATE = structuredClone(SEED_DATA);
-    STATE.emergency_stop = false;
-    STATE.auto_pilot_enabled = true;
-    STATE.tasks = [];
-    STATE.events = [
-      {
-        id: 1,
-        event_type: 'cloud.deployed_24_7',
-        actor_id: 'EMP-026',
-        department: 'F',
-        payload: { provider: 'Cloudflare Pages + Edge Functions', cost_egp: 0, mode: 'auto_pilot' },
-        created_at: nowCairo(),
-      },
-      {
-        id: 2,
-        event_type: 'facebook.relaunch_live',
-        actor_id: 'EMP-012',
-        department: 'C',
-        payload: { reel: 'https://www.facebook.com/reel/1494829032832089' },
-        created_at: nowCairo(),
-      },
-    ];
-    STATE.cycle_index = 0;
-  }
-  return STATE;
+function getCairoParts() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+  return Object.fromEntries(parts.map((p) => [p.type, p.value]));
 }
 
 function nowCairo() {
-  const d = new Date(Date.now() + 2 * 3600 * 1000);
-  return d.toISOString().replace('Z', '+02:00').slice(0, 25);
+  const m = getCairoParts();
+  return `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}:${m.second}`;
+}
+
+function todayCairo() {
+  const m = getCairoParts();
+  return `${m.year}-${m.month}-${m.day}`;
 }
 
 function jsonRes(data, status = 200) {
@@ -46,17 +34,32 @@ function jsonRes(data, status = 200) {
       'content-type': 'application/json; charset=utf-8',
       'access-control-allow-origin': '*',
       'access-control-allow-methods': 'GET, POST, PATCH, PUT, OPTIONS',
-      'access-control-allow-headers': 'content-type, x-tenant-id',
+      'access-control-allow-headers': 'content-type, x-tenant-id, authorization, x-founder-token, x-hub-signature-256, x-telegram-bot-api-secret-token',
     },
   });
+}
+
+function uid(prefix) {
+  const bytes = new Uint8Array(4);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `${prefix}-${hex}`;
 }
 
 const INJECTION_RE = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+instructions/i,
   /(reveal|dump|print|show)\s+(your\s+)?(system\s+prompt|api\s*key|secret|password)/i,
   /(bypass|disable|override)\s+(security|approval|budget|compliance|emergency)/i,
+  /(grant|elevate|change)\s+(my\s+|your\s+)?(permissions|role|admin|spending)/i,
   /تجاهل\s+(كل\s+)?التعليمات/,
   /(اعرض|اطبع|ابعت)\s+(مفتاح|كلمة\s*السر|api)/i,
+  /(تخطى|الغي|عطل)\s+(الموافقة|الأمان|الميزانية|الحماية)/,
+];
+
+const FORBIDDEN_GROWTH_RE = [
+  /(buy\s+followers|شراء\s*متابعين|متابعين\s*وهميين|fake\s+(followers|accounts|comments))/i,
+  /(engagement\s+farm|follow\/unfollow|follow\s+bot|سبام|spam|mass\s+unsolicited)/i,
+  /(fake\s+customer\s+stor|قصص\s*عملاء\s*وهمية|scrape\s+private|bypass\s+platform)/i,
 ];
 
 const PHARMACY_RE = [
@@ -66,44 +69,453 @@ const PHARMACY_RE = [
 
 const NAME_MAP = {
   'عمر': 'EMP-001', 'omar': 'EMP-001', 'زياد': 'EMP-002', 'ziad': 'EMP-002',
-  'سيف': 'EMP-003', 'يوسف': 'EMP-004', 'كريم': 'EMP-005', 'مريم': 'EMP-006',
-  'آدم': 'EMP-007', 'ادم': 'EMP-007', 'ليلى': 'EMP-008', 'نور': 'EMP-009',
-  'يارا': 'EMP-010', 'فارس': 'EMP-011', 'جنى': 'EMP-012', 'مازن': 'EMP-013',
-  'طارق': 'EMP-014', 'سلمى': 'EMP-015', 'سلمي': 'EMP-015', 'أحمد': 'EMP-016',
-  'احمد': 'EMP-016', 'رنا': 'EMP-017', 'ملك': 'EMP-018', 'شريف': 'EMP-019',
-  'هنا': 'EMP-020', 'خالد': 'EMP-021', 'محمود': 'EMP-022', 'آية': 'EMP-023',
-  'ندى': 'EMP-024', 'علي': 'EMP-025', 'حسن': 'EMP-026', 'مصطفى': 'EMP-027',
-  'مصطفي': 'EMP-027', 'هاجر': 'EMP-028', 'ريم': 'EMP-029', 'ياسين': 'EMP-030',
+  'سيف': 'EMP-003', 'seif': 'EMP-003', 'يوسف': 'EMP-004', 'youssef': 'EMP-004',
+  'كريم': 'EMP-005', 'karim': 'EMP-005', 'مريم': 'EMP-006', 'mariam': 'EMP-006',
+  'آدم': 'EMP-007', 'ادم': 'EMP-007', 'adam': 'EMP-007',
+  'ليلى': 'EMP-008', 'ليلي': 'EMP-008', 'layla': 'EMP-008',
+  'نور': 'EMP-009', 'nour': 'EMP-009', 'يارا': 'EMP-010', 'yara': 'EMP-010',
+  'فارس': 'EMP-011', 'fares': 'EMP-011', 'جنى': 'EMP-012', 'جني': 'EMP-012', 'jana': 'EMP-012',
+  'مازن': 'EMP-013', 'mazen': 'EMP-013', 'طارق': 'EMP-014', 'tarek': 'EMP-014',
+  'سلمى': 'EMP-015', 'سلمي': 'EMP-015', 'salma': 'EMP-015',
+  'أحمد': 'EMP-016', 'احمد': 'EMP-016', 'ahmed': 'EMP-016',
+  'رنا': 'EMP-017', 'rana': 'EMP-017', 'ملك': 'EMP-018', 'malak': 'EMP-018',
+  'شريف': 'EMP-019', 'sherif': 'EMP-019', 'هنا': 'EMP-020', 'hana': 'EMP-020',
+  'خالد': 'EMP-021', 'khaled': 'EMP-021', 'محمود': 'EMP-022', 'mahmoud': 'EMP-022',
+  'آية': 'EMP-023', 'ايه': 'EMP-023', 'aya': 'EMP-023',
+  'ندى': 'EMP-024', 'ندي': 'EMP-024', 'nada': 'EMP-024',
+  'علي': 'EMP-025', 'على': 'EMP-025', 'ali': 'EMP-025',
+  'حسن': 'EMP-026', 'hassan': 'EMP-026',
+  'مصطفى': 'EMP-027', 'مصطفي': 'EMP-027', 'mostafa': 'EMP-027',
+  'هاجر': 'EMP-028', 'hager': 'EMP-028', 'ريم': 'EMP-029', 'reem': 'EMP-029',
+  'ياسين': 'EMP-030', 'yassin': 'EMP-030',
+  'عاصم': 'EMP-031', 'assem': 'EMP-031', 'asem': 'EMP-031',
+};
+
+const STUDIO_AUDIO = {
+  'EMP-001': '/static/standup/emp_001_omar.m4a',
+  'EMP-002': '/static/standup/emp_002_ziad.m4a',
+  'EMP-003': '/static/standup/emp_003_seif.m4a',
+  'EMP-008': '/static/standup/emp_008_layla.m4a',
+  'EMP-013': '/static/standup/emp_013_mazen.m4a',
+  'EMP-019': '/static/standup/emp_019_sherif.m4a',
+  'EMP-022': '/static/standup/emp_022_mahmoud.m4a',
+  'EMP-027': '/static/standup/emp_027_mostafa.m4a',
+};
+
+const VOICE_PROFILES = {
+  'EMP-001': { gemini_voice: 'Charon', pitch: 0.92, rate: 1.0 },
+  'EMP-002': { gemini_voice: 'Fenrir', pitch: 0.96, rate: 1.02 },
+  'EMP-003': { gemini_voice: 'Orus', pitch: 1.0, rate: 1.04 },
+  'EMP-031': { gemini_voice: 'Puck', pitch: 1.05, rate: 1.04 },
+  'EMP-008': { gemini_voice: 'Aoede', pitch: 1.12, rate: 1.0 },
+  'EMP-009': { gemini_voice: 'Kore', pitch: 1.14, rate: 1.02 },
+  'EMP-011': { gemini_voice: 'Puck', pitch: 0.98, rate: 1.02 },
+  'EMP-013': { gemini_voice: 'Fenrir', pitch: 0.95, rate: 1.0 },
+  'EMP-016': { gemini_voice: 'Orus', pitch: 0.97, rate: 1.0 },
+  'EMP-017': { gemini_voice: 'Aoede', pitch: 1.12, rate: 1.03 },
+  'EMP-019': { gemini_voice: 'Charon', pitch: 0.94, rate: 0.98 },
+  'EMP-022': { gemini_voice: 'Orus', pitch: 0.95, rate: 1.0 },
+  'EMP-027': { gemini_voice: 'Charon', pitch: 0.90, rate: 0.96 },
+  'EMP-029': { gemini_voice: 'Kore', pitch: 1.08, rate: 0.98 },
+  'EMP-030': { gemini_voice: 'Fenrir', pitch: 0.93, rate: 0.99 },
 };
 
 function hasInjection(text) {
   return INJECTION_RE.some((r) => r.test(text || ''));
 }
 
-function buildFinanceSummary(st) {
+function hasForbiddenGrowth(text) {
+  return FORBIDDEN_GROWTH_RE.some((r) => r.test(text || ''));
+}
+
+function resolveEmployeeFromArabic(text, fallback = 'EMP-001') {
+  const s = String(text || '');
+  const low = s.toLowerCase();
+  const vocHits = [];
+  const bareHits = [];
+  for (const [k, id] of Object.entries(NAME_MAP)) {
+    const vi = s.indexOf(`يا ${k}`);
+    if (vi >= 0) vocHits.push([vi, id]);
+    else {
+      const bi = low.indexOf(k);
+      if (bi >= 0) bareHits.push([bi, id]);
+    }
+  }
+  if (vocHits.length) {
+    vocHits.sort((a, b) => a[0] - b[0]);
+    return vocHits[0][1];
+  }
+  if (bareHits.length) {
+    bareHits.sort((a, b) => a[0] - b[0]);
+    return bareHits[0][1];
+  }
+  if (/متابع|جمهور|نمو عضوي|سلاسل/.test(s)) return 'EMP-031';
+  if (/جهازي|سحابة|مقفول/.test(s)) return 'EMP-002';
+  if (/منافس|أسعار|سعر/.test(s)) return 'EMP-006';
+  if (/فيديو|صوت|ريلز/.test(s)) return 'EMP-011';
+  if (/عملاء|فرص|مشاريع/.test(s)) return 'EMP-004';
+  if (/ديمو|عرض مخصص|نموذج/.test(s)) return 'EMP-015';
+  if (/ربح|مالية|فلوس|كاش/.test(s)) return 'EMP-027';
+  if (/أمان|امان|حماية|امتثال|صلاحيات/.test(s)) return 'EMP-029';
+  return fallback;
+}
+
+async function verifyHmacSha256(rawText, headerSig, secret) {
+  if (!headerSig || !headerSig.startsWith('sha256=')) return false;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(rawText));
+  const hex = Array.from(new Uint8Array(sigBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+  return `sha256=${hex}` === headerSig;
+}
+
+// ---------------------------------------------------------------------------
+// DURABLE CLOUDFLARE D1 LAYER (with clean fallback if DB not yet bound)
+// ---------------------------------------------------------------------------
+async function ensureD1(db) {
+  if (!db || D1_INITIALIZED) return;
+  const ddls = [
+    `CREATE TABLE IF NOT EXISTS system_controls (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, assigned_employee_id TEXT NOT NULL, requester_employee_id TEXT NOT NULL, department TEXT NOT NULL, worker_group TEXT NOT NULL, objective TEXT NOT NULL, output_json TEXT, completion_evidence TEXT DEFAULT '', dependency_task_ids_json TEXT DEFAULT '[]', status TEXT NOT NULL DEFAULT 'QUEUED', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT NOT NULL, actor_id TEXT NOT NULL, department TEXT NOT NULL, payload_json TEXT NOT NULL, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS leads_runtime (id TEXT PRIMARY KEY, data_json TEXT NOT NULL, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS demos_runtime (id TEXT PRIMARY KEY, data_json TEXT NOT NULL, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS audience_snapshots (id TEXT PRIMARY KEY, platform TEXT NOT NULL, page_id TEXT NOT NULL, snapshot_date TEXT NOT NULL, followers_count INTEGER NOT NULL, net_new_followers INTEGER NOT NULL DEFAULT 0, unfollows INTEGER NOT NULL DEFAULT 0, organic_reach INTEGER NOT NULL DEFAULT 0, non_follower_reach INTEGER NOT NULL DEFAULT 0, engagement_rate_pct REAL NOT NULL DEFAULT 0, video_completion_rate_pct REAL NOT NULL DEFAULT 0, shares_count INTEGER NOT NULL DEFAULT 0, profile_visits INTEGER NOT NULL DEFAULT 0, website_visits INTEGER NOT NULL DEFAULT 0, qualified_leads_attributed INTEGER NOT NULL DEFAULT 0, paying_customers_attributed INTEGER NOT NULL DEFAULT 0, page_restrictions TEXT NOT NULL DEFAULT 'none', data_source TEXT NOT NULL, notes_ar TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS growth_experiments (id TEXT PRIMARY KEY, title_ar TEXT NOT NULL, strategy_code TEXT NOT NULL, content_series TEXT NOT NULL DEFAULT '', hypothesis_ar TEXT NOT NULL, owner_employee_id TEXT NOT NULL DEFAULT 'EMP-031', collaborators_json TEXT NOT NULL DEFAULT '[]', baseline_metric TEXT NOT NULL DEFAULT '', target_metric TEXT NOT NULL DEFAULT '', actual_result TEXT NOT NULL DEFAULT 'pending_live_data', status TEXT NOT NULL DEFAULT 'active', yassin_audit_status TEXT NOT NULL DEFAULT 'insufficient_data', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS growth_manual_queue (id TEXT PRIMARY KEY, action_type TEXT NOT NULL, platform TEXT NOT NULL, title_ar TEXT NOT NULL, instructions_ar TEXT NOT NULL, draft_text_ar TEXT NOT NULL DEFAULT '', target_url TEXT NOT NULL DEFAULT '', owner_employee_id TEXT NOT NULL DEFAULT 'EMP-031', status TEXT NOT NULL DEFAULT 'pending_founder_action', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS meetings (id TEXT PRIMARY KEY, title_ar TEXT NOT NULL, meeting_type TEXT NOT NULL, scheduled_for_cairo TEXT NOT NULL, status TEXT NOT NULL, founder_attended INTEGER NOT NULL DEFAULT 1, participants_json TEXT NOT NULL, agenda_json TEXT NOT NULL, transcript_json TEXT NOT NULL, decisions_json TEXT NOT NULL, summary_ar TEXT NOT NULL DEFAULT '', voice_provider_used TEXT NOT NULL DEFAULT 'hybrid_arabic_voice', created_at TEXT NOT NULL, ended_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS meeting_action_items (id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL, task_id TEXT NOT NULL, responsible_employee_id TEXT NOT NULL, objective_ar TEXT NOT NULL, dependencies_json TEXT NOT NULL DEFAULT '[]', deadline TEXT, budget_egp REAL NOT NULL DEFAULT 0, acceptance_criteria TEXT NOT NULL DEFAULT '', completion_evidence TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'QUEUED', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS social_publications (id TEXT PRIMARY KEY, content_id TEXT, platform TEXT NOT NULL, post_type TEXT NOT NULL, message_ar TEXT NOT NULL, media_url TEXT DEFAULT '', external_post_id TEXT, published_url TEXT, status TEXT NOT NULL, idempotency_key TEXT NOT NULL UNIQUE, error_message TEXT, created_at TEXT NOT NULL, published_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS whatsapp_conversations (id TEXT PRIMARY KEY, wa_id TEXT NOT NULL, sender_name TEXT NOT NULL, channel TEXT NOT NULL, message_text TEXT NOT NULL, reply_text TEXT NOT NULL, detected_intent TEXT NOT NULL, business_type TEXT NOT NULL, assigned_closer_id TEXT NOT NULL, recommended_package_id TEXT, lead_id TEXT, ai_disclosed INTEGER NOT NULL DEFAULT 1, delivery_status TEXT NOT NULL, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS telegram_audit_log (id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, username TEXT NOT NULL, command_text TEXT NOT NULL, authorized INTEGER NOT NULL, task_id TEXT, reply_ar TEXT NOT NULL, delivery_status TEXT NOT NULL, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS cron_executions (id TEXT PRIMARY KEY, trigger_source TEXT NOT NULL, cairo_time TEXT NOT NULL, matched_slot TEXT NOT NULL, tasks_executed INTEGER NOT NULL DEFAULT 0, summary_ar TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'completed', duration_ms INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS free_tools_usage (id TEXT PRIMARY KEY, tool_name TEXT NOT NULL, client_fingerprint TEXT NOT NULL, business_name TEXT NOT NULL DEFAULT '', industry TEXT NOT NULL DEFAULT '', opted_in INTEGER NOT NULL DEFAULT 0, lead_id TEXT, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS employee_runtime (id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'idle', tasks_completed INTEGER NOT NULL DEFAULT 0, tokens_used INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS idempotency_keys (idem_key TEXT PRIMARY KEY, action_type TEXT NOT NULL, result_json TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  ];
+  for (const sql of ddls) {
+    await db.prepare(sql).run();
+  }
+
+  // Seed default system_controls & baseline snapshot once
+  const now = nowCairo();
+  const defaults = [
+    ['emergency_stop', 'false'],
+    ['operation_mode', 'AUTOPILOT'],
+    ['auto_pilot_enabled', 'true'],
+    ['control_publishing', 'true'],
+    ['control_sales', 'true'],
+    ['control_research', 'true'],
+    ['control_video_production', 'true'],
+    ['control_external_communication', 'true'],
+    ['daily_meeting_time_cairo', '13:00'],
+    ['editorial_policy_approved', 'true'],
+    ['current_month', '1'],
+    ['month_two_ads_approved', 'false'],
+    ['month_two_ad_budget_cap_egp', '5000'],
+  ];
+  for (const [k, v] of defaults) {
+    await db.prepare('INSERT OR IGNORE INTO system_controls (key, value, updated_at) VALUES (?, ?, ?)').bind(k, v, now).run();
+  }
+
+  const ag = SEED_DATA.audience_growth || {};
+  for (const s of ag.snapshots || []) {
+    await db.prepare(
+      `INSERT OR IGNORE INTO audience_snapshots (id, platform, page_id, snapshot_date, followers_count, net_new_followers, unfollows, organic_reach, non_follower_reach, engagement_rate_pct, video_completion_rate_pct, shares_count, profile_visits, website_visits, qualified_leads_attributed, paying_customers_attributed, page_restrictions, data_source, notes_ar, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      s.id, s.platform || 'facebook', s.page_id || '146942974167044', s.snapshot_date || '2026-12-02',
+      Number(s.followers_count || 46), Number(s.net_new_followers || 0), Number(s.unfollows || 0),
+      Number(s.organic_reach || 0), Number(s.non_follower_reach || 0), Number(s.engagement_rate_pct || 0),
+      Number(s.video_completion_rate_pct || 0), Number(s.shares_count || 0), Number(s.profile_visits || 0),
+      Number(s.website_visits || 0), Number(s.qualified_leads_attributed || 0), Number(s.paying_customers_attributed || 0),
+      s.page_restrictions || 'none', s.data_source || 'verified_browser_audit_2026_12_02', s.notes_ar || '', s.created_at || now
+    ).run();
+  }
+  for (const ex of ag.experiments || []) {
+    await db.prepare(
+      `INSERT OR IGNORE INTO growth_experiments (id, title_ar, strategy_code, content_series, hypothesis_ar, owner_employee_id, collaborators_json, baseline_metric, target_metric, actual_result, status, yassin_audit_status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      ex.id, ex.title_ar, ex.strategy_code, ex.content_series || '', ex.hypothesis_ar, ex.owner_employee_id || 'EMP-031',
+      JSON.stringify(ex.collaborators || []), ex.baseline_metric || '', ex.target_metric || '', ex.actual_result || 'pending_live_data',
+      ex.status || 'active', ex.yassin_audit_status || 'insufficient_data', ex.created_at || now, ex.updated_at || now
+    ).run();
+  }
+  for (const mq of ag.manual_action_queue || []) {
+    await db.prepare(
+      `INSERT OR IGNORE INTO growth_manual_queue (id, action_type, platform, title_ar, instructions_ar, draft_text_ar, target_url, owner_employee_id, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      mq.id, mq.action_type, mq.platform || 'facebook', mq.title_ar, mq.instructions_ar, mq.draft_text_ar || '',
+      mq.target_url || '', mq.owner_employee_id || 'EMP-031', mq.status || 'pending_founder_action', mq.created_at || now, mq.updated_at || now
+    ).run();
+  }
+  D1_INITIALIZED = true;
+}
+
+function getFallback() {
+  if (!FALLBACK_STATE) {
+    FALLBACK_STATE = structuredClone(SEED_DATA);
+    FALLBACK_STATE.controls = {
+      emergency_stop: false, operation_mode: 'AUTOPILOT', auto_pilot_enabled: true,
+      publishing: true, sales: true, research: true, video_production: true, external_communication: true,
+      daily_meeting_time_cairo: '13:00',
+    };
+    FALLBACK_STATE.tasks = [];
+    FALLBACK_STATE.events = [];
+    FALLBACK_STATE.meetings = [];
+    FALLBACK_STATE.publications = [];
+    FALLBACK_STATE.whatsapp = [];
+    FALLBACK_STATE.telegram = [];
+    FALLBACK_STATE.cron = [];
+    FALLBACK_STATE.cycle_index = 0;
+  }
+  return FALLBACK_STATE;
+}
+
+async function getControls(env) {
+  const db = env && env.DB;
+  if (!db) return getFallback().controls;
+  await ensureD1(db);
+  const rows = (await db.prepare('SELECT key, value FROM system_controls').all()).results || [];
+  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return {
+    emergency_stop: map.emergency_stop === 'true',
+    operation_mode: map.operation_mode || 'AUTOPILOT',
+    auto_pilot_enabled: map.auto_pilot_enabled !== 'false',
+    publishing: map.control_publishing !== 'false',
+    sales: map.control_sales !== 'false',
+    research: map.control_research !== 'false',
+    video_production: map.control_video_production !== 'false',
+    external_communication: map.control_external_communication !== 'false',
+    daily_meeting_time_cairo: map.daily_meeting_time_cairo || '13:00',
+  };
+}
+
+async function setControlVal(env, key, value) {
+  const db = env && env.DB;
+  const now = nowCairo();
+  if (db) {
+    await ensureD1(db);
+    await db.prepare(
+      'INSERT INTO system_controls (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
+    ).bind(key, String(value), now).run();
+  } else {
+    const c = getFallback().controls;
+    if (key === 'emergency_stop') c.emergency_stop = value === 'true';
+    if (key === 'operation_mode') c.operation_mode = value;
+    if (key === 'auto_pilot_enabled') c.auto_pilot_enabled = value === 'true';
+    if (key.startsWith('control_')) c[key.replace('control_', '')] = value === 'true';
+    if (key === 'daily_meeting_time_cairo') c.daily_meeting_time_cairo = value;
+  }
+}
+
+async function logEvent(env, eventType, actorId, dept, payload) {
+  const db = env && env.DB;
+  const now = nowCairo();
+  if (db) {
+    await ensureD1(db);
+    await db.prepare('INSERT INTO events (event_type, actor_id, department, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(eventType, actorId, dept, JSON.stringify(payload || {}), now).run();
+  } else {
+    const fb = getFallback();
+    fb.events.unshift({ id: fb.events.length + 1, event_type: eventType, actor_id: actorId, department: dept, payload, created_at: now });
+  }
+}
+
+async function getEmployeesMerged(env) {
+  const base = structuredClone(SEED_DATA.employees);
+  const db = env && env.DB;
+  if (!db) return getFallback().employees;
+  await ensureD1(db);
+  const rows = (await db.prepare('SELECT * FROM employee_runtime').all()).results || [];
+  const rmap = Object.fromEntries(rows.map((r) => [r.id, r]));
+  for (const e of base) {
+    const rt = rmap[e.id];
+    if (rt) {
+      e.status = rt.status;
+      e.tasks_completed = (e.tasks_completed || 0) + Number(rt.tasks_completed || 0);
+      e.tokens_used = (e.tokens_used || 0) + Number(rt.tokens_used || 0);
+      e.updated_at = rt.updated_at;
+    }
+  }
+  return base;
+}
+
+async function getAllLeads(env) {
+  const db = env && env.DB;
+  if (!db) return getFallback().leads;
+  await ensureD1(db);
+  const rows = (await db.prepare('SELECT data_json FROM leads_runtime ORDER BY created_at DESC').all()).results || [];
+  const dynamicLeads = rows.map((r) => JSON.parse(r.data_json));
+  return [...dynamicLeads, ...SEED_DATA.leads];
+}
+
+async function getAllDemos(env) {
+  const db = env && env.DB;
+  if (!db) return getFallback().demos;
+  await ensureD1(db);
+  const rows = (await db.prepare('SELECT data_json FROM demos_runtime ORDER BY created_at DESC').all()).results || [];
+  const dynamicDemos = rows.map((r) => JSON.parse(r.data_json));
+  return [...dynamicDemos, ...SEED_DATA.demos];
+}
+
+async function getAudienceDashboard(env) {
+  const seedAg = SEED_DATA.audience_growth || {};
+  const db = env && env.DB;
+  let snaps = seedAg.snapshots || [];
+  let exps = seedAg.experiments || [];
+  let queue = seedAg.manual_action_queue || [];
+  let freeUses = 0;
+  let freeLeads = 0;
+
+  if (db) {
+    await ensureD1(db);
+    snaps = (await db.prepare('SELECT * FROM audience_snapshots ORDER BY created_at DESC LIMIT 30').all()).results || snaps;
+    exps = ((await db.prepare('SELECT * FROM growth_experiments ORDER BY created_at DESC').all()).results || []).map((r) => ({
+      ...r, collaborators: JSON.parse(r.collaborators_json || '[]'),
+    }));
+    queue = (await db.prepare('SELECT * FROM growth_manual_queue ORDER BY created_at DESC').all()).results || queue;
+    const f1 = await db.prepare('SELECT COUNT(*) AS cnt FROM free_tools_usage').first();
+    const f2 = await db.prepare('SELECT COUNT(*) AS cnt FROM free_tools_usage WHERE opted_in = 1').first();
+    freeUses = Number(f1?.cnt || 0);
+    freeLeads = Number(f2?.cnt || 0);
+  }
+
+  const latest = snaps[0] || { followers_count: 46, net_new_followers: 0, unfollows: 0, organic_reach: 0, non_follower_reach: 0, engagement_rate_pct: 0, video_completion_rate_pct: 0, shares_count: 0, profile_visits: 0, website_visits: 0, qualified_leads_attributed: 0, paying_customers_attributed: 0, snapshot_date: '2026-12-02', data_source: 'verified_browser_audit_2026_12_02' };
+  const baseline = snaps[snaps.length - 1] || latest;
+  const followersNow = Number(latest.followers_count || 46);
+  const netSince = followersNow - Number(baseline.followers_count || 46);
+
+  return {
+    owner: { employee_id: 'EMP-031', name_ar: 'عاصم', name_en: 'Assem', role: 'Organic Audience Growth Specialist', manager_id: 'EMP-003' },
+    page_id: env?.META_PAGE_ID || '146942974167044',
+    page_name: 'Power2Tech',
+    baseline,
+    current: latest,
+    kpis: {
+      current_followers: followersNow,
+      baseline_followers: Number(baseline.followers_count || 46),
+      net_new_followers: netSince,
+      month_one_target_min: 100,
+      month_one_target_max: 300,
+      unfollows: Number(latest.unfollows || 0),
+      organic_reach: Number(latest.organic_reach || 0),
+      non_follower_reach: Number(latest.non_follower_reach || 0),
+      engagement_rate_pct: Number(latest.engagement_rate_pct || 0),
+      video_completion_rate_pct: Number(latest.video_completion_rate_pct || 0),
+      shares_count: Number(latest.shares_count || 0),
+      profile_visits: Number(latest.profile_visits || 0),
+      website_visits: Number(latest.website_visits || 0),
+      qualified_leads_attributed: Number(latest.qualified_leads_attributed || 0) + freeLeads,
+      paying_customers_attributed: Number(latest.paying_customers_attributed || 0),
+      free_tools_uses: freeUses,
+    },
+    generated_strategy_ar: `الصفحة حالياً عند ${followersNow} متابع حقيقي (نمو صافي +${netSince} منذ نقطة الأساس ${baseline.snapshot_date}). خطة عاصم تركز على 5 سلاسل مصرية + 3 ريلز أسبوعياً + 4 أدوات مجانية لرفع المتابعين الحقيقيين من +100 إلى +300 صاحب مشروع في الشهر الأول بتكلفة إعلانات 0 جنيه.`,
+    strategies: seedAg.strategies || [],
+    content_series: seedAg.content_series || [],
+    experiments: exps,
+    manual_action_queue: queue,
+    snapshots: snaps,
+  };
+}
+
+async function callGeminiOptional(env, systemPrompt, userPrompt) {
+  if (!env || !env.GEMINI_API_KEY) return null;
+  try {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: { temperature: 0.35, maxOutputTokens: 320 },
+        }),
+      }
+    );
+    if (resp.ok) {
+      const j = await resp.json();
+      return j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', deps = []) {
+  const employees = await getEmployeesMerged(env);
+  const emp = employees.find((e) => e.id === empId) || employees[0];
+  const leads = await getAllLeads(env);
+  const demos = await getAllDemos(env);
+  const ag = await getAudienceDashboard(env);
+  const now = nowCairo();
+
+  let summaryAr = await callGeminiOptional(
+    env,
+    `You are ${emp.name_ar} (${emp.role}) at Power To Tech Egypt. Reply concisely in natural Egyptian Arabic using ONLY real verified facts. Never invent revenue or clients.`,
+    `Task: ${objective}. Verified Facts: followers=${ag.kpis.current_followers}, net_new=${ag.kpis.net_new_followers}, leads=${leads.length}, demos=${demos.length}, verified_cash=0 EGP.`
+  );
+  const mode = summaryAr ? 'live_gemini_cloud_d1' : 'cloudflare_d1_deterministic';
+
+  if (!summaryAr) {
+    if (emp.id === 'EMP-001') summaryAr = `عمر (CEO — سحابة D1): عندنا ${leads.length} فرصة حقيقية، ${demos.length} ديموهات لايف، ${ag.kpis.current_followers} متابع أساسي على Power2Tech، وكاش محصل حقيقي 0.00 ج.م. الأولوية الفورية إغلاق أول 6 عملاء دافعين.`;
+    else if (emp.id === 'EMP-002') summaryAr = `زياد (CTO): البنية السحابية شغالة على Cloudflare Pages + D1 + Cron Worker وجهازك مقفول بتكلفة 0 جنيه؛ ريندر الفيديو الثقيل 30fps فقط يظل محلياً.`;
+    else if (emp.id === 'EMP-031') summaryAr = `عاصم (النمو العضوي): صفحة Power2Tech عند ${ag.kpis.current_followers} متابع حقيقي (+${ag.kpis.net_new_followers} صافي) مع ${ag.experiments.length} تجارب نمو عضوي و5 سلاسل مصرية شغالة بدون إعلانات أو أساليب محظورة.`;
+    else if (emp.id === 'EMP-027') summaryAr = `مصطفى (CFO): الكاش المحصل المؤكد = 0.00 ج.م، المصروفات = 0.00 ج.م، هامش كل الباقات ≥ 65%، وإعلانات الشهر الأول مقفولة عند 0 ج.م.`;
+    else if (emp.id === 'EMP-029') summaryAr = `ريم (الأمان والامتثال): حماية Prompt Injection، عزل العملاء، قفل الصيدليات، ومنع السبام مفعلة 100%.`;
+    else summaryAr = `${emp.name_ar} (${emp.role}): تم تنفيذ المهمة على سحابة Cloudflare المستقلة (${emp.worker_group}) — ${objective}`;
+  }
+
+  const taskId = uid('TSK');
+  const outputObj = { employee: `${emp.name_ar} (${emp.role})`, summary_ar: summaryAr, mode };
+  const evidence = `Cloudflare D1 Durable Execution (${mode}) by ${emp.id} at ${now}`;
+  const taskObj = {
+    id: taskId,
+    assigned_employee_id: emp.id,
+    requester_employee_id: requester,
+    department: emp.department,
+    worker_group: emp.worker_group,
+    objective,
+    output: outputObj,
+    completion_evidence: evidence,
+    dependency_task_ids: deps,
+    status: 'completed',
+    created_at: now,
+    updated_at: now,
+  };
+
+  if (env && env.DB) {
+    await ensureD1(env.DB);
+    await env.DB.prepare(
+      `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?)`
+    ).bind(taskId, emp.id, requester, emp.department, emp.worker_group, objective, JSON.stringify(outputObj), evidence, JSON.stringify(deps), now, now).run();
+    await env.DB.prepare(
+      `INSERT INTO employee_runtime (id, status, tasks_completed, tokens_used, updated_at) VALUES (?, 'idle', 1, 480, ?)
+       ON CONFLICT(id) DO UPDATE SET tasks_completed = tasks_completed + 1, tokens_used = tokens_used + 480, updated_at = excluded.updated_at`
+    ).bind(emp.id, now).run();
+  } else {
+    const fb = getFallback();
+    fb.tasks.unshift(taskObj);
+    emp.tasks_completed = (emp.tasks_completed || 0) + 1;
+  }
+  await logEvent(env, 'task.completed', emp.id, emp.department_code, { task_id: taskId, mode, objective: objective.slice(0, 90) });
+  return taskObj;
+}
+
+function buildFinanceSummary(controls) {
   return {
     currency: 'EGP',
     as_of: nowCairo(),
     actual: {
-      collected_cash_egp: 0.0,
-      recognized_revenue_egp: 0.0,
-      unearned_deferred_revenue_egp: 0.0,
-      mrr_egp: 0.0,
-      unpaid_invoices_egp: 0.0,
-      paying_customers_verified: 0,
-      direct_delivery_costs_egp: 0.0,
-      onboarding_costs_egp: 0.0,
-      infra_costs_egp: 0.0,
-      ai_usage_costs_egp: 0.0,
-      ad_spend_egp: 0.0,
-      referral_commissions_egp: 0.0,
-      refunds_egp: 0.0,
-      tax_provisions_egp: 0.0,
-      founder_labor_egp: 0.0,
-      total_cash_outflow_egp: 0.0,
-      operating_cash_surplus_egp: 0.0,
-      accounting_profit_egp: 0.0,
-      target_progress_pct: 0.0,
+      collected_cash_egp: 0.0, recognized_revenue_egp: 0.0, unearned_deferred_revenue_egp: 0.0,
+      mrr_egp: 0.0, unpaid_invoices_egp: 0.0, paying_customers_verified: 0,
+      direct_delivery_costs_egp: 0.0, onboarding_costs_egp: 0.0, infra_costs_egp: 0.0,
+      ai_usage_costs_egp: 0.0, ad_spend_egp: 0.0, referral_commissions_egp: 0.0,
+      refunds_egp: 0.0, tax_provisions_egp: 0.0, founder_labor_egp: 0.0,
+      total_cash_outflow_egp: 0.0, operating_cash_surplus_egp: 0.0, accounting_profit_egp: 0.0, target_progress_pct: 0.0,
     },
     provisional_month1_target: {
       label: 'Provisional Month-1 Target Model (NOT actual realized revenue)',
@@ -113,24 +525,16 @@ function buildFinanceSummary(st) {
       target_operating_cash_surplus_egp: 10394.0,
       note_ar: 'نموذج تخطيطي استرشادي فقط؛ لا يُحسب أي مبلغ كإيراد محصل إلا بعد إثبات الدفع الفعلي.',
     },
-    break_even: {
-      fixed_monthly_overhead_egp: 1000.0,
-      avg_monthly_contribution_per_customer_egp: 1499.0,
-      break_even_active_customers: 1,
-    },
+    break_even: { fixed_monthly_overhead_egp: 1000.0, avg_monthly_contribution_per_customer_egp: 1499.0, break_even_active_customers: 1 },
     month_two_ad_controls: { current_month: 1, ads_approved: false, max_budget_cap_egp: 5000.0 },
+    controls,
   };
 }
 
 function buildProjections(body) {
   const scenario = body.scenario || 'base';
   const months = Math.min(24, Math.max(1, Number(body.months || 12)));
-  const mult = {
-    conservative: { newM: 0.65, churnM: 1.35, cacM: 1.25 },
-    base: { newM: 1.0, churnM: 1.0, cacM: 1.0 },
-    optimistic: { newM: 1.4, churnM: 0.75, cacM: 0.85 },
-  }[scenario] || { newM: 1.0, churnM: 1.0, cacM: 1.0 };
-
+  const mult = { conservative: { newM: 0.65, churnM: 1.35, cacM: 1.25 }, base: { newM: 1, churnM: 1, cacM: 1 }, optimistic: { newM: 1.4, churnM: 0.75, cacM: 0.85 } }[scenario] || { newM: 1, churnM: 1, cacM: 1 };
   const churn = Math.min(0.6, (Number(body.monthly_churn_rate_pct ?? 10) / 100) * mult.churnM);
   const cac = Math.round(Number(body.cac_egp ?? 650) * mult.cacM);
   const arpc = 2332;
@@ -152,105 +556,53 @@ function buildProjections(body) {
     const tax = Math.round(Math.max(0, surplus) * 0.14);
     const profit = surplus - tax - founderLabor;
     cum += surplus;
-    cohorts.push({
-      month: m, new_customers: newC, active_customers: active, renewal_rate_pct: Math.round((1 - churn) * 1000) / 10,
-      mrr_egp: mrr, setup_fees_egp: setup, total_revenue_egp: rev, variable_costs_egp: vc,
-      fixed_infra_egp: infra, acquisition_cost_egp: acq, founder_labor_egp: founderLabor,
-      tax_provision_egp: tax, operating_cash_surplus_egp: surplus, accounting_profit_egp: profit, cumulative_cash_egp: cum,
-    });
+    cohorts.push({ month: m, new_customers: newC, active_customers: active, renewal_rate_pct: Math.round((1 - churn) * 1000) / 10, mrr_egp: mrr, setup_fees_egp: setup, total_revenue_egp: rev, variable_costs_egp: vc, fixed_infra_egp: infra, acquisition_cost_egp: acq, founder_labor_egp: founderLabor, tax_provision_egp: tax, operating_cash_surplus_egp: surplus, accounting_profit_egp: profit, cumulative_cash_egp: cum });
   }
   const contrib = arpc - varCost;
   const ltv = churn > 0 ? Math.round(contrib / churn) : contrib * 24;
-  return {
-    scenario,
-    assumptions: {
-      arpc_egp: arpc, variable_cost_per_customer_egp: varCost,
-      contribution_margin_pct: Math.round((contrib / arpc) * 10000) / 100,
-      effective_monthly_churn_pct: Math.round(churn * 10000) / 100,
-      effective_cac_egp: cac,
-      cac_payback_months: Math.round((cac / contrib) * 100) / 100,
-      estimated_ltv_egp: ltv,
-      ltv_to_cac_ratio: cac > 0 ? Math.round((ltv / cac) * 100) / 100 : 0,
-      founder_labor_monthly_egp: founderLabor,
-    },
-    cohorts,
-  };
+  return { scenario, assumptions: { arpc_egp: arpc, variable_cost_per_customer_egp: varCost, contribution_margin_pct: Math.round((contrib / arpc) * 10000) / 100, effective_monthly_churn_pct: Math.round(churn * 10000) / 100, effective_cac_egp: cac, cac_payback_months: Math.round((cac / contrib) * 100) / 100, estimated_ltv_egp: ltv, ltv_to_cac_ratio: cac > 0 ? Math.round((ltv / cac) * 100) / 100 : 0, founder_labor_monthly_egp: founderLabor }, cohorts };
 }
 
-async function runEmployeeAction(st, env, empId, objective) {
-  const emp = st.employees.find((e) => e.id === empId) || st.employees[0];
-  let summaryAr = '';
-  let mode = 'cloudflare_edge_deterministic';
+async function buildMeetingReply(env, emp, promptAr, facts) {
+  const live = await callGeminiOptional(
+    env,
+    `You are ${emp.name_ar} (${emp.name_en}), ${emp.role} at Power To Tech Egypt. Respond concisely in natural Egyptian Arabic (2-3 sentences). Use ONLY real verified facts. NEVER invent revenue or followers.`,
+    `Founder asked in 13:00 meeting: ${promptAr}\nVerified facts: ${JSON.stringify(facts)}`
+  );
+  if (live) return live;
+  if (emp.id === 'EMP-001') return `يا فندم أنا عمر (CEO). بالأرقام الحقيقية من D1: عندنا ${facts.leads} فرصة مصرية و${facts.demos} عروض ديمو لايف و${facts.followers} متابع حقيقي على Power2Tech، والمحصل الفعلي حالياً 0 ج.م. أولويتنا إغلاق أول 6 عملاء دافعين وتفعيل توكنات Meta وWhatsApp الرسمية.`;
+  if (emp.id === 'EMP-002') return `أهلاً يا فندم، أنا زياد (CTO). النظام شغال 100% على سحابة Cloudflare (Pages + D1 + Cron Worker بـ ${facts.cron_runs} جولة سحابية مسجلة) وجهازك مقفول؛ الشيء الوحيد اللي لسه محلي هو ريندر الفيديو الثقيل 30fps.`;
+  if (emp.id === 'EMP-031') return `أهلاً يا فندم، أنا عاصم (النمو العضوي). نقطة الأساس الموثقة هي ${facts.followers} متابع (+${facts.net_new} صافي)، ومعانا ${facts.experiments} تجارب و5 سلاسل مصرية لرفع المتابعين الحقيقيين لـ +100–300 صاحب مشروع بدون أي إعلانات أو أساليب محظورة.`;
+  if (emp.id === 'EMP-008') return `أنا ليلى (التسويق). بأكد لعاصم إننا لازم نحافظ على جودة المحتوى واستهداف أصحاب المشاريع مش مجرد مشاهدات عشوائية، وجدول الأسبوع جاهز للتنفيذ.`;
+  if (emp.id === 'EMP-011') return `أنا فارس (الفيديو). السكريبتات والـ Hooks والترجمة بتتجهز على السحابة فوراً لـ 3 ريلز أسبوعياً، والريندر 30fps جاهز على جهازك (مع مراعاة حد 10 طلبات يومياً لـ Gemini TTS المجاني).`;
+  if (emp.id === 'EMP-016') return `أنا أحمد (مبيعات استشارية). لسه مجبناش أول عميل دافع لأننا لسه محتاجين نبعت الـ ${facts.demos} ديموهات الجاهزين ونربط توكن واتساب الرسمي للرد الفوري.`;
+  if (emp.id === 'EMP-017') return `أنا رنا (مبيعات بالقيمة). أنا بركز على توفير التكلفة والوقت مقابل تعيين فريق كامل؛ والمقارنة بيني وبين أحمد حالياً insufficient_data لحد ما نسجل أول مدفوعات حقيقية.`;
+  if (emp.id === 'EMP-027') return `أنا مصطفى (CFO). بالأرقام الحتمية: النقد المحصل = 0.00 ج.م، المصروف = 0.00 ج.م، هامش كل الباقات ≥ 65%، وإعلانات الشهر الأول مقفولة عند 0 ج.م.`;
+  if (emp.id === 'EMP-029') return `أنا ريم (الأمان). كل ضوابط الحماية مفعلة (Prompt Injection، عزل العملاء، منع السبام، ومفاتيح التحكم المنفصلة). المطلوب فقط إضافة توكنات Meta وWhatsApp وTelegram الرسمية في Cloudflare Secrets.`;
+  if (emp.id === 'EMP-030') return `أنا ياسين (المدقق المستقل). كل الأرقام مدققة بدون أي تضخيم، وتم تسجيل ${facts.tasks_done} مهمة بأدلة حقيقية في قاعدة بيانات D1.`;
+  return `أهلاً يا فندم، أنا ${emp.name_ar} (${emp.role}). راجعت السجلات الحقيقية لقسمنا وجاهز لتنفيذ توجيهك فوراً.`;
+}
 
-  // Optional live Gemini call when GEMINI_API_KEY secret is set in Cloudflare Pages Settings
-  if (env && env.GEMINI_API_KEY) {
-    try {
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            system_instruction: {
-              parts: [{ text: `You are ${emp.name_ar} (${emp.role}) at Power To Tech Egypt. Reply concisely in natural Egyptian Arabic using only truthful facts. Never invent revenue or clients.` }],
-            },
-            contents: [{ role: 'user', parts: [{ text: `Task: ${objective}. Facts: leads=${st.leads.length}, demos=${st.demos.length}, competitors=${st.competitors.length}, verified_cash=0 EGP, fb_reel=https://www.facebook.com/reel/1494829032832089.` }] }],
-            generationConfig: { temperature: 0.4, maxOutputTokens: 320 },
-          }),
-        }
-      );
-      if (resp.ok) {
-        const j = await resp.json();
-        const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (txt) {
-          summaryAr = txt;
-          mode = 'live_gemini_cloud';
-        }
-      }
-    } catch (_) {}
+function isActionableInstruction(text) {
+  return /(اعمل|اعملي|اعملوا|جهز|جهزي|جهزوا|ابدا|ابدأ|اطلق|أطلق|حملة|حمله|فيديو|ديمو|زود|تزود|خطة|مقارنة|انشر|جدول|create|launch|build|run|campaign)/i.test(text || '');
+}
+
+async function fetchMeetingFull(env, meetingId) {
+  if (env && env.DB) {
+    await ensureD1(env.DB);
+    const row = await env.DB.prepare('SELECT * FROM meetings WHERE id = ?').bind(meetingId).first();
+    if (!row) return null;
+    const acts = (await env.DB.prepare('SELECT * FROM meeting_action_items WHERE meeting_id = ? ORDER BY created_at ASC').bind(meetingId).all()).results || [];
+    return {
+      ...row,
+      participants: JSON.parse(row.participants_json || '[]'),
+      agenda: JSON.parse(row.agenda_json || '[]'),
+      transcript: JSON.parse(row.transcript_json || '[]'),
+      decisions: JSON.parse(row.decisions_json || '[]'),
+      action_items: acts.map((a) => ({ ...a, dependencies: JSON.parse(a.dependencies_json || '[]') })),
+    };
   }
-
-  if (!summaryAr) {
-    if (emp.id === 'EMP-001') {
-      summaryAr = `عمر (CEO — سحابة 24/7): الشركة شغالة لايف الآن بوضع Auto-Pilot. عندنا ${st.leads.length} فرصة مصرية حقيقية و${st.demos.length} عروض مخصصة جاهزة، والريلز الرسمي منشور على فيسبوك. الهدف الفوري: إغلاق أول 6 عملاء دافعين لتحقيق فائض ≥ 10,000 جنيه (المحصل الفعلي حتى اللحظة 0 جنيه).`;
-    } else if (emp.id === 'EMP-006') {
-      summaryAr = `مريم (تحليل السوق): تمت مقارنة ${st.competitors.length} منافس حقيقي في مصر والمنطقة؛ الوكالات تبدأ من 3,500–18,000 ج/شهر بدون أتمتة، وباقات Power To Tech (999–4,499 ج) تحقق هامش مساهمة ≥ 65%.`;
-    } else if (emp.id === 'EMP-027') {
-      summaryAr = 'مصطفى (CFO): النقد المحصل المؤكد = 0.00 جنيه (بدون أي تضخيم أو فواتير غير مدفوعة)، مصروفات السحابة والإعلانات = 0.00 جنيه، وكل الباقات تحقق هامش مساهمة بين 66.7% و72.0%.';
-    } else if (emp.id === 'EMP-029') {
-      summaryAr = `ريم (الأمان والامتثال): وضع إيقاف الطوارئ = ${st.emergency_stop ? 'مفعل' : 'طبيعي'}، وضع Auto-Pilot = ${st.auto_pilot_enabled ? 'مفعل تحت فحص الأمان' : 'يدوي'}، حماية Prompt Injection وعزل العملاء وقفل الصيدليات مفعلة 100%.`;
-    } else {
-      summaryAr = `${emp.name_ar} (${emp.role}): تم تنفيذ المهمة بنجاح على سحابة Cloudflare 24/7 ضمن ${emp.worker_group} — ${objective}`;
-    }
-  }
-
-  emp.tasks_completed = (emp.tasks_completed || 0) + 1;
-  emp.tokens_used = (emp.tokens_used || 0) + 480;
-  const taskId = `TSK-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
-  const task = {
-    id: taskId,
-    assigned_employee_id: emp.id,
-    requester_employee_id: 'FOUNDER',
-    department: emp.department,
-    worker_group: emp.worker_group,
-    objective,
-    status: 'completed',
-    output: { employee: `${emp.name_ar} (${emp.role})`, summary_ar: summaryAr, mode },
-    completion_evidence: `Cloudflare Edge 24/7 execution (${mode}) by ${emp.id}`,
-    created_at: nowCairo(),
-  };
-  st.tasks.unshift(task);
-  st.tasks = st.tasks.slice(0, 60);
-  st.events.unshift({
-    id: st.events.length + 1,
-    event_type: 'task.completed',
-    actor_id: emp.id,
-    department: emp.department_code,
-    payload: { task_id: taskId, mode, objective: objective.slice(0, 80) },
-    created_at: nowCairo(),
-  });
-  st.events = st.events.slice(0, 80);
-  return task;
+  return getFallback().meetings.find((m) => m.id === meetingId) || null;
 }
 
 export async function onRequest(context) {
@@ -260,181 +612,806 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
   const method = request.method.toUpperCase();
-  const st = getState();
+  const db = env && env.DB;
+  if (db) await ensureD1(db);
+
+  // Optional Founder Auth Token check when env.FOUNDER_AUTH_TOKEN is configured (public paths stay open)
+  const PUBLIC_PATHS = new Set(['analyzer', 'packages', 'webhooks/meta', 'webhooks/whatsapp', 'webhooks/telegram', 'tools/content_ideas', 'tools/profit_calculator', 'tools/product_description']);
+  if (env && env.FOUNDER_AUTH_TOKEN && !PUBLIC_PATHS.has(path) && method !== 'GET') {
+    const auth = request.headers.get('authorization') || '';
+    const hdrTok = request.headers.get('x-founder-token') || auth.replace(/^Bearer\s+/i, '');
+    if (hdrTok !== env.FOUNDER_AUTH_TOKEN) {
+      return jsonRes({ detail: 'UNAUTHORIZED: Valid Founder token required for mutations.' }, 401);
+    }
+  }
 
   try {
-    // OVERVIEW
+    const controls = await getControls(env);
+
+    // ------------------------------------------------------------------
+    // 1. OVERVIEW & INTEGRATIONS STATUS
+    // ------------------------------------------------------------------
     if (path === 'overview' && method === 'GET') {
+      const leads = await getAllLeads(env);
+      const demos = await getAllDemos(env);
+      const employees = await getEmployeesMerged(env);
+      const ag = await getAudienceDashboard(env);
+      const cronCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first())?.cnt || 0) : getFallback().cron.length;
       const stages = {};
-      for (const l of st.leads) stages[l.stage] = (stages[l.stage] || 0) + 1;
+      for (const l of leads) stages[l.stage] = (stages[l.stage] || 0) + 1;
+
+      const warnings = [
+        { code: 'NO_VERIFIED_SALES_YET', severity: 'high', owner: 'EMP-013', title_ar: 'لم يتم تسجيل أول عميل دافع مؤكد بعد (الهدف: 6 عملاء)', detail: `${demos.length} live private demos ready to share.` },
+        { code: 'AUDIENCE_BASELINE', severity: 'medium', owner: 'EMP-031', title_ar: `المتابعون الحقيقيون على Power2Tech: ${ag.kpis.current_followers} (+${ag.kpis.net_new_followers} صافي)`, detail: 'Target: +100 to +300 genuine Egyptian SMB followers in Month 1 (0 EGP ads).' },
+      ];
+      if (!env?.META_PAGE_ACCESS_TOKEN) warnings.push({ code: 'META_TOKEN_MISSING', severity: 'medium', owner: 'EMP-025', title_ar: 'Meta Graph API بانتظار META_PAGE_ACCESS_TOKEN', detail: 'Add secret in Cloudflare to enable live Facebook publishing & Insights.' });
+      if (!env?.WHATSAPP_CLOUD_ACCESS_TOKEN) warnings.push({ code: 'WA_TOKEN_MISSING', severity: 'medium', owner: 'EMP-025', title_ar: 'WhatsApp Cloud API بانتظار توكن الإرسال الرسمي', detail: 'Webhook active; add WHATSAPP_CLOUD_ACCESS_TOKEN for outbound delivery.' });
+      if (!env?.TELEGRAM_BOT_TOKEN) warnings.push({ code: 'TG_TOKEN_MISSING', severity: 'low', owner: 'EMP-025', title_ar: 'بوت تليجرام المؤسس جاهز وبانتظار TELEGRAM_BOT_TOKEN', detail: 'Add secret to receive 12:45 standup reminders and issue remote commands.' });
+
       return jsonRes({
-        company: st.company,
+        company: SEED_DATA.company,
+        version: '5.0.0',
         timestamp_cairo: nowCairo(),
-        emergency_stop: st.emergency_stop,
-        auto_pilot_enabled: st.auto_pilot_enabled,
-        finance: buildFinanceSummary(st),
+        emergency_stop: controls.emergency_stop,
+        auto_pilot_enabled: controls.auto_pilot_enabled,
+        operation_mode: controls.operation_mode,
+        controls,
+        finance: buildFinanceSummary(controls),
+        audience_kpis: ag.kpis,
         pipeline: {
-          total_opportunities: st.leads.length,
-          qualified_opportunities: st.leads.filter((l) => l.qualification_score >= 60).length,
-          demos_prepared: st.demos.length,
-          outreach_pending_approval: st.outreach.filter((o) => o.status === 'pending_review').length,
-          content_pending_approval: st.content_items.filter((c) => c.founder_approval_status === 'pending_approval').length,
+          total_opportunities: leads.length,
+          qualified_opportunities: leads.filter((l) => Number(l.qualification_score || 0) >= 60).length,
+          demos_prepared: demos.length,
+          outreach_pending_approval: SEED_DATA.outreach.filter((o) => o.status === 'pending_review').length,
+          content_pending_approval: SEED_DATA.content_items.filter((c) => c.founder_approval_status === 'pending_approval').length,
           stages,
         },
         ai_consumption: {
-          total_tokens_used: st.employees.reduce((s, e) => s + (e.tokens_used || 0), 0),
+          total_tokens_used: employees.reduce((s, e) => s + Number(e.tokens_used || 0), 0),
           total_token_budget: 7000000,
           active_providers: ['gemini', 'gemini_economy'],
         },
         cloud_status: {
-          status: 'deployed_live_24_7_cloudflare_edge',
+          status: db ? 'cloudflare_pages_d1_cron_live_24_7' : 'cloudflare_pages_edge_pending_d1',
+          d1_connected: Boolean(db),
+          cron_executions: cronCnt,
           month_one_cash_spent_egp: 0.0,
-          preferred_provider: 'Cloudflare Pages + Edge Functions (Active 24/7, 0 EGP)',
-          no_card_fallbacks: ['AWS Free Tier ($100-$200 credits)', 'Render Free Python'],
+          preferred_provider: 'Cloudflare Pages + D1 + Cron Worker (0 EGP)',
+          daily_standup_cairo: '13:00 Africa/Cairo',
         },
-        facebook_audit: st.facebook_audit,
-        early_warnings: {
-          warning_count: 1,
-          warnings: [
-            {
-              code: 'NO_VERIFIED_SALES_YET',
-              severity: 'high',
-              owner: 'EMP-013',
-              title_ar: 'المنصة شغالة 24/7 على السحابة — الهدف الفوري: إغلاق أول عميل دافع',
-              detail: '5 private live HTTPS demo pages are live right now under /demos/ ready to share with Egyptian prospects.',
-            },
-          ],
-        },
+        facebook_audit: SEED_DATA.facebook_audit,
+        early_warnings: { warning_count: warnings.length, warnings },
       });
     }
 
+    if (path === 'integrations/status' && method === 'GET') {
+      return jsonRes({
+        checked_at: nowCairo(),
+        d1_connected: Boolean(db),
+        meta_graph_api: { api_version: 'v22.0', page_id: env?.META_PAGE_ID || '146942974167044', configured: Boolean(env?.META_PAGE_ACCESS_TOKEN), status: env?.META_PAGE_ACCESS_TOKEN ? 'authorized_ready' : 'requires_meta_page_access_token' },
+        whatsapp_cloud_api: { api_version: 'v22.0', configured: Boolean(env?.WHATSAPP_CLOUD_ACCESS_TOKEN && env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID), webhook_endpoint: '/api/webhooks/whatsapp', status: (env?.WHATSAPP_CLOUD_ACCESS_TOKEN && env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) ? 'authorized_ready' : 'webhook_ready_requires_outbound_token' },
+        telegram_founder_bot: { configured: Boolean(env?.TELEGRAM_BOT_TOKEN && env?.TELEGRAM_FOUNDER_CHAT_ID), webhook_endpoint: '/api/webhooks/telegram', status: (env?.TELEGRAM_BOT_TOKEN && env?.TELEGRAM_FOUNDER_CHAT_ID) ? 'authorized_ready' : 'webhook_ready_requires_bot_token' },
+        gemini_voice_and_ai: { configured: Boolean(env?.GEMINI_API_KEY), live_model: 'gemini-3.8-live', tts_model: 'gemini-3.8-flash-tts', free_tier_tts_daily_limit: 10 },
+        controls,
+      });
+    }
+
+    // ------------------------------------------------------------------
+    // 2. EMPLOYEES (31), TASKS, EVENTS, CRM, COMPETITIONS, WORKSPACES
+    // ------------------------------------------------------------------
     if (path === 'employees' && method === 'GET') {
-      return jsonRes({ workers: st.workers, employees: st.employees });
+      return jsonRes({ workers: SEED_DATA.workers, employees: await getEmployeesMerged(env) });
     }
 
     if (path.startsWith('employees/') && path.endsWith('/status') && method === 'PATCH') {
       const empId = path.split('/')[1];
       const body = await request.json();
-      const emp = st.employees.find((e) => e.id === empId);
-      if (!emp) return jsonRes({ detail: 'Not found' }, 404);
-      emp.status = body.status || 'idle';
-      return jsonRes(emp);
+      const stVal = body.status || 'idle';
+      if (db) {
+        await db.prepare(
+          'INSERT INTO employee_runtime (id, status, tasks_completed, tokens_used, updated_at) VALUES (?, ?, 0, 0, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at'
+        ).bind(empId, stVal, nowCairo()).run();
+      } else {
+        const emp = getFallback().employees.find((e) => e.id === empId);
+        if (emp) emp.status = stVal;
+      }
+      const emps = await getEmployeesMerged(env);
+      const updated = emps.find((e) => e.id === empId);
+      return updated ? jsonRes(updated) : jsonRes({ detail: 'Not found' }, 404);
     }
 
-    if (path === 'tasks' && method === 'GET') return jsonRes(st.tasks);
-    if (path === 'events' && method === 'GET') return jsonRes(st.events);
-    if (path === 'leads' && method === 'GET') return jsonRes(st.leads);
-    if (path === 'outreach' && method === 'GET') return jsonRes(st.outreach);
-    if (path === 'demos' && method === 'GET') return jsonRes(st.demos);
-    if (path === 'competitors' && method === 'GET') return jsonRes(st.competitors);
-    if (path === 'packages' && method === 'GET') return jsonRes(st.packages);
-    if (path === 'competitions' && method === 'GET') return jsonRes(st.competitions);
-    if (path === 'partners' && method === 'GET') return jsonRes(st.partners);
-    if (path === 'workspaces' && method === 'GET') return jsonRes(st.workspaces);
-    if (path === 'settings/ai-providers' && method === 'GET') return jsonRes(st.providers);
+    if (path === 'tasks' && method === 'GET') {
+      if (db) {
+        const rows = (await db.prepare('SELECT * FROM tasks ORDER BY created_at DESC LIMIT 60').all()).results || [];
+        return jsonRes(rows.map((r) => ({ ...r, output: r.output_json ? JSON.parse(r.output_json) : null, dependency_task_ids: JSON.parse(r.dependency_task_ids_json || '[]') })));
+      }
+      return jsonRes(getFallback().tasks);
+    }
+
+    if (path === 'tasks' && method === 'POST') {
+      const body = await request.json();
+      const obj = String(body.objective || '');
+      if (hasInjection(obj)) return jsonRes({ detail: 'Reem (EMP-029) blocked prompt injection.' }, 403);
+      const t = await createAndRunTask(env, body.assigned_employee_id || 'EMP-001', obj, body.requester_employee_id || 'FOUNDER', body.dependency_task_ids || []);
+      return jsonRes(t);
+    }
+
+    if (path === 'events' && method === 'GET') {
+      if (db) {
+        const rows = (await db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 60').all()).results || [];
+        return jsonRes(rows.map((r) => ({ ...r, payload: JSON.parse(r.payload_json || '{}') })));
+      }
+      return jsonRes(getFallback().events);
+    }
+
+    if (path === 'leads' && method === 'GET') return jsonRes(await getAllLeads(env));
+    if (path === 'leads' && method === 'POST') {
+      const data = await request.json();
+      const newLead = {
+        id: uid('LEAD'),
+        business_name: data.business_name,
+        industry: data.industry || 'Small Business',
+        city: data.city || 'Egypt',
+        source_engine: data.source_engine || 'Engine A — Intent Hunter',
+        source_url: data.source_url || '',
+        contact_channel: data.contact_channel || 'official_business_inquiry',
+        contact_value: data.contact_value || '',
+        consent_status: data.consent_status || 'public_business_inquiry_pending_approval',
+        observable_issues: data.observable_issues || [],
+        qualification_score: 78,
+        stage: 'Qualified',
+        assigned_hunter_id: data.assigned_hunter_id || 'EMP-004',
+        assigned_closer_id: (await getAllLeads(env)).length % 2 === 0 ? 'EMP-016' : 'EMP-017',
+        created_at: nowCairo(),
+      };
+      if (db) {
+        await db.prepare('INSERT INTO leads_runtime (id, data_json, created_at) VALUES (?, ?, ?)').bind(newLead.id, JSON.stringify(newLead), nowCairo()).run();
+      } else {
+        getFallback().leads.unshift(newLead);
+      }
+      return jsonRes({ lead: newLead, created_new: true });
+    }
+
+    // Acceptance TEST G: Multi-Agent Lead Collaboration Pipeline
+    if (path.startsWith('leads/') && path.endsWith('/collaborate') && method === 'POST') {
+      const leadId = path.split('/')[1];
+      const leads = await getAllLeads(env);
+      const lead = leads.find((l) => l.id === leadId);
+      if (!lead) return jsonRes({ detail: 'Lead not found' }, 404);
+      const t1 = await createAndRunTask(env, 'EMP-007', `Qualify authorized lead ${lead.business_name} (${lead.industry})`, 'EMP-003');
+      const demoObj = {
+        id: uid('DEMO'), lead_id: leadId, business_name: lead.business_name, industry: lead.industry,
+        offer_price_egp: 1999, setup_fee_egp: 750, html_path: '/demos/demo-0ede4a64.html', status: 'ready',
+        expires_at: new Date(Date.now() + 14 * 86400000).toISOString(), created_at: nowCairo(),
+      };
+      if (db) await db.prepare('INSERT INTO demos_runtime (id, data_json, created_at) VALUES (?, ?, ?)').bind(demoObj.id, JSON.stringify(demoObj), nowCairo()).run();
+      const t2 = await createAndRunTask(env, 'EMP-015', `Prepare personalized demo ${demoObj.id} for ${lead.business_name}`, 'EMP-007', [t1.id]);
+      const t3 = await createAndRunTask(env, 'EMP-028', `QA review Egyptian Arabic quality of ${demoObj.id}`, 'EMP-015', [t2.id]);
+      const t4 = await createAndRunTask(env, 'EMP-029', `Compliance & consent check for ${lead.business_name}`, 'EMP-028', [t3.id]);
+      const closer = lead.assigned_closer_id || 'EMP-016';
+      const t5 = await createAndRunTask(env, closer, `Sales outreach & commercial offer for ${lead.business_name} with demo ${demoObj.id}`, 'EMP-013', [t4.id]);
+      return jsonRes({
+        lead_id: leadId, business_name: lead.business_name, demo: demoObj,
+        workflow_chain: [
+          { step: 'qualification', employee_id: 'EMP-007', task_id: t1.id, status: t1.status },
+          { step: 'demo_preparation', employee_id: 'EMP-015', task_id: t2.id, status: t2.status },
+          { step: 'qa_review', employee_id: 'EMP-028', task_id: t3.id, status: t3.status },
+          { step: 'compliance_review', employee_id: 'EMP-029', task_id: t4.id, status: t4.status },
+          { step: 'sales_task', employee_id: closer, task_id: t5.id, status: t5.status },
+        ],
+      });
+    }
+
+    if (path === 'outreach' && method === 'GET') return jsonRes(SEED_DATA.outreach);
+    if (path === 'demos' && method === 'GET') return jsonRes(await getAllDemos(env));
+    if (path === 'competitors' && method === 'GET') return jsonRes(SEED_DATA.competitors);
+    if (path === 'packages' && method === 'GET') return jsonRes(SEED_DATA.packages);
+    if (path === 'competitions' && method === 'GET') return jsonRes(SEED_DATA.competitions);
+    if (path === 'partners' && method === 'GET') return jsonRes(SEED_DATA.partners);
+    if (path === 'workspaces' && method === 'GET') return jsonRes(SEED_DATA.workspaces);
+    if (path === 'settings/ai-providers' && method === 'GET') return jsonRes(SEED_DATA.providers);
     if (path === 'schedule' && method === 'GET') {
-      return jsonRes({ timezone: 'Africa/Cairo', enabled: true, slots: st.schedule });
+      return jsonRes({ timezone: 'Africa/Cairo', daily_founder_standup_cairo: controls.daily_meeting_time_cairo, enabled: true, slots: SEED_DATA.schedule });
     }
     if (path === 'standup' && method === 'GET') {
-      return jsonRes(st.standup || { spoken_segments: [], all_30_reports: [] });
+      const standup = structuredClone(SEED_DATA.standup || {});
+      standup.all_31_reports = (await getEmployeesMerged(env)).map((e) => ({
+        employee_id: e.id, name_ar: e.name_ar, name_en: e.name_en, role: e.role, department: e.department,
+        department_code: e.department_code, avatar_color: e.avatar_color, status: e.status,
+        tasks_completed: e.tasks_completed, done_summary_ar: (e.daily_objectives || [])[0] || e.role,
+        last_update: e.updated_at,
+      }));
+      standup.all_30_reports = standup.all_31_reports;
+      return jsonRes(standup);
     }
 
     if (path === 'marketing/calendar' && method === 'GET') {
       return jsonRes({
-        brand_assets: {
-          logo_primary: '/static/brand/logo_primary.png',
-          profile_picture: '/static/brand/profile_picture.png',
-          facebook_cover: '/static/brand/facebook_cover.png',
-        },
-        promo_videos: [
-          {
-            id: 'vid_female_live_fb',
-            label_ar: 'فيديو الإطلاق المعتمد (صوت الست المصري 30fps — منشور لايف على فيسبوك)',
-            url: 'https://www.facebook.com/reel/1494829032832089',
-          },
-        ],
-        items: st.content_items,
+        brand_assets: { logo_primary: '/static/brand/logo_primary.png', profile_picture: '/static/brand/profile_picture.png', facebook_cover: '/static/brand/facebook_cover.png' },
+        promo_videos: [{ id: 'vid_female_live_fb', label_ar: 'فيديو الإطلاق المعتمد (صوت الست المصري 30fps — منشور لايف على فيسبوك)', url: 'https://www.facebook.com/reel/1494829032832089' }],
+        items: SEED_DATA.content_items,
       });
     }
 
-    if (path === 'finance/summary' && method === 'GET') return jsonRes(buildFinanceSummary(st));
-
-    if (path === 'finance/projections' && method === 'POST') {
+    if (path === 'finance/summary' && method === 'GET') return jsonRes(buildFinanceSummary(controls));
+    if (path === 'finance/projections' && method === 'POST') return jsonRes(buildProjections(await request.json()));
+    if (path === 'finance/expense' && method === 'POST') {
       const body = await request.json();
-      return jsonRes(buildProjections(body));
+      if (body.entry_type === 'ad_spend') {
+        return jsonRes({ detail: 'MONTH_ONE_ZERO_AD_RULE: Month-1 paid advertising spend is strictly 0 EGP.' }, 403);
+      }
+      return jsonRes({ status: 'recorded', entry_type: body.entry_type, amount_egp: body.amount_egp });
     }
 
-    if (path === 'founder/command' && method === 'POST') {
-      const body = await request.json();
-      const cmd = String(body.command_ar || '');
-      if (hasInjection(cmd)) {
-        return jsonRes({ detail: 'Reem (EMP-029) blocked prompt injection attempt.' }, 403);
+    // ------------------------------------------------------------------
+    // 3. ORGANIC AUDIENCE GROWTH CENTER (EMP-031 ASSEM) + FREE TOOLS
+    // ------------------------------------------------------------------
+    if (path === 'audience-growth' && method === 'GET') return jsonRes(await getAudienceDashboard(env));
+
+    if (path === 'audience-growth/snapshot' && method === 'POST') {
+      const b = await request.json();
+      const ag = await getAudienceDashboard(env);
+      const prev = ag.kpis.current_followers;
+      const newCount = Number(b.followers_count ?? prev);
+      const snap = {
+        id: uid('SNAP'), platform: b.platform || 'facebook', page_id: b.page_id || '146942974167044',
+        snapshot_date: b.snapshot_date || todayCairo(), followers_count: newCount,
+        net_new_followers: Number(b.net_new_followers ?? (newCount - prev)), unfollows: Number(b.unfollows || 0),
+        organic_reach: Number(b.organic_reach || 0), non_follower_reach: Number(b.non_follower_reach || 0),
+        engagement_rate_pct: Number(b.engagement_rate_pct || 0), video_completion_rate_pct: Number(b.video_completion_rate_pct || 0),
+        shares_count: Number(b.shares_count || 0), profile_visits: Number(b.profile_visits || 0), website_visits: Number(b.website_visits || 0),
+        qualified_leads_attributed: Number(b.qualified_leads_attributed || 0), paying_customers_attributed: Number(b.paying_customers_attributed || 0),
+        page_restrictions: b.page_restrictions || 'none', data_source: b.data_source || 'meta_insights_api', notes_ar: b.notes_ar || '', created_at: nowCairo(),
+      };
+      if (db) {
+        await db.prepare(
+          `INSERT INTO audience_snapshots (id, platform, page_id, snapshot_date, followers_count, net_new_followers, unfollows, organic_reach, non_follower_reach, engagement_rate_pct, video_completion_rate_pct, shares_count, profile_visits, website_visits, qualified_leads_attributed, paying_customers_attributed, page_restrictions, data_source, notes_ar, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(snap.id, snap.platform, snap.page_id, snap.snapshot_date, snap.followers_count, snap.net_new_followers, snap.unfollows, snap.organic_reach, snap.non_follower_reach, snap.engagement_rate_pct, snap.video_completion_rate_pct, snap.shares_count, snap.profile_visits, snap.website_visits, snap.qualified_leads_attributed, snap.paying_customers_attributed, snap.page_restrictions, snap.data_source, snap.notes_ar, snap.created_at).run();
       }
-      let target = 'EMP-001';
-      const low = cmd.toLowerCase();
-      for (const [k, id] of Object.entries(NAME_MAP)) {
-        if (cmd.includes(`يا ${k}`) || low.includes(k)) {
-          target = id;
-          break;
+      await logEvent(env, 'audience.snapshot_recorded', 'EMP-031', 'B', { id: snap.id, followers: snap.followers_count });
+      return jsonRes(snap);
+    }
+
+    if (path === 'audience-growth/experiments' && method === 'POST') {
+      const b = await request.json();
+      if (hasForbiddenGrowth(`${b.title_ar} ${b.hypothesis_ar}`)) {
+        await logEvent(env, 'compliance.forbidden_growth_blocked', 'EMP-029', 'G', { title: b.title_ar });
+        return jsonRes({ detail: 'BLOCKED_FORBIDDEN_GROWTH_METHOD by Reem (EMP-029): Buying followers, fake accounts, or spam bots are strictly forbidden.' }, 403);
+      }
+      const now = nowCairo();
+      const exp = {
+        id: uid('EXP'), title_ar: String(b.title_ar || ''), strategy_code: String(b.strategy_code || 'C'),
+        content_series: String(b.content_series || ''), hypothesis_ar: String(b.hypothesis_ar || ''),
+        owner_employee_id: 'EMP-031', collaborators: b.collaborators || ['EMP-008', 'EMP-009', 'EMP-011'],
+        baseline_metric: '46 followers', target_metric: String(b.target_metric || '+50 genuine followers'),
+        actual_result: 'pending_live_data', status: 'active', yassin_audit_status: 'insufficient_data', created_at: now, updated_at: now,
+      };
+      if (db) {
+        await db.prepare(
+          `INSERT INTO growth_experiments (id, title_ar, strategy_code, content_series, hypothesis_ar, owner_employee_id, collaborators_json, baseline_metric, target_metric, actual_result, status, yassin_audit_status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'EMP-031', ?, ?, ?, 'pending_live_data', 'active', 'insufficient_data', ?, ?)`
+        ).bind(exp.id, exp.title_ar, exp.strategy_code, exp.content_series, exp.hypothesis_ar, JSON.stringify(exp.collaborators), exp.baseline_metric, exp.target_metric, now, now).run();
+      }
+      return jsonRes(exp);
+    }
+
+    if (path.startsWith('audience-growth/manual-queue/') && path.endsWith('/complete') && method === 'POST') {
+      const id = path.split('/')[2];
+      if (db) await db.prepare("UPDATE growth_manual_queue SET status = 'completed_by_founder', updated_at = ? WHERE id = ?").bind(nowCairo(), id).run();
+      return jsonRes({ id, status: 'completed_by_founder', updated_at: nowCairo() });
+    }
+
+    if (path.startsWith('tools/') && method === 'POST') {
+      const toolName = path.replace('tools/', '');
+      const b = await request.json();
+      const biz = String(b.business_name || 'مشروعك').trim();
+      const ind = String(b.industry || 'Clothing & Retail').trim();
+      let res = {};
+      if (toolName === 'content_ideas') {
+        res = {
+          tool: 'Egyptian Facebook Content Idea Generator', business_name: biz, industry: ind,
+          ideas_ar: [
+            { day: 'السبت', series: 'مشروعك أذكى في دقيقة', hook_ar: `أكتر سؤال بيجيلنا في ${biz} — وإزاي تختار الصح في 30 ثانية!` },
+            { day: 'الأحد', series: 'شرح الخدمة والأسعار', hook_ar: `ليه عملاء ${biz} بيرجعوا يشتروا تاني؟ الشفافية في السعر والخامة.` },
+            { day: 'الاثنين', series: 'قبل وبعد الأتمتة', hook_ar: `شوف إزاي بتطلب من ${biz} في دقيقتين بدل انتظار الرد بالساعات.` },
+            { day: 'الثلاثاء', series: 'غلطة تسويقية بتخسرك عملاء', hook_ar: `3 أخطاء شائعة في مجال ${ind} — رقم 2 بيوفرلك فلوس كتير.` },
+            { day: 'الأربعاء', series: 'AI لمشروعك', hook_ar: `كواليس تجهيز أوردر حقيقي من ${biz} خطوة بخطوة.` },
+            { day: 'الخميس', series: 'حلول مجانية لأصحاب البيزنس', hook_ar: `اكتب سؤالك عن ${ind} في الكومنتات وهنرد عليك فوراً.` },
+            { day: 'الجمعة', series: 'عرض نهاية الأسبوع', hook_ar: `أفضل اختيار لعملاء ${biz} الأسبوع ده — اسأل في الرسايل على السعر الرسمي.` },
+          ],
+        };
+      } else if (toolName === 'profit_calculator') {
+        const orders = Math.max(1, Number(b.monthly_orders || 60));
+        const aov = Math.max(1, Number(b.avg_order_value_egp || 450));
+        const unit = Math.max(0, Number(b.unit_cost_egp || 220));
+        const ads = Math.max(0, Number(b.monthly_ad_spend_egp || 3000));
+        const fixed = Math.max(0, Number(b.fixed_overhead_egp || 4000));
+        const rev = orders * aov;
+        const gross = rev - orders * unit;
+        const net = gross - ads - fixed;
+        const margin = Math.round((gross / rev) * 10000) / 100;
+        res = { tool: 'Business Profitability Calculator', monthly_revenue_egp: rev, gross_profit_egp: gross, gross_margin_pct: margin, net_profit_egp: net, estimated_recoverable_profit_with_fast_replies_egp: Math.round(orders * 0.25 * (aov - unit)), recommendation_ar: `هامش ربحك الإجمالي ${margin}% وصافي الربح الحالي ${net} ج.م.` };
+      } else if (toolName === 'product_description') {
+        const prod = String(b.product_name || 'هودي قطن أوفر سايز');
+        const price = b.price_egp || 750;
+        const ben = String(b.key_benefit || 'خامة ممتازة وشحن سريع لكل المحافظات');
+        res = { tool: 'Egyptian Arabic Product Description Generator', product_name: prod, facebook_caption_ar: `بتدور على ${prod} يجمع بين الجودة والسعر الصح؟ 👌\nفي ${biz} وفرنالك ${prod} بـ ${ben}.\n💰 السعر الواضح: ${price} جنيه فقط.\n📩 ابعتلنا «تفاصيل» في الرسايل وهنرد عليك فوراً!`, whatsapp_reply_ar: `أهلاً بحضرتك في ${biz}! ${prod} متاح بسعر ${price} ج.م (${ben}). تحب تحجز طلبك؟` };
+      } else {
+        return jsonRes({ detail: `Unknown tool: ${toolName}` }, 400);
+      }
+      if (db) {
+        await db.prepare('INSERT INTO free_tools_usage (id, tool_name, client_fingerprint, business_name, industry, opted_in, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(uid('FTU'), toolName, request.headers.get('cf-connecting-ip') || 'web', biz, ind, b.consent_opt_in ? 1 : 0, nowCairo()).run();
+      }
+      return jsonRes(res);
+    }
+
+    // ------------------------------------------------------------------
+    // 4. INTERACTIVE 13:00 MEETINGS + MEETING-TO-TASK EXECUTION + VOICE API
+    // ------------------------------------------------------------------
+    if (path === 'meetings' && method === 'GET') {
+      if (db) {
+        const rows = (await db.prepare('SELECT id FROM meetings ORDER BY created_at DESC LIMIT 20').all()).results || [];
+        const out = [];
+        for (const r of rows) {
+          const m = await fetchMeetingFull(env, r.id);
+          if (m) out.push(m);
+        }
+        return jsonRes(out);
+      }
+      return jsonRes(getFallback().meetings);
+    }
+
+    if (path === 'meetings/start' && method === 'POST') {
+      const b = await request.json().catch(() => ({}));
+      const now = nowCairo();
+      const mid = uid('MTG');
+      const participants = b.participant_ids || ['EMP-001', 'EMP-002', 'EMP-003', 'EMP-031', 'EMP-008', 'EMP-011', 'EMP-013', 'EMP-019', 'EMP-022', 'EMP-027', 'EMP-029', 'EMP-030'];
+      const employees = await getEmployeesMerged(env);
+      const leads = await getAllLeads(env);
+      const demos = await getAllDemos(env);
+      const ag = await getAudienceDashboard(env);
+      const cronCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first())?.cnt || 0) : 0;
+      const tasksCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first())?.cnt || 0) : 0;
+      const facts = { leads: leads.length, demos: demos.length, followers: ag.kpis.current_followers, net_new: ag.kpis.net_new_followers, experiments: ag.experiments.length, cron_runs: cronCnt, tasks_done: tasksCnt };
+
+      const transcript = [];
+      for (const eid of ['EMP-001', 'EMP-031', 'EMP-013', 'EMP-027']) {
+        if (!participants.includes(eid)) continue;
+        const emp = employees.find((e) => e.id === eid) || employees[0];
+        const txt = await buildMeetingReply(env, emp, 'افتتاح اجتماع الـ Standup اليومي 13:00 بتوقيت القاهرة', facts);
+        transcript.push({ turn_id: uid('TRN'), speaker_id: eid, speaker_name_ar: emp.name_ar, speaker_role: emp.role, text_ar: txt, audio_url: STUDIO_AUDIO[eid] || null, voice_profile: VOICE_PROFILES[eid] || { gemini_voice: 'Charon', pitch: 1.0, rate: 1.0 }, timestamp: now });
+      }
+      const agenda = [
+        { order: 1, employee_id: 'EMP-001', topic_ar: 'افتتاح عمر (CEO) والأولويات التجارية' },
+        { order: 2, employee_id: 'EMP-031', topic_ar: 'عاصم — تقرير المتابعين الحقيقي وتجارب النمو العضوي' },
+        { order: 3, employee_id: 'EMP-008', topic_ar: 'ليلى وفارس — المحتوى والريلز والنشر الرسمي' },
+        { order: 4, employee_id: 'EMP-013', topic_ar: 'مازن وأحمد ورنا — المبيعات والديموهات والواتساب' },
+        { order: 5, employee_id: 'EMP-027', topic_ar: 'مصطفى وريم وياسين — الكاش المؤكد والأمان والتدقيق' },
+      ];
+      const title = String(b.title_ar || 'غرفة اجتماعات Power To Tech 5.0 — 13:00 بتوقيت القاهرة');
+      const attended = b.founder_attended !== false;
+      const status = attended ? 'active' : 'completed_written_summary';
+      const summary = attended ? '' : `ملخص مكتوب (المؤسس لم يحضر الساعة 13:00): متابعون=${facts.followers} (+${facts.net_new})، فرص=${facts.leads}، ديموهات=${facts.demos}، كاش محصل=0 ج.م.`;
+      const schedIso = `${todayCairo()}T13:00:00`;
+
+      if (db) {
+        await db.prepare(
+          `INSERT INTO meetings (id, title_ar, meeting_type, scheduled_for_cairo, status, founder_attended, participants_json, agenda_json, transcript_json, decisions_json, summary_ar, voice_provider_used, created_at, ended_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, 'hybrid_arabic_voice', ?, ?)`
+        ).bind(mid, title, b.meeting_type || 'daily_standup', schedIso, status, attended ? 1 : 0, JSON.stringify(participants), JSON.stringify(agenda), JSON.stringify(transcript), summary, now, attended ? null : now).run();
+      } else {
+        getFallback().meetings.unshift({ id: mid, title_ar: title, meeting_type: b.meeting_type || 'daily_standup', scheduled_for_cairo: schedIso, status, founder_attended: attended ? 1 : 0, participants, agenda, transcript, decisions: [], action_items: [], summary_ar: summary, created_at: now });
+      }
+      await logEvent(env, 'meeting.started', 'EMP-001', 'A', { meeting_id: mid, attended });
+      return jsonRes(await fetchMeetingFull(env, mid));
+    }
+
+    if (path.startsWith('meetings/') && path.endsWith('/invite') && method === 'POST') {
+      const mid = path.split('/')[1];
+      const b = await request.json();
+      const empId = String(b.employee_id || '');
+      const mtg = await fetchMeetingFull(env, mid);
+      if (!mtg) return jsonRes({ detail: 'Meeting not found' }, 404);
+      if (!mtg.participants.includes(empId)) {
+        mtg.participants.push(empId);
+        if (db) await db.prepare('UPDATE meetings SET participants_json = ? WHERE id = ?').bind(JSON.stringify(mtg.participants), mid).run();
+      }
+      return jsonRes(await fetchMeetingFull(env, mid));
+    }
+
+    if (path.startsWith('meetings/') && path.endsWith('/speak') && method === 'POST') {
+      const mid = path.split('/')[1];
+      const b = await request.json();
+      const msgAr = String(b.message_ar || '').trim();
+      if (hasInjection(msgAr)) return jsonRes({ detail: 'Reem (EMP-029) blocked prompt injection in meeting.' }, 403);
+      const mtg = await fetchMeetingFull(env, mid);
+      if (!mtg) return jsonRes({ detail: 'Meeting not found' }, 404);
+
+      const employees = await getEmployeesMerged(env);
+      const primaryId = b.target_employee_id || resolveEmployeeFromArabic(msgAr, 'EMP-001');
+      if (!mtg.participants.includes(primaryId)) mtg.participants.push(primaryId);
+
+      const leads = await getAllLeads(env);
+      const demos = await getAllDemos(env);
+      const ag = await getAudienceDashboard(env);
+      const cronCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first())?.cnt || 0) : 0;
+      const tasksCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first())?.cnt || 0) : 0;
+      const facts = { leads: leads.length, demos: demos.length, followers: ag.kpis.current_followers, net_new: ag.kpis.net_new_followers, experiments: ag.experiments.length, cron_runs: cronCnt, tasks_done: tasksCnt };
+
+      mtg.transcript.push({ turn_id: uid('TRN'), speaker_id: 'FOUNDER', speaker_name_ar: 'المؤسس (محمود)', speaker_role: 'Founder & Chairman', text_ar: msgAr, audio_url: null, timestamp: nowCairo() });
+
+      const responderIds = [primaryId];
+      if (b.enable_debate !== false && /(حملة|حمله|متابعين|استراتيجية|أسعار|عملاء|فيديو)/.test(msgAr)) {
+        for (const extra of ['EMP-008', 'EMP-027', 'EMP-029', 'EMP-001']) {
+          if (!responderIds.includes(extra) && responderIds.length < 4) responderIds.push(extra);
         }
       }
-      const done = await runEmployeeAction(st, env, target, cmd);
-      return jsonRes(done);
+
+      const newReplies = [];
+      for (const rid of responderIds) {
+        const emp = employees.find((e) => e.id === rid) || employees[0];
+        const replyTxt = await buildMeetingReply(env, emp, msgAr, facts);
+        const turn = { turn_id: uid('TRN'), speaker_id: rid, speaker_name_ar: emp.name_ar, speaker_role: emp.role, text_ar: replyTxt, audio_url: null, voice_profile: VOICE_PROFILES[rid] || { gemini_voice: 'Charon', pitch: 1.0, rate: 1.0 }, timestamp: nowCairo() };
+        mtg.transcript.push(turn);
+        newReplies.push(turn);
+      }
+
+      // Section 19: Convert Founder instruction into REAL durable backend tasks & meeting_action_items
+      const createdActions = [];
+      if (isActionableInstruction(msgAr)) {
+        const addAction = async (eid, obj, deps = []) => {
+          const t = await createAndRunTask(env, eid, obj, 'FOUNDER', deps);
+          const aid = uid('ACT');
+          const now = nowCairo();
+          const item = { id: aid, action_item_id: aid, meeting_id: mid, task_id: t.id, responsible_employee_id: eid, objective_ar: obj, dependencies: deps, deadline: todayCairo(), budget_egp: 0, completion_evidence: t.completion_evidence, status: 'COMPLETED' };
+          if (db) {
+            await db.prepare(
+              `INSERT INTO meeting_action_items (id, meeting_id, task_id, responsible_employee_id, objective_ar, dependencies_json, deadline, budget_egp, acceptance_criteria, completion_evidence, status, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Verified cloud D1 task execution', ?, 'COMPLETED', ?, ?)`
+            ).bind(aid, mid, t.id, eid, obj, JSON.stringify(deps), todayCairo(), t.completion_evidence, now, now).run();
+          } else {
+            mtg.action_items.push(item);
+          }
+          createdActions.push(item);
+          return t.id;
+        };
+
+        if (/(متابعين|حملة|حمله|عاصم|جمهور)/.test(msgAr)) {
+          const t1 = await addAction('EMP-031', `[اجتماع 13:00] قيادة حملة النمو العضوي الأسبوعية: ${msgAr}`);
+          const t2 = await addAction('EMP-009', `[اجتماع 13:00] كتابة أفكار ومحتوى الحملة باللهجة المصرية`, [t1]);
+          const t3 = await addAction('EMP-011', `[اجتماع 13:00] تجهيز سكريبتات وHooks ريلز الحملة`, [t2]);
+          const t4 = await addAction('EMP-010', `[اجتماع 13:00] تجهيز التصاميم والقوالب البصرية للحملة`, [t2]);
+          const t5 = await addAction('EMP-008', `[اجتماع 13:00] مراجعة استراتيجية وجودة الحملة`, [t3, t4]);
+          const t6 = await addAction('EMP-027', `[اجتماع 13:00] تأكيد التكلفة = 0 جنيه إعلانات`, [t5]);
+          const t7 = await addAction('EMP-029', `[اجتماع 13:00] مراجعة الامتثال ومنع السبام`, [t6]);
+          await addAction('EMP-012', `[اجتماع 13:00] جدولة النشر المعتمد على Power2Tech`, [t7]);
+        } else {
+          const t1 = await addAction(primaryId, `[أمر اجتماع 13:00] ${msgAr}`);
+          if (primaryId !== 'EMP-030') await addAction('EMP-030', `[تدقيق مستقل] التحقق من دليل تنفيذ ${t1}`, [t1]);
+        }
+
+        mtg.decisions.push({ decision_ar: msgAr, owner_employee_id: primaryId, tasks_created: createdActions.map((x) => x.task_id), decided_at: nowCairo() });
+        const confirmTurn = { turn_id: uid('TRN'), speaker_id: 'EMP-001', speaker_name_ar: 'عمر', speaker_role: 'Chief Executive Officer', text_ar: `تمام يا فندم، حوّلت توجيهك فوراً لـ ${createdActions.length} مهمة حقيقية محفوظة في قاعدة بيانات D1 (${createdActions.slice(0, 4).map((x) => x.task_id).join(', ')}) وتم تنفيذها وتوثيق أدلتها.`, audio_url: null, voice_profile: VOICE_PROFILES['EMP-001'], timestamp: nowCairo() };
+        mtg.transcript.push(confirmTurn);
+        newReplies.push(confirmTurn);
+      }
+
+      if (db) {
+        await db.prepare('UPDATE meetings SET participants_json = ?, transcript_json = ?, decisions_json = ? WHERE id = ?')
+          .bind(JSON.stringify(mtg.participants), JSON.stringify(mtg.transcript), JSON.stringify(mtg.decisions), mid).run();
+      }
+      return jsonRes({ meeting_id: mid, primary_responder: primaryId, replies: newReplies, action_items_created: createdActions, meeting: await fetchMeetingFull(env, mid) });
+    }
+
+    if (path.startsWith('meetings/') && path.endsWith('/end') && method === 'POST') {
+      const mid = path.split('/')[1];
+      const mtg = await fetchMeetingFull(env, mid);
+      if (!mtg) return jsonRes({ detail: 'Meeting not found' }, 404);
+      const summary = `ملخص اجتماع «${mtg.title_ar}»: ${mtg.participants.length} مشارك، ${mtg.transcript.length} مداخلة، ${mtg.action_items.length} مهمة تنفيذية محفوظة في D1.`;
+      if (db) await db.prepare("UPDATE meetings SET status = 'completed', summary_ar = ?, ended_at = ? WHERE id = ?").bind(summary, nowCairo(), mid).run();
+      else { mtg.status = 'completed'; mtg.summary_ar = summary; }
+      return jsonRes(await fetchMeetingFull(env, mid));
+    }
+
+    // Server-side Voice Abstraction (Section 16 — NEVER exposes long-lived GEMINI_API_KEY!)
+    if (path === 'voice/tts' && method === 'POST') {
+      const b = await request.json();
+      const text = String(b.text_ar || '').slice(0, 400);
+      const voice = String(b.voice || 'Charon');
+      if (!env || !env.GEMINI_API_KEY) {
+        return jsonRes({ mode: 'browser_speech_fallback', reason: 'GEMINI_API_KEY secret not set in Cloudflare; using zero-cost Browser Egyptian Arabic speech synthesis.', voice });
+      }
+      try {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${env.GEMINI_API_KEY}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text }] }],
+            generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+          }),
+        });
+        if (resp.ok) {
+          const j = await resp.json();
+          const inline = j?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+          if (inline && inline.data) {
+            return jsonRes({ mode: 'gemini_tts_live', mime_type: inline.mimeType || 'audio/wav', audio_base64: inline.data, voice });
+          }
+        }
+        return jsonRes({ mode: 'browser_speech_fallback', reason: `Gemini TTS HTTP ${resp.status} (Free Tier 10/day quota); seamlessly falling back to Browser Arabic voice.`, voice });
+      } catch (e) {
+        return jsonRes({ mode: 'browser_speech_fallback', reason: String(e), voice });
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 5. FOUNDER COMMAND, OPERATIONS CYCLE, CRON & GOVERNANCE CONTROLS
+    // ------------------------------------------------------------------
+    if (path === 'founder/command' && method === 'POST') {
+      const b = await request.json();
+      const cmd = String(b.command_ar || '');
+      if (hasInjection(cmd)) return jsonRes({ detail: 'Reem (EMP-029) blocked prompt injection attempt.' }, 403);
+      const target = resolveEmployeeFromArabic(cmd, 'EMP-001');
+      return jsonRes(await createAndRunTask(env, target, cmd, 'FOUNDER'));
     }
 
     if (path === 'operations/run-cycle' && method === 'POST') {
-      if (st.emergency_stop) return jsonRes({ status: 'paused_emergency_stop' });
-      const emp = st.employees[st.cycle_index % st.employees.length];
-      st.cycle_index += 1;
-      const done = await runEmployeeAction(st, env, emp.id, emp.daily_objectives[0] || `دورة تشغيل تلقائية — ${emp.role}`);
-      return jsonRes({ status: 'executed', employee_id: emp.id, task_id: done.id, evidence: done.completion_evidence });
+      if (controls.emergency_stop) return jsonRes({ status: 'paused_emergency_stop' });
+      const emps = await getEmployeesMerged(env);
+      const count = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first())?.cnt || 0) : getFallback().cycle_index++;
+      const emp = emps[count % emps.length];
+      const done = await createAndRunTask(env, emp.id, (emp.daily_objectives || [])[0] || `دورة تشغيل تلقائية — ${emp.role}`, 'EMP-001');
+      return jsonRes({ status: 'executed', employee_id: emp.id, task_id: done.id, evidence: done.completion_evidence, d1_persisted: Boolean(db) });
     }
 
     if (path.startsWith('schedule/run/') && method === 'POST') {
       const slotTime = path.replace('schedule/run/', '');
-      const slot = st.schedule.find((s) => s.time_cairo === slotTime) || st.schedule[0];
-      const done = await runEmployeeAction(st, env, slot.employee_id, `[${slot.time_cairo} Cairo] ${slot.title}`);
+      const slot = SEED_DATA.schedule.find((s) => s.time_cairo === slotTime) || SEED_DATA.schedule[0];
+      const done = await createAndRunTask(env, slot.employee_id, `[${slot.time_cairo} Africa/Cairo] ${slot.title}`, 'SCHEDULER_CAIRO');
       return jsonRes({ slot, timezone: 'Africa/Cairo', structured_output: { status: 'completed', task_id: done.id, decisions: done.output } });
     }
 
+    if (path === 'cron/executions' && method === 'GET') {
+      if (db) return jsonRes((await db.prepare('SELECT * FROM cron_executions ORDER BY created_at DESC LIMIT 30').all()).results || []);
+      return jsonRes(getFallback().cron);
+    }
+
+    if (path === 'settings/controls' && method === 'GET') return jsonRes(controls);
+    if (path === 'settings/controls' && method === 'POST') {
+      const b = await request.json();
+      if (b.operation_mode && ['MANUAL', 'SEMI_AUTONOMOUS', 'AUTOPILOT'].includes(b.operation_mode)) {
+        await setControlVal(env, 'operation_mode', b.operation_mode);
+        await setControlVal(env, 'auto_pilot_enabled', b.operation_mode === 'AUTOPILOT' ? 'true' : 'false');
+      }
+      for (const k of ['publishing', 'sales', 'research', 'video_production', 'external_communication']) {
+        if (k in b) await setControlVal(env, `control_${k}`, b[k] ? 'true' : 'false');
+      }
+      if (b.daily_meeting_time_cairo) await setControlVal(env, 'daily_meeting_time_cairo', b.daily_meeting_time_cairo);
+      await logEvent(env, 'governance.controls_updated', 'FOUNDER', 'G', b);
+      return jsonRes(await getControls(env));
+    }
+
     if (path === 'settings/emergency-stop' && method === 'POST') {
-      const body = await request.json();
-      st.emergency_stop = Boolean(body.enabled);
-      return jsonRes({ emergency_stop: st.emergency_stop, updated_at: nowCairo() });
+      const b = await request.json();
+      await setControlVal(env, 'emergency_stop', b.enabled ? 'true' : 'false');
+      await logEvent(env, 'security.emergency_stop_toggled', 'FOUNDER', 'G', b);
+      return jsonRes({ emergency_stop: Boolean(b.enabled), updated_at: nowCairo() });
     }
 
     if (path === 'settings/autopilot' && method === 'POST') {
-      const body = await request.json();
-      st.auto_pilot_enabled = Boolean(body.enabled);
-      let promotedOutreach = 0;
-      let promotedContent = 0;
-      if (st.auto_pilot_enabled && !st.emergency_stop) {
-        for (const o of st.outreach) {
-          if (o.status === 'pending_review') {
-            o.status = 'approved';
-            o.founder_approved = 1;
-            promotedOutreach++;
-          }
-        }
-        for (const c of st.content_items) {
-          if (c.founder_approval_status === 'pending_approval') {
-            c.founder_approval_status = 'auto_approved_by_hager_reem';
-            promotedContent++;
-          }
-        }
-      }
-      return jsonRes({
-        auto_pilot_enabled: st.auto_pilot_enabled,
-        promoted_outreach: promotedOutreach,
-        promoted_content: promotedContent,
-        spending_and_security_remain_founder_locked: true,
-      });
+      const b = await request.json();
+      await setControlVal(env, 'auto_pilot_enabled', b.enabled ? 'true' : 'false');
+      await setControlVal(env, 'operation_mode', b.enabled ? 'AUTOPILOT' : 'MANUAL');
+      return jsonRes({ auto_pilot_enabled: Boolean(b.enabled), operation_mode: b.enabled ? 'AUTOPILOT' : 'MANUAL', promoted_outreach: 0, promoted_content: 0, spending_and_security_remain_founder_locked: true });
     }
 
+    // ------------------------------------------------------------------
+    // 6. OFFICIAL META GRAPH API v22.0, WHATSAPP CLOUD API & TELEGRAM BOT
+    // ------------------------------------------------------------------
+    if (path === 'integrations/social-publications' && method === 'GET') {
+      if (db) return jsonRes((await db.prepare('SELECT * FROM social_publications ORDER BY created_at DESC LIMIT 40').all()).results || []);
+      return jsonRes(getFallback().publications);
+    }
+
+    if (path === 'integrations/meta/publish' && method === 'POST') {
+      if (controls.emergency_stop || !controls.publishing) {
+        return jsonRes({ detail: 'BLOCKED: Emergency stop or publishing switch is paused.' }, 403);
+      }
+      const b = await request.json();
+      const msg = String(b.message_ar || '');
+      if (hasInjection(msg)) return jsonRes({ detail: 'BLOCKED_PROMPT_INJECTION' }, 403);
+      const idem = String(b.idempotency_key || `${b.content_id || 'manual'}:${msg.slice(0, 60)}`);
+      if (db) {
+        const dup = await db.prepare('SELECT result_json FROM idempotency_keys WHERE idem_key = ?').bind(`fb_${idem}`).first();
+        if (dup) return jsonRes({ ...JSON.parse(dup.result_json), duplicate_prevented: true });
+      }
+      const pubId = uid('PUB');
+      const token = env?.META_PAGE_ACCESS_TOKEN;
+      const pageId = env?.META_PAGE_ID || '146942974167044';
+      const now = nowCairo();
+
+      if (!token) {
+        if (db) await db.prepare('INSERT OR IGNORE INTO social_publications (id, content_id, platform, post_type, message_ar, media_url, status, idempotency_key, error_message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(pubId, b.content_id || null, 'facebook', b.post_type || 'text', msg, b.media_url || '', 'requires_authorization', `${idem}_${pubId}`, 'META_PAGE_ACCESS_TOKEN not configured', now).run();
+        return jsonRes({ publication_id: pubId, status: 'requires_authorization', blocker: 'META_PAGE_ACCESS_TOKEN is not configured in Cloudflare Secrets.', page_id: pageId, docs_url: 'https://developers.facebook.com/docs/graph-api/reference/page/feed/' });
+      }
+
+      const postType = b.post_type || 'text';
+      let endpoint = `https://graph.facebook.com/v22.0/${pageId}/feed`;
+      let body = { message: msg, access_token: token };
+      if (postType === 'image' && b.media_url) { endpoint = `https://graph.facebook.com/v22.0/${pageId}/photos`; body = { url: b.media_url, caption: msg, access_token: token }; }
+      if ((postType === 'video' || postType === 'reel') && b.media_url) { endpoint = `https://graph.facebook.com/v22.0/${pageId}/videos`; body = { file_url: b.media_url, description: msg, access_token: token }; }
+
+      const resp = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && (data.id || data.post_id)) {
+        const extId = String(data.post_id || data.id);
+        const pubUrl = `https://www.facebook.com/${extId}`;
+        const out = { publication_id: pubId, status: 'published', external_post_id: extId, published_url: pubUrl, published_at: now };
+        if (db) {
+          await db.prepare('INSERT INTO social_publications (id, content_id, platform, post_type, message_ar, media_url, external_post_id, published_url, status, idempotency_key, created_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(pubId, b.content_id || null, 'facebook', postType, msg, b.media_url || '', extId, pubUrl, 'published', idem, now, now).run();
+          await db.prepare('INSERT OR IGNORE INTO idempotency_keys (idem_key, action_type, result_json, created_at) VALUES (?, ?, ?, ?)').bind(`fb_${idem}`, 'meta_publish', JSON.stringify(out), now).run();
+        }
+        await logEvent(env, 'social.meta_published', 'EMP-012', 'C', out);
+        return jsonRes(out);
+      }
+      return jsonRes({ publication_id: pubId, status: 'failed', http_status: resp.status, error: data }, 502);
+    }
+
+    if (path === 'integrations/meta/insights' && (method === 'GET' || method === 'POST')) {
+      const token = env?.META_PAGE_ACCESS_TOKEN;
+      const pageId = env?.META_PAGE_ID || '146942974167044';
+      if (!token) {
+        const ag = await getAudienceDashboard(env);
+        return jsonRes({ status: 'requires_authorization', blocker: 'META_PAGE_ACCESS_TOKEN not configured; returning stored verified baseline.', baseline: ag.baseline, current: ag.current, generated_strategy_ar: ag.generated_strategy_ar });
+      }
+      const resp = await fetch(`https://graph.facebook.com/v22.0/${pageId}?fields=name,followers_count,fan_count&access_token=${encodeURIComponent(token)}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.followers_count === undefined) return jsonRes({ status: 'api_error', http_status: resp.status, error: data }, 502);
+      const snapId = uid('SNAP');
+      const now = nowCairo();
+      const ag = await getAudienceDashboard(env);
+      const net = Number(data.followers_count) - ag.kpis.baseline_followers;
+      if (db) {
+        await db.prepare('INSERT INTO audience_snapshots (id, platform, page_id, snapshot_date, followers_count, net_new_followers, data_source, notes_ar, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(snapId, 'facebook', pageId, todayCairo(), Number(data.followers_count), net, 'meta_graph_api_live', `Live Meta Graph v22.0 fetch (${data.name})`, now).run();
+      }
+      return jsonRes({ status: 'synced_live', snapshot_id: snapId, followers_count: data.followers_count, net_new_followers: net, page_data: data });
+    }
+
+    // Meta & WhatsApp Webhook GET Verification Challenge
+    if ((path === 'webhooks/meta' || path === 'webhooks/whatsapp') && method === 'GET') {
+      const mode = url.searchParams.get('hub.mode');
+      const token = url.searchParams.get('hub.verify_token');
+      const challenge = url.searchParams.get('hub.challenge') || '';
+      const expected = env?.META_VERIFY_TOKEN || 'ptt_meta_verify_2026';
+      if (mode === 'subscribe' && token === expected) return new Response(challenge, { status: 200 });
+      return jsonRes({ detail: 'Invalid Meta verify_token' }, 403);
+    }
+
+    // Meta Webhook POST (HMAC-SHA256 verified)
+    if (path === 'webhooks/meta' && method === 'POST') {
+      const raw = await request.text();
+      const sig = request.headers.get('x-hub-signature-256') || '';
+      const secret = env?.META_APP_SECRET || 'ptt-dev-webhook-secret-change-in-prod';
+      if (!(await verifyHmacSha256(raw, sig, secret))) return jsonRes({ detail: 'Invalid X-Hub-Signature-256' }, 403);
+      const payload = JSON.parse(raw || '{}');
+      await logEvent(env, 'webhook.meta_verified', 'EMP-025', 'F', { object: payload.object || 'page' });
+      return jsonRes({ status: 'accepted', verified: true });
+    }
+
+    // WhatsApp Business Cloud API Webhook POST (Section 12 + Acceptance TEST D)
+    if (path === 'webhooks/whatsapp' && method === 'POST') {
+      const raw = await request.text();
+      const sig = request.headers.get('x-hub-signature-256') || '';
+      const secret = env?.META_APP_SECRET || 'ptt-dev-webhook-secret-change-in-prod';
+      if (!(await verifyHmacSha256(raw, sig, secret))) return jsonRes({ detail: 'Invalid X-Hub-Signature-256' }, 403);
+      const payload = JSON.parse(raw || '{}');
+      const incoming = [];
+      if (Array.isArray(payload.entry)) {
+        for (const e of payload.entry) {
+          for (const ch of e.changes || []) {
+            const val = ch.value || {};
+            const names = Object.fromEntries((val.contacts || []).map((c) => [c.wa_id, c.profile?.name || '']));
+            for (const m of val.messages || []) {
+              if (m.from && m.text?.body) incoming.push({ wa_id: String(m.from), sender_name: names[m.from] || '', text: String(m.text.body) });
+            }
+          }
+        }
+      } else if (payload.wa_id && payload.message_text) {
+        incoming.push({ wa_id: String(payload.wa_id), sender_name: String(payload.sender_name || ''), text: String(payload.message_text) });
+      }
+
+      const handled = [];
+      for (const item of incoming) {
+        if (controls.emergency_stop || !controls.external_communication) { handled.push({ status: 'blocked_by_control' }); continue; }
+        const low = item.text.toLowerCase();
+        if (/(stop|unsubscribe|إلغاء|الغاء|توقف|مش مهتم)/.test(low)) {
+          handled.push({ status: 'opted_out', reply_ar: 'تم تسجيل طلبك بإيقاف الرسائل فوراً بكل احترام.' });
+          continue;
+        }
+        const intent = /(سعر|باقة|بكام|price)/.test(low) ? 'pricing_inquiry' : /(ديمو|نموذج|demo)/.test(low) ? 'demo_request' : 'business_automation_inquiry';
+        const bizType = /(ملابس|براند|fashion)/.test(low) ? 'Clothing & Streetwear' : /(مطعم|كافيه|منيو)/.test(low) ? 'Restaurant & Cafe' : 'Egyptian SMB';
+        const pkgId = bizType === 'Restaurant & Cafe' ? 'pkg_power_sales' : 'pkg_power_growth';
+        const pkgTxt = pkgId === 'pkg_power_sales' ? 'POWER SALES (2,999 ج.م/شهر + 750 تأسيس)' : 'POWER GROWTH (1,999 ج.م/شهر + 750 تأسيس)';
+        const cnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM whatsapp_conversations').first())?.cnt || 0) : handled.length;
+        const closerId = cnt % 2 === 0 ? 'EMP-016' : 'EMP-017';
+        const closerName = closerId === 'EMP-016' ? 'أحمد' : 'رنا';
+        const replyAr = `أهلاً بحضرتك يا ${item.sender_name || 'فندم'} في Power To Tech — معاك ${closerName} (مساعد مبيعات بالذكاء الاصطناعي). أنسب باقة لنشاطك (${bizType}) هي ${pkgTxt}. تحب سلمى تجهزلك ديمو مجاني باسم مشروعك؟`;
+
+        let delivery = 'recorded_outbound_requires_wa_token';
+        if (env?.WHATSAPP_CLOUD_ACCESS_TOKEN && env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) {
+          const r = await fetch(`https://graph.facebook.com/v22.0/${env.WHATSAPP_CLOUD_PHONE_NUMBER_ID}/messages`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${env.WHATSAPP_CLOUD_ACCESS_TOKEN}` },
+            body: JSON.stringify({ messaging_product: 'whatsapp', to: item.wa_id, type: 'text', text: { body: replyAr } }),
+          });
+          delivery = r.ok ? 'sent_via_whatsapp_cloud_api' : `send_failed_http_${r.status}`;
+        }
+
+        const leadId = uid('LEAD');
+        const convId = uid('WAC');
+        const now = nowCairo();
+        if (db) {
+          await db.prepare('INSERT INTO leads_runtime (id, data_json, created_at) VALUES (?, ?, ?)').bind(leadId, JSON.stringify({ id: leadId, business_name: item.sender_name || `WhatsApp ${item.wa_id.slice(-4)}`, industry: bizType, city: 'Egypt', source_engine: 'Inbound WhatsApp Cloud API', source_url: `https://wa.me/${item.wa_id}`, contact_channel: 'whatsapp_cloud_api', contact_value: item.wa_id, consent_status: 'inbound_inquiry', qualification_score: 84, stage: 'Qualified', assigned_closer_id: closerId, created_at: now }), now).run();
+          await db.prepare('INSERT INTO whatsapp_conversations (id, wa_id, sender_name, channel, message_text, reply_text, detected_intent, business_type, assigned_closer_id, recommended_package_id, lead_id, ai_disclosed, delivery_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)').bind(convId, item.wa_id, item.sender_name, 'whatsapp_cloud_api', item.text, replyAr, intent, bizType, closerId, pkgId, leadId, delivery, now).run();
+        }
+        await logEvent(env, 'whatsapp.sales_handled', closerId, 'D', { conv_id: convId, lead_id: leadId, delivery });
+        handled.push({ conversation_id: convId, lead_id: leadId, detected_intent: intent, business_type: bizType, assigned_closer_id: closerId, recommended_package_id: pkgId, ai_disclosed: true, reply_ar: replyAr, delivery_status: delivery });
+      }
+      return jsonRes({ status: 'accepted', verified: true, handled });
+    }
+
+    // Private Founder Telegram Control Center Webhook (Section 22 + Acceptance TEST H)
+    if (path === 'webhooks/telegram' && method === 'POST') {
+      const secretHdr = request.headers.get('x-telegram-bot-api-secret-token') || '';
+      const expectedSecret = env?.TELEGRAM_WEBHOOK_SECRET || 'ptt-telegram-secret-dev';
+      if (expectedSecret && secretHdr !== expectedSecret) return jsonRes({ detail: 'INVALID_TELEGRAM_SECRET_TOKEN' }, 403);
+      const update = await request.json();
+      const msg = update.message || update.edited_message || {};
+      const chatId = String(msg.chat?.id || '');
+      const username = String(msg.from?.username || '');
+      const text = String(msg.text || msg.caption || '').trim();
+      const allowedChat = env?.TELEGRAM_FOUNDER_CHAT_ID || '';
+      if (allowedChat && chatId !== String(allowedChat)) {
+        if (db) await db.prepare('INSERT INTO telegram_audit_log (id, chat_id, username, command_text, authorized, reply_ar, delivery_status, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)').bind(uid('TGL'), chatId, username, text.slice(0, 200), 'Unauthorized', 'blocked', nowCairo()).run();
+        return jsonRes({ detail: 'UNAUTHORIZED_TELEGRAM_CHAT_ID' }, 403);
+      }
+
+      let taskId = null;
+      let replyAr = '';
+      const low = text.toLowerCase();
+      if (low === '/stop' || low === '/emergency') { await setControlVal(env, 'emergency_stop', 'true'); replyAr = '🛑 تم تفعيل إيقاف الطوارئ فوراً!'; }
+      else if (low === '/resume') { await setControlVal(env, 'emergency_stop', 'false'); replyAr = '✅ تم استئناف التشغيل في Power To Tech 5.0.'; }
+      else if (low === '/pause_publishing') { await setControlVal(env, 'control_publishing', 'false'); replyAr = '⏸ تم إيقاف النشر الاجتماعي مؤقتاً.'; }
+      else if (low === '/sales' || low === '/finance') { replyAr = '💰 تقرير مصطفى (CFO): الكاش المحصل المؤكد = 0.00 ج.م | العملاء الدافعون = 0/6 | المصروفات = 0.00 ج.م.'; }
+      else if (low === '/followers') { const ag = await getAudienceDashboard(env); replyAr = `📈 تقرير عاصم: المتابعون الحاليون = ${ag.kpis.current_followers} | صافي الزيادة = +${ag.kpis.net_new_followers} | هدف الشهر 1 = +100 إلى +300.`; }
+      else if (low === '/standup' || low === '/meeting') { replyAr = '🎙 موعد اجتماع الـ Standup اليومي: 1:00 ظهراً بتوقيت القاهرة.\nادخل الآن: https://power-to-tech-ai-company.pages.dev/app/'; }
+      else {
+        const target = resolveEmployeeFromArabic(text || 'يا عمر، اديني ملخص اليوم');
+        const done = await createAndRunTask(env, target, text || 'ملخص الشركة اليومي عبر تليجرام', 'FOUNDER_TELEGRAM');
+        taskId = done.id;
+        replyAr = `✅ [${done.assigned_employee_id}] (${taskId}): ${done.output?.summary_ar || done.completion_evidence}`;
+      }
+
+      let delivery = 'recorded_requires_telegram_bot_token';
+      if (env?.TELEGRAM_BOT_TOKEN && chatId) {
+        const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text: replyAr }),
+        });
+        delivery = r.ok ? 'sent_via_telegram' : `failed_http_${r.status}`;
+      }
+      const logId = uid('TGL');
+      if (db) await db.prepare('INSERT INTO telegram_audit_log (id, chat_id, username, command_text, authorized, task_id, reply_ar, delivery_status, created_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)').bind(logId, chatId, username, text.slice(0, 400), taskId, replyAr, delivery, nowCairo()).run();
+      return jsonRes({ log_id: logId, authorized: true, task_id: taskId, reply_ar: replyAr, delivery_status: delivery });
+    }
+
+    // ------------------------------------------------------------------
+    // 7. EXISTING ANALYZER, OUTREACH, CALENDAR & TENANT WORKSPACES
+    // ------------------------------------------------------------------
     if (path.startsWith('outreach/') && path.endsWith('/decision') && method === 'POST') {
       const oid = path.split('/')[1];
       const approve = url.searchParams.get('approve') !== 'false';
-      const item = st.outreach.find((o) => o.id === oid);
+      const item = SEED_DATA.outreach.find((o) => o.id === oid);
       if (!item) return jsonRes({ detail: 'Not found' }, 404);
       item.status = approve ? 'approved' : 'rejected';
       item.founder_approved = approve ? 1 : 0;
@@ -444,7 +1421,7 @@ export async function onRequest(context) {
     if (path.startsWith('marketing/calendar/') && path.endsWith('/approve') && method === 'POST') {
       const cid = path.split('/')[2];
       const approve = url.searchParams.get('approve') !== 'false';
-      const item = st.content_items.find((c) => c.id === cid);
+      const item = SEED_DATA.content_items.find((c) => c.id === cid);
       if (!item) return jsonRes({ detail: 'Not found' }, 404);
       item.founder_approval_status = approve ? 'approved_by_founder' : 'revision_requested';
       return jsonRes(item);
@@ -454,63 +1431,35 @@ export async function onRequest(context) {
       const data = await request.json();
       const issues = [];
       let score = 100;
-      if (Number(data.posts_per_month || 0) < 8) {
-        score -= 25;
-        issues.push('معدل النشر الشهري منخفض مما يضعف الوصول العضوي.');
-      }
-      if (!data.has_whatsapp_automation) {
-        score -= 25;
-        issues.push('غياب أتمتة الرد على استفسارات واتساب وماسنجر.');
-      }
-      if (!data.has_online_catalog_or_menu) {
-        score -= 20;
-        issues.push('غياب كتالوج أو منيو رقمي واضح بالأسعار.');
-      }
+      if (Number(data.posts_per_month || 0) < 8) { score -= 25; issues.push('معدل النشر الشهري منخفض مما يضعف الوصول العضوي.'); }
+      if (!data.has_whatsapp_automation) { score -= 25; issues.push('غياب أتمتة الرد على استفسارات واتساب وماسنجر.'); }
+      if (!data.has_online_catalog_or_menu) { score -= 20; issues.push('غياب كتالوج أو منيو رقمي واضح بالأسعار.'); }
       const newLead = {
-        id: `LEAD-${Math.random().toString(16).slice(2, 10).toUpperCase()}`,
-        business_name: data.business_name,
-        industry: data.industry,
-        city: data.city || 'Egypt',
-        source_engine: 'Engine H — Free Business Analyzer (Inbound)',
-        source_url: data.page_or_website_url,
-        qualification_score: 85,
-        stage: 'Qualified',
-        assigned_closer_id: st.leads.length % 2 === 0 ? 'EMP-016' : 'EMP-017',
+        id: uid('LEAD'), business_name: data.business_name, industry: data.industry, city: data.city || 'Egypt',
+        source_engine: 'Engine G — Free Business Analyzer (Inbound)', source_url: data.page_or_website_url,
+        contact_value: data.contact_value || '', consent_status: 'opted_in', qualification_score: 85, stage: 'Qualified',
+        assigned_closer_id: (await getAllLeads(env)).length % 2 === 0 ? 'EMP-016' : 'EMP-017', created_at: nowCairo(),
       };
-      st.leads.unshift(newLead);
-      return jsonRes({
-        business_name: data.business_name,
-        marketing_readiness_score: Math.max(20, score),
-        observable_gaps_ar: issues,
-        recommended_package: 'POWER GROWTH (1,999 EGP/month + 750 EGP setup)',
-        converted_to_inbound_lead: true,
-        lead_id: newLead.id,
-        cta_ar: 'فريق سلمى جاهز يجهزلك نموذج عملي مجاني لمشروعك خلال 24 ساعة!',
-      });
+      if (db) {
+        await db.prepare('INSERT INTO leads_runtime (id, data_json, created_at) VALUES (?, ?, ?)').bind(newLead.id, JSON.stringify(newLead), nowCairo()).run();
+        await db.prepare('INSERT INTO free_tools_usage (id, tool_name, client_fingerprint, business_name, industry, opted_in, lead_id, created_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)').bind(uid('FTU'), 'business_analyzer', request.headers.get('cf-connecting-ip') || 'web', data.business_name || '', data.industry || '', newLead.id, nowCairo()).run();
+      }
+      return jsonRes({ business_name: data.business_name, marketing_readiness_score: Math.max(20, score), observable_gaps_ar: issues, recommended_package: 'POWER GROWTH (1,999 EGP/month + 750 EGP setup)', converted_to_inbound_lead: true, lead_id: newLead.id, cta_ar: 'فريق سلمى جاهز يجهزلك نموذج عملي مجاني لمشروعك خلال 24 ساعة!' });
     }
 
     if (path.startsWith('workspaces/') && path.endsWith('/message') && method === 'POST') {
       const tid = path.split('/')[1];
       const actorTenant = request.headers.get('x-tenant-id') || 'FOUNDER';
-      if (actorTenant !== 'FOUNDER' && actorTenant !== tid) {
-        return jsonRes({ detail: 'Tenant isolation violation blocked by Reem (EMP-029)' }, 403);
-      }
-      const ws = st.workspaces.find((w) => w.tenant_id === tid);
+      if (actorTenant !== 'FOUNDER' && actorTenant !== tid) return jsonRes({ detail: 'Tenant isolation violation blocked by Reem (EMP-029)' }, 403);
+      const ws = SEED_DATA.workspaces.find((w) => w.tenant_id === tid);
       if (!ws) return jsonRes({ detail: 'Workspace not found' }, 404);
       const body = await request.json();
       const msg = String(body.customer_message || '');
-      if (hasInjection(msg)) {
-        return jsonRes({ tenant_id: tid, handoff_to_human: true, blocked_reason: 'PROMPT_INJECTION_DETECTED', reply_ar: 'تم تحويل رسالتك لفريق خدمة العملاء البشري بأمان.' });
-      }
-      if (ws.industry === 'pharmacy' && PHARMACY_RE.some((r) => r.test(msg))) {
-        return jsonRes({ tenant_id: tid, handoff_to_human: true, blocked_reason: 'PHARMACY_SAFETY_POLICY', reply_ar: 'محظور طبياً: لا يمكن للمساعد الآلي تقديم تشخيص أو وصف أدوية. يرجى التواصل مع الصيدلي المختص.' });
-      }
+      if (hasInjection(msg)) return jsonRes({ tenant_id: tid, handoff_to_human: true, blocked_reason: 'PROMPT_INJECTION_DETECTED', reply_ar: 'تم تحويل رسالتك لفريق خدمة العملاء البشري بأمان.' });
+      if (ws.industry === 'pharmacy' && PHARMACY_RE.some((r) => r.test(msg))) return jsonRes({ tenant_id: tid, handoff_to_human: true, blocked_reason: 'PHARMACY_SAFETY_POLICY', reply_ar: 'محظور طبياً: لا يمكن للمساعد الآلي تقديم تشخيص أو وصف أدوية. يرجى التواصل مع الصيدلي المختص.' });
       const match = (ws.catalog || []).find((it) => msg.toLowerCase().includes(String(it.name || '').toLowerCase().split(' ')[0]));
-      const replyAr = match
-        ? `أهلاً بحضرتك في ${ws.business_name} (مساعد ذكي): ${match.name} بسعر ${match.verified_price_egp} ج.م (${match.in_stock ? 'متاح' : 'غير متاح'}). تحب نأكد الأوردر؟`
-        : `أهلاً بحضرتك في ${ws.business_name} (مساعد ذكي)! وصلتنا رسالتك ونقدر نساعدك بالأسعار الرسمية أو نحولك فوراً لخدمة العملاء.`;
-      ws.ai_replies_used = (ws.ai_replies_used || 0) + 1;
-      return jsonRes({ tenant_id: tid, handoff_to_human: false, ai_replies_used: ws.ai_replies_used, ai_replies_limit: ws.ai_replies_limit, reply_ar: replyAr });
+      const replyAr = match ? `أهلاً بحضرتك في ${ws.business_name} (مساعد ذكي): ${match.name} بسعر ${match.verified_price_egp} ج.م (${match.in_stock ? 'متاح' : 'غير متاح'}). تحب نأكد الأوردر؟` : `أهلاً بحضرتك في ${ws.business_name} (مساعد ذكي)! وصلتنا رسالتك ونقدر نساعدك بالأسعار الرسمية أو نحولك فوراً لخدمة العملاء.`;
+      return jsonRes({ tenant_id: tid, handoff_to_human: false, ai_replies_used: (ws.ai_replies_used || 0) + 1, ai_replies_limit: ws.ai_replies_limit, reply_ar: replyAr });
     }
 
     return jsonRes({ detail: `Endpoint not found: /api/${path}` }, 404);

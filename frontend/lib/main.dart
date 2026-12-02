@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api_client.dart';
+import 'pages/audience_growth_section.dart';
 import 'pages/sections_primary.dart';
 import 'pages/sections_secondary.dart';
 import 'pages/standup_meet_section.dart';
@@ -16,7 +17,7 @@ class PowerToTechApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Power To Tech — مركز قيادة الشركة الذكية 4.0',
+      title: 'Power To Tech 5.0 — مركز قيادة الشركة الذكية',
       debugShowCheckedModeBanner: false,
       theme: buildPttTheme(),
       builder: (context, child) => Directionality(
@@ -62,21 +63,27 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
   List<dynamic> _providers = [];
   Map<String, dynamic> _schedule = {};
   Map<String, dynamic> _standup = {};
+  Map<String, dynamic> _audienceGrowth = {};
+  Map<String, dynamic> _integrations = {};
+  List<dynamic> _meetings = [];
+  List<dynamic> _cronRuns = [];
 
   static const _quickCommands = [
     'يا عمر، عايز خطة تحقق عشرة آلاف جنيه الشهر ده.',
-    'يا مريم، اعملي مقارنة أسعار المنافسين.',
-    'يا فارس، اعمل فيديو تسويقي بصوت مصري.',
-    'يا يوسف، دور على أصحاب مشاريع محتاجين خدماتنا.',
-    'يا سلمى، جهزي عرض مخصص للعميل.',
-    'يا مصطفى، احسب الربح الحقيقي.',
-    'يا ريم، راجعي أمان السيستم.',
+    'يا عاصم، زودت متابعين الصفحة كام النهارده؟',
+    'يا زياد، إيه اللي لسه محتاج جهازي يفضل مفتوح؟',
+    'يا مريم، أسعارنا منافسة فعلاً؟',
+    'يا فارس، اعمل فيديو ينتشر بين أصحاب المحلات.',
+    'يا يوسف، إيه أقوى فرصة بيع عندنا؟',
+    'يا مصطفى، احسب صافي الربح الحقيقي.',
+    'يا ريم، هل عندنا مشاكل في الصلاحيات؟',
   ];
 
   static const _navItems = [
     (Icons.dashboard_rounded, 'الرصد التنفيذي'),
-    (Icons.video_call_rounded, 'Standup (Meet)'),
-    (Icons.groups_rounded, 'المكتب (30 موظف)'),
+    (Icons.video_call_rounded, 'غرفة الاجتماعات 13:00'),
+    (Icons.trending_up_rounded, 'نمو الجمهور (عاصم)'),
+    (Icons.groups_rounded, 'المكتب (31 موظف)'),
     (Icons.hub_rounded, 'تواصل الوكلاء'),
     (Icons.handshake_rounded, 'المبيعات CRM'),
     (Icons.campaign_rounded, 'استوديو التسويق'),
@@ -84,14 +91,14 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
     (Icons.emoji_events_rounded, 'بطولات الموظفين'),
     (Icons.business_center_rounded, 'الشراكات'),
     (Icons.workspaces_rounded, 'مساحات العملاء'),
-    (Icons.security_rounded, 'الإعدادات والجدولة'),
+    (Icons.cloud_done_rounded, 'السحابة والتحكم'),
   ];
 
   @override
   void initState() {
     super.initState();
     _loadAll();
-    _livePollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+    _livePollTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (_autoRefresh && mounted) _loadAll(silent: true);
     });
   }
@@ -129,6 +136,10 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
         _api.fetchProviders(),
         _api.fetchSchedule(),
         _api.fetchStandup(),
+        _api.fetchAudienceGrowth(),
+        _api.fetchIntegrationsStatus(),
+        _api.fetchMeetings(),
+        _api.fetchCronExecutions(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -149,6 +160,10 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
         _providers = results[14] as List<dynamic>;
         _schedule = results[15] as Map<String, dynamic>;
         _standup = results[16] as Map<String, dynamic>;
+        _audienceGrowth = results[17] as Map<String, dynamic>;
+        _integrations = results[18] as Map<String, dynamic>;
+        _meetings = results[19] as List<dynamic>;
+        _cronRuns = results[20] as List<dynamic>;
         _loading = false;
       });
     } catch (e) {
@@ -170,7 +185,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
             '✅ [${res['assigned_employee_id']}] (${res['id']}): ${output['summary_ar'] ?? res['completion_evidence']}';
       });
       _cmdCtrl.clear();
-      _loadAll();
+      _loadAll(silent: true);
     } catch (e) {
       setState(() => _lastCommandResponse = '⚠️ تعذر تنفيذ الأمر: $e');
     }
@@ -183,6 +198,31 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
     final isWide = MediaQuery.of(context).size.width >= 960;
 
     return Scaffold(
+      drawer: isWide
+          ? null
+          : Drawer(
+              backgroundColor: PttColors.surface,
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                children: [
+                  const ListTile(
+                    title: Text('Power To Tech 5.0', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                    subtitle: Text('31 موظف ذكي • Standup 13:00 القاهرة'),
+                  ),
+                  const Divider(),
+                  for (var i = 0; i < _navItems.length; i++)
+                    ListTile(
+                      selected: _selectedIdx == i,
+                      leading: Icon(_navItems[i].$1),
+                      title: Text(_navItems[i].$2),
+                      onTap: () {
+                        setState(() => _selectedIdx = i);
+                        Navigator.pop(context);
+                      },
+                    ),
+                ],
+              ),
+            ),
       appBar: AppBar(
         backgroundColor: PttColors.surface,
         elevation: 0,
@@ -202,7 +242,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
             const SizedBox(width: 10),
             const Expanded(
               child: Text(
-                'Power To Tech 4.0 — نظام تشغيل الشركة',
+                'Power To Tech 5.0 — الشركة الذكية المستقلة (31 موظف)',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
               ),
@@ -213,84 +253,50 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
           if (isWide)
             TextButton.icon(
               onPressed: () async {
-                final r = await _api.toggleAutoPilot(!autoPilot);
+                await _api.toggleAutoPilot(!autoPilot);
                 if (!mounted) return;
                 setState(() {
                   _lastCommandResponse = autoPilot
-                      ? '🔒 تم إيقاف Auto-Pilot (موافقة المؤسس مطلوبة)'
-                      : '🤖 تم تفعيل Auto-Pilot (اعتماد تلقائي تحت فحص ريم وهاجر: رسائل=${r['promoted_outreach']}، محتوى=${r['promoted_content']})';
+                      ? '🔒 تم التحويل للوضع اليدوي (MANUAL)'
+                      : '🤖 تم تفعيل AUTOPILOT تحت ضوابط ريم وهاجر';
                 });
                 _loadAll(silent: true);
               },
-              icon: Icon(
-                autoPilot ? Icons.auto_mode_rounded : Icons.pan_tool_rounded,
-                color: autoPilot ? PttColors.emerald : PttColors.amber,
-                size: 18,
-              ),
-              label: Text(
-                autoPilot ? 'Auto-Pilot' : 'يدوي',
-                style: TextStyle(
-                  color: autoPilot ? PttColors.emerald : PttColors.amber,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            )
-          else
-            IconButton(
-              tooltip: autoPilot ? 'Auto-Pilot: شغال' : 'Auto-Pilot: يدوي',
-              onPressed: () async {
-                await _api.toggleAutoPilot(!autoPilot);
-                _loadAll(silent: true);
-              },
-              icon: Icon(
-                autoPilot ? Icons.auto_mode_rounded : Icons.pan_tool_rounded,
-                color: autoPilot ? PttColors.emerald : PttColors.amber,
-              ),
+              icon: Icon(autoPilot ? Icons.auto_mode_rounded : Icons.pan_tool_rounded,
+                  color: autoPilot ? PttColors.emerald : PttColors.amber, size: 18),
+              label: Text(autoPilot ? 'Auto-Pilot' : 'يدوي',
+                  style: TextStyle(color: autoPilot ? PttColors.emerald : PttColors.amber, fontSize: 12, fontWeight: FontWeight.w700)),
             ),
           if (isWide)
             TextButton.icon(
               onPressed: () async {
                 final r = await _api.runOperationsCycle();
                 if (!mounted) return;
-                setState(() {
-                  _lastCommandResponse =
-                      '⚡ جولة تشغيل حية [${r['employee_id']}]: ${r['evidence'] ?? r['status']}';
-                });
+                setState(() => _lastCommandResponse = '⚡ جولة سحابية [${r['employee_id']}]: ${r['evidence'] ?? r['status']}');
                 _loadAll(silent: true);
               },
               icon: const Icon(Icons.bolt_rounded, color: PttColors.emerald, size: 18),
               label: const Text('جولة الآن', style: TextStyle(color: PttColors.emerald, fontSize: 12)),
-            )
-          else
-            IconButton(
-              tooltip: 'تشغيل جولة الآن',
-              onPressed: () async {
-                await _api.runOperationsCycle();
-                _loadAll(silent: true);
-              },
-              icon: const Icon(Icons.bolt_rounded, color: PttColors.emerald),
             ),
           IconButton(
             onPressed: () => setState(() => _autoRefresh = !_autoRefresh),
-            tooltip: _autoRefresh ? 'التحديث التلقائي كل 12ث مفعل' : 'التحديث التلقائي متوقف',
+            tooltip: _autoRefresh ? 'التحديث التلقائي مفعل' : 'التحديث التلقائي متوقف',
             icon: Icon(_autoRefresh ? Icons.sync_rounded : Icons.sync_disabled_rounded,
                 color: _autoRefresh ? PttColors.cyan : PttColors.textSecondary),
           ),
-          IconButton(onPressed: () => _loadAll(), tooltip: 'تحديث البيانات الحية', icon: const Icon(Icons.refresh)),
-          const SizedBox(width: 4),
+          IconButton(onPressed: () => _loadAll(), tooltip: 'تحديث البيانات', icon: const Icon(Icons.refresh)),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: emergencyStop ? PttColors.emerald : PttColors.danger,
                 foregroundColor: Colors.white,
               ),
               icon: Icon(emergencyStop ? Icons.play_arrow : Icons.gpp_bad, size: 18),
-              label: Text(emergencyStop ? 'استئناف التشغيل' : 'إيقاف الطوارئ'),
+              label: Text(emergencyStop ? 'استئناف' : 'إيقاف الطوارئ'),
               onPressed: () async {
                 await _api.toggleEmergencyStop(!emergencyStop);
-                _loadAll();
+                _loadAll(silent: true);
               },
             ),
           ),
@@ -298,7 +304,6 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
       ),
       body: Column(
         children: [
-          // Persistent Founder Egyptian Arabic Command Bar
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: const BoxDecoration(
@@ -316,7 +321,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
                         onSubmitted: _runCommand,
                         decoration: const InputDecoration(
                           isDense: true,
-                          hintText: 'وجّه أمر مباشر لأي موظف باللهجة المصرية (مثال: يا عمر، عايز خطة تحقق عشرة آلاف جنيه الشهر ده.)',
+                          hintText: 'وجّه أمر مباشر لأي موظف من الـ 31 باللهجة المصرية (مثال: يا عاصم، زودت المتابعين كام؟)',
                           border: OutlineInputBorder(),
                           filled: true,
                           fillColor: PttColors.bg,
@@ -326,7 +331,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
                       icon: const Icon(Icons.send_rounded, size: 18),
-                      label: const Text('تنفيذ الأمر'),
+                      label: const Text('تنفيذ'),
                       onPressed: () => _runCommand(_cmdCtrl.text),
                     ),
                   ],
@@ -339,10 +344,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
                       for (final q in _quickCommands)
                         Padding(
                           padding: const EdgeInsets.only(left: 6),
-                          child: ActionChip(
-                            label: Text(q, style: const TextStyle(fontSize: 11)),
-                            onPressed: () => _runCommand(q),
-                          ),
+                          child: ActionChip(label: Text(q, style: const TextStyle(fontSize: 11)), onPressed: () => _runCommand(q)),
                         ),
                     ],
                   ),
@@ -360,18 +362,22 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
             child: Row(
               children: [
                 if (isWide)
-                  NavigationRail(
-                    backgroundColor: PttColors.surface,
-                    extended: true,
-                    selectedIndex: _selectedIdx,
-                    onDestinationSelected: (i) => setState(() => _selectedIdx = i),
-                    destinations: [
-                      for (final item in _navItems)
-                        NavigationRailDestination(
-                          icon: Icon(item.$1),
-                          label: Text(item.$2, style: const TextStyle(fontSize: 13)),
+                  SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: MediaQuery.of(context).size.height - 150),
+                      child: IntrinsicHeight(
+                        child: NavigationRail(
+                          backgroundColor: PttColors.surface,
+                          extended: true,
+                          selectedIndex: _selectedIdx,
+                          onDestinationSelected: (i) => setState(() => _selectedIdx = i),
+                          destinations: [
+                            for (final item in _navItems)
+                              NavigationRailDestination(icon: Icon(item.$1), label: Text(item.$2, style: const TextStyle(fontSize: 13))),
+                          ],
                         ),
-                    ],
+                      ),
+                    ),
                   ),
                 Expanded(
                   child: _loading
@@ -384,8 +390,7 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
                                   children: [
                                     const Icon(Icons.cloud_off, color: PttColors.danger, size: 36),
                                     const SizedBox(height: 8),
-                                    Text('تعذر الاتصال بسيرفر الشركة (${_api.baseUrl})\n$_error',
-                                        textAlign: TextAlign.center),
+                                    Text('تعذر الاتصال بسيرفر الشركة (${_api.baseUrl})\n$_error', textAlign: TextAlign.center),
                                     const SizedBox(height: 10),
                                     ElevatedButton(onPressed: _loadAll, child: const Text('إعادة المحاولة')),
                                   ],
@@ -413,30 +418,50 @@ class _FounderControlCenterState extends State<FounderControlCenter> {
   }
 
   Widget _buildCurrentSection() {
+    final employeesList = List<dynamic>.from(_employeesData['employees'] ?? []);
     switch (_selectedIdx) {
       case 0:
         return ExecutiveOverviewSection(overview: _overview);
       case 1:
-        return StandupMeetSection(standup: _standup, api: _api);
+        return StandupMeetSection(
+          standup: _standup,
+          employees: employeesList,
+          meetings: _meetings,
+          api: _api,
+          onRefresh: () => _loadAll(silent: true),
+        );
       case 2:
-        return VirtualOfficeSection(employeesData: _employeesData, api: _api, onRefresh: _loadAll);
+        return AudienceGrowthSection(
+          growth: _audienceGrowth,
+          api: _api,
+          onRefresh: () => _loadAll(silent: true),
+        );
       case 3:
-        return AgentCommsSection(tasks: _tasks, events: _events);
+        return VirtualOfficeSection(employeesData: _employeesData, api: _api, onRefresh: () => _loadAll(silent: true));
       case 4:
-        return SalesCrmSection(leads: _leads, outreach: _outreach, demos: _demos, api: _api, onRefresh: _loadAll);
+        return AgentCommsSection(tasks: _tasks, events: _events);
       case 5:
-        return MarketingStudioSection(calendarData: _calendarData, competitors: _competitors, api: _api, onRefresh: _loadAll);
+        return SalesCrmSection(leads: _leads, outreach: _outreach, demos: _demos, api: _api, onRefresh: () => _loadAll(silent: true));
       case 6:
-        return FinancialCenterSection(finance: _finance, packages: _packages, api: _api);
+        return MarketingStudioSection(calendarData: _calendarData, competitors: _competitors, api: _api, onRefresh: () => _loadAll(silent: true));
       case 7:
-        return ChampionshipSection(competitions: _competitions);
+        return FinancialCenterSection(finance: _finance, packages: _packages, api: _api);
       case 8:
-        return PartnershipsSection(partners: _partners);
+        return ChampionshipSection(competitions: _competitions);
       case 9:
-        return WorkspacesSection(workspaces: _workspaces, api: _api);
+        return PartnershipsSection(partners: _partners);
       case 10:
+        return WorkspacesSection(workspaces: _workspaces, api: _api);
+      case 11:
       default:
-        return SettingsScheduleSection(providers: _providers, schedule: _schedule, api: _api, onRefresh: _loadAll);
+        return SettingsScheduleSection(
+          providers: _providers,
+          schedule: _schedule,
+          integrations: _integrations,
+          cronRuns: _cronRuns,
+          api: _api,
+          onRefresh: () => _loadAll(silent: true),
+        );
     }
   }
 }

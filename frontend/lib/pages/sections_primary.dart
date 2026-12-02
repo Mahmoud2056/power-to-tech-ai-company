@@ -23,7 +23,7 @@ class ExecutiveOverviewSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('النظرة التنفيذية — Power To Tech 4.0',
+        const Text('النظرة التنفيذية — Power To Tech 5.0',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         const Text(
@@ -200,7 +200,7 @@ class _VirtualOfficeSectionState extends State<VirtualOfficeSection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('مكتب الشركة الافتراضي — 30 موظف ذكاء اصطناعي',
+                  Text('مكتب الشركة الافتراضي — 31 موظف ذكاء اصطناعي (بما فيهم عاصم EMP-031)',
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   Text('يعملون على 7 عمال تنفيذ خفاف (Lightweight Workers) — الحالة تعكس أحداث السيرفر الحقيقية فقط.',
                       style: TextStyle(color: PttColors.textSecondary, fontSize: 13)),
@@ -217,7 +217,7 @@ class _VirtualOfficeSectionState extends State<VirtualOfficeSection> {
           children: [
             for (final code in ['ALL', 'A', 'B', 'C', 'D', 'E', 'F', 'G'])
               ChoiceChip(
-                label: Text(code == 'ALL' ? 'الكل (30)' : 'قسم $code'),
+                label: Text(code == 'ALL' ? 'الكل (${employees.length})' : 'قسم $code'),
                 selected: _selectedDept == code,
                 onSelected: (_) => setState(() => _selectedDept = code),
               ),

@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
-# Power To Tech 4.0 — 1-Click Sync Local Mac Execution -> Cloudflare 24/7 Monitoring & Standup Website
+# Power To Tech 5.0 — Optional Dev Release Publisher
+# Note: Production execution runs 24/7 independently on Cloudflare Pages + D1 + Cron Worker (0 EGP).
+# Use this script ONLY when shipping new code/UI/static assets to GitHub -> Cloudflare Pages.
 set -euo pipefail
-BASE="$(cd "$(dirname "$0")" && pwd)"
+
+BASE="/Users/mac/Desktop/flamingo_beta2_mobile_fresh/power_to_tech"
 cd "$BASE"
 
-echo "🔄 Exporting latest 30-employee DB metrics, demos, and Standup reports to cloudflare_edge/..."
+echo "🔄 Exporting Power To Tech 5.0 static bundle + Cloudflare Pages Functions..."
 "$BASE/backend/.venv/bin/python" "$BASE/backend/export_cloudflare_edge.py"
-mkdir -p "$BASE/functions/api"
-mv "$BASE/cloudflare_edge/functions/_data.js" "$BASE/functions/_data.js"
-rmdir "$BASE/cloudflare_edge/functions/api" "$BASE/cloudflare_edge/functions" 2>/dev/null || true
-cp "$BASE/cloudflare_edge_templates/health.js" "$BASE/functions/health.js"
-cp "$BASE/cloudflare_edge_templates/api_catchall.js" "$BASE/functions/api/[[path]].js"
 
 git add cloudflare_edge functions
-git commit -m "Sync live Power To Tech monitor & daily standup snapshot ($(date '+%Y-%m-%d %H:%M'))" || echo "No changes to sync"
-git push origin cloud-deploy:main
-echo "✅ Pushed to GitHub! Cloudflare Pages auto-updates https://power-to-tech-ai-company.pages.dev/app/ in ~30 seconds."
+if git diff --cached --quiet; then
+  echo "✅ Cloud release bundle is already up to date."
+else
+  TS=$(date "+%Y-%m-%d %H:%M")
+  git commit -m "Deploy Power To Tech 5.0 release ($TS)"
+  git push origin cloud-deploy:main
+  echo "✅ Pushed to origin/main! Cloudflare Pages auto-deploys https://power-to-tech-ai-company.pages.dev/"
+fi

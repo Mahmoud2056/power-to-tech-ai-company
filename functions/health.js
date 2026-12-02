@@ -1,19 +1,61 @@
-// Power To Tech 4.0 — Cloudflare Pages Edge Health Endpoint (24/7 Global Edge)
-import { SEED_DATA } from './_data.js';
+// Power To Tech 5.0 — Cloudflare Pages /health Edge Function (DST-aware Africa/Cairo + D1 status)
+function nowCairoIso() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+  const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}:${m.second}`;
+}
 
-export async function onRequestGet() {
+export async function onRequest(context) {
+  const { env } = context;
+  let d1Connected = false;
+  let cronExecutions = 0;
+  let durableTasks = 0;
+  let emergencyStop = false;
+
+  if (env && env.DB) {
+    try {
+      await env.DB.prepare('SELECT 1 AS ok').first();
+      d1Connected = true;
+      const c = await env.DB.prepare("SELECT value FROM system_controls WHERE key = 'emergency_stop'").first().catch(() => null);
+      if (c && c.value === 'true') emergencyStop = true;
+      const cr = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first().catch(() => null);
+      if (cr) cronExecutions = Number(cr.cnt || 0);
+      const tr = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM tasks').first().catch(() => null);
+      if (tr) durableTasks = Number(tr.cnt || 0);
+    } catch (_) {}
+  }
+
   return new Response(
     JSON.stringify({
       status: 'ok',
-      company: SEED_DATA.company.name,
-      runtime: 'cloudflare_pages_functions_24_7',
-      employees_registered: SEED_DATA.employees.length,
-      lightweight_workers: SEED_DATA.workers.length,
-      auto_pilot_enabled: true,
-      emergency_stop: false,
-      launch_reel_url: 'https://www.facebook.com/reel/1494829032832089',
-      timestamp_utc: new Date().toISOString(),
+      version: '5.0.0',
+      company: 'Power To Tech',
+      deployment: 'Cloudflare Pages + D1 + Scheduled Cron Worker (24/7 Cloud Independent, 0 EGP)',
+      timestamp_cairo: nowCairoIso(),
+      timezone: 'Africa/Cairo',
+      employees_registered: 31,
+      lightweight_workers: 7,
+      daily_founder_standup_cairo: '13:00',
+      d1_connected: d1Connected,
+      durable_tasks_count: durableTasks,
+      cron_executions_count: cronExecutions,
+      gemini_configured: Boolean(env && env.GEMINI_API_KEY),
+      meta_configured: Boolean(env && env.META_PAGE_ACCESS_TOKEN),
+      whatsapp_configured: Boolean(env && env.WHATSAPP_CLOUD_ACCESS_TOKEN && env.WHATSAPP_CLOUD_PHONE_NUMBER_ID),
+      telegram_configured: Boolean(env && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_FOUNDER_CHAT_ID),
+      emergency_stop: emergencyStop,
     }),
-    { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } }
+    {
+      status: 200,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'access-control-allow-origin': '*',
+      },
+    }
   );
 }

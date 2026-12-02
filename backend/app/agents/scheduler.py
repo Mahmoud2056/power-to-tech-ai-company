@@ -1,25 +1,30 @@
-"""Africa/Cairo Daily Operations Scheduler & Early Warning Self-Improvement Engine (Sections 24 & 25)."""
+"""Africa/Cairo Daily Autonomous Schedule (15 Slots, 13:00 Official Founder Standup) & Early Warning Engine (Sections 21 & 27)."""
 from __future__ import annotations
 
 import sqlite3
 from typing import Any
 
-from ..config import now_cairo_iso
+from ..config import META_PAGE_ACCESS_TOKEN, TELEGRAM_BOT_TOKEN, WHATSAPP_CLOUD_ACCESS_TOKEN, now_cairo_iso
 from ..db import get_control, log_event
 from .orchestrator import create_task_contract
 
+# Section 21 exact Africa/Cairo schedule (DST-aware)
 DAILY_CAIRO_SCHEDULE = [
-    {"time_cairo": "08:00", "employee_id": "EMP-001", "title": "Morning Executive Meeting (Omar)", "objective": "Review verified facts, blockers, daily priorities, and Month-1 10,000 EGP target."},
-    {"time_cairo": "08:15", "employee_id": "EMP-004", "title": "Growth Opportunity Discovery (Youssef & Karim)", "objective": "Discover genuine buying-intent Egyptian businesses and deduplicate records."},
-    {"time_cairo": "09:00", "employee_id": "EMP-007", "title": "Prospect Qualification (Adam)", "objective": "Score public business issues objectively and recommend suitable service packages."},
-    {"time_cairo": "10:00", "employee_id": "EMP-015", "title": "Personalized Demonstrations (Salma)", "objective": "Prepare expiring private demo pages for top qualified prospects."},
-    {"time_cairo": "11:00", "employee_id": "EMP-014", "title": "Eligible Outreach Preparation (Tarek)", "objective": "Draft personalized Egyptian Arabic first-contact messages for compliance and founder queue."},
-    {"time_cairo": "12:00", "employee_id": "EMP-013", "title": "Founder Approval Queue & Sales Review (Mazen)", "objective": "Present compliance-checked outreach drafts and active proposals for Founder approval."},
-    {"time_cairo": "14:00", "employee_id": "EMP-019", "title": "Partnership & Referral Operations (Sherif & Hana)", "objective": "Advance white-label agency partnerships and freelancer referral agreements."},
-    {"time_cairo": "16:00", "employee_id": "EMP-022", "title": "Customer Delivery & QA (Mahmoud & Hager)", "objective": "Review deliverables against acceptance criteria, Arabic quality, and SLA timelines."},
-    {"time_cairo": "18:00", "employee_id": "EMP-008", "title": "Organic Content & Video Production (Layla & Fares)", "objective": "Produce rolling 30-day Egyptian Arabic posts and 3 weekly vertical marketing videos."},
-    {"time_cairo": "20:00", "employee_id": "EMP-024", "title": "Customer Success & Sales Analysis (Nada & Ahmed/Rana)", "objective": "Review renewals, customer satisfaction, and consultative vs value conversion metrics."},
-    {"time_cairo": "21:00", "employee_id": "EMP-027", "title": "CFO Financial Report, CEO Decisions & Competition Audit (Mostafa, Omar, Yassin)", "objective": "Publish daily verified P&L, cash surplus, and audited employee competition scores."},
+    {"time_cairo": "08:00", "employee_id": "EMP-001", "founder_required": False, "title": "Internal CEO Automated Planning (Omar — No Founder Attendance)", "objective": "Run internal automated company planning across all 7 workers without requiring founder attendance."},
+    {"time_cairo": "08:15", "employee_id": "EMP-004", "founder_required": False, "title": "Lead Discovery & Market Research (Youssef, Karim & Mariam)", "objective": "Discover genuine buying-intent Egyptian businesses, deduplicate records, and track market trends."},
+    {"time_cairo": "09:00", "employee_id": "EMP-007", "founder_required": False, "title": "Business Qualification (Adam)", "objective": "Qualify discovered businesses using observable public evidence and recommend profitable packages."},
+    {"time_cairo": "09:30", "employee_id": "EMP-031", "founder_required": False, "title": "Organic Audience Growth Analysis (Assem)", "objective": "Analyze Power2Tech follower baseline, net growth, unfollows, organic reach, and top-performing content."},
+    {"time_cairo": "10:00", "employee_id": "EMP-015", "founder_required": False, "title": "Personalized Demos & Content Preparation (Salma, Nour & Yara)", "objective": "Prepare private expiring personalized demos and Egyptian Arabic marketing content."},
+    {"time_cairo": "11:00", "employee_id": "EMP-013", "founder_required": False, "title": "Sales Opportunity Processing (Mazen, Tarek, Ahmed & Rana)", "objective": "Advance eligible sales pipeline opportunities and prepare compliance-checked commercial proposals."},
+    {"time_cairo": "12:00", "employee_id": "EMP-012", "founder_required": False, "title": "Approved Social Media Publishing (Jana)", "objective": "Publish approved organic posts/reels via official Meta Graph API with duplicate prevention."},
+    {"time_cairo": "12:45", "employee_id": "EMP-001", "founder_required": False, "title": "Prepare 13:00 Founder Meeting Briefing & Reminder (Omar)", "objective": "Compile real DB evidence from all relevant departments and send pre-meeting reminder via Telegram."},
+    {"time_cairo": "13:00", "employee_id": "EMP-001", "founder_required": True, "title": "Daily Live Founder Standup Meeting (13:00 Africa/Cairo)", "objective": "Official 10-15 minute daily live voice standup with Founder across relevant department leads; if founder absent, publish written summary without unattended paid voice."},
+    {"time_cairo": "13:15", "employee_id": "EMP-001", "founder_required": False, "title": "Meeting-to-Task Execution Conversion (Omar)", "objective": "Convert all approved meeting decisions and action items into real backend dependent tasks."},
+    {"time_cairo": "14:00", "employee_id": "EMP-019", "founder_required": False, "title": "Partnerships & Referral Operations (Sherif, Hana & Khaled)", "objective": "Advance white-label agency partnerships, referral commission partners, and historical client revival."},
+    {"time_cairo": "16:00", "employee_id": "EMP-022", "founder_required": False, "title": "Customer Delivery & Quality Assurance (Mahmoud, Aya & Hager)", "objective": "Enforce SLA delivery, Egyptian Arabic quality gates, and tenant workspace readiness."},
+    {"time_cairo": "18:00", "employee_id": "EMP-011", "founder_required": False, "title": "Creative Production & Video Preparation (Fares, Nour & Yara)", "objective": "Prepare hooks, scripts, storyboards, subtitles, and cloud-compatible assets for 3 weekly vertical reels."},
+    {"time_cairo": "20:00", "employee_id": "EMP-024", "founder_required": False, "title": "Customer Success & Permitted Follow-ups (Nada & Malak)", "objective": "Review renewals, customer satisfaction, and authorized follow-up opportunities."},
+    {"time_cairo": "21:00", "employee_id": "EMP-027", "founder_required": False, "title": "Financial Report & Independent Performance Audit (Mostafa & Yassin)", "objective": "Publish deterministic P&L, cash surplus, competition audits, and early-warning corrective actions."},
 ]
 
 
@@ -37,8 +42,8 @@ def run_scheduled_slot(conn: sqlite3.Connection, time_cairo: str) -> dict[str, A
         assigned_employee_id=slot["employee_id"],
         requester_employee_id="SCHEDULER_CAIRO",
         objective=f"[{slot['time_cairo']} Africa/Cairo] {slot['title']}: {slot['objective']}",
-        priority=2,
-        validation_criteria="Concise structured meeting output: verified facts, blockers, decisions, tasks, approvals.",
+        priority=1 if time_cairo in ("12:45", "13:00", "13:15") else 2,
+        validation_criteria="Concise structured output grounded strictly in verified database records.",
     )
     from .orchestrator import execute_task
     done = execute_task(conn, task["id"])
@@ -55,7 +60,7 @@ def run_scheduled_slot(conn: sqlite3.Connection, time_cairo: str) -> dict[str, A
         "executed_at": now_cairo_iso(),
         "structured_output": {
             "verified_facts": done.get("completion_evidence"),
-            "current_blockers": [] if done["status"] == "completed" else [done.get("error_message")],
+            "current_blockers": [] if done["status"] in ("completed", "COMPLETED") else [done.get("error_message")],
             "decisions": done.get("output"),
             "responsible_employee": slot["employee_id"],
             "task_id": done["id"],
@@ -65,7 +70,7 @@ def run_scheduled_slot(conn: sqlite3.Connection, time_cairo: str) -> dict[str, A
 
 
 def evaluate_early_warnings(conn: sqlite3.Connection, create_corrective_tasks: bool = False) -> dict[str, Any]:
-    """Detect Section 25 operational, commercial, financial, and security early warnings."""
+    """Detect Section 27 commercial, audience growth, financial, quota, integration, and security early warnings."""
     warnings: list[dict[str, Any]] = []
 
     verified_sales = conn.execute(
@@ -76,9 +81,31 @@ def evaluate_early_warnings(conn: sqlite3.Connection, create_corrective_tasks: b
             "code": "NO_VERIFIED_SALES_YET",
             "severity": "high",
             "owner": "EMP-013",
-            "title_ar": "لم يتم تسجيل أول عملية بيع مؤكدة الدفع بعد",
-            "detail": "Zero verified paid customers recorded so far. Prioritize approving first 5 personalized outreach drafts and agency white-label pitches.",
+            "title_ar": "لم يتم تسجيل أول عميل دافع مؤكد بعد (هدف الشهر الأول: 6 عملاء)",
+            "detail": "Zero verified paid customers recorded. Prioritize personalized demo outreach and white-label agency pitches.",
         })
+
+    # Audience growth baseline & unfollows check (EMP-031 Assem)
+    snap = conn.execute(
+        "SELECT followers_count, net_new_followers, unfollows, organic_reach, data_source FROM audience_snapshots ORDER BY created_at DESC LIMIT 1"
+    ).fetchone()
+    if snap:
+        if int(snap["net_new_followers"]) <= 0:
+            warnings.append({
+                "code": "WEAK_ORGANIC_AUDIENCE_GROWTH",
+                "severity": "medium",
+                "owner": "EMP-031",
+                "title_ar": f"نمو المتابعين العضوي لا يزال عند نقطة الأساس ({snap['followers_count']} متابع)",
+                "detail": "Net new followers = 0 since baseline. Launch Assem's 5 Egyptian branded content series and 3 weekly reels.",
+            })
+        if int(snap["unfollows"]) >= 5:
+            warnings.append({
+                "code": "INCREASING_UNFOLLOWS",
+                "severity": "medium",
+                "owner": "EMP-031",
+                "title_ar": f"ارتفاع معدل إلغاء المتابعة ({snap['unfollows']} متابع)",
+                "detail": "Review recent content relevance and posting cadence with Layla.",
+            })
 
     total_leads = conn.execute("SELECT COUNT(*) FROM leads").fetchone()[0]
     qualified_leads = conn.execute("SELECT COUNT(*) FROM leads WHERE qualification_score >= 60").fetchone()[0]
@@ -91,7 +118,7 @@ def evaluate_early_warnings(conn: sqlite3.Connection, create_corrective_tasks: b
             "detail": f"Only {qualified_leads}/{total_leads} leads qualified. Tighten Intent Hunter filtering.",
         })
 
-    # Check contribution margin on active packages (< 65% threshold)
+    # Unprofitable packages check (< 65% contribution margin)
     pkgs = conn.execute("SELECT code, name_en, monthly_price_egp, direct_delivery_cost_egp FROM service_packages WHERE active = 1").fetchall()
     for p in pkgs:
         price = float(p["monthly_price_egp"])
@@ -107,7 +134,7 @@ def evaluate_early_warnings(conn: sqlite3.Connection, create_corrective_tasks: b
                     "detail": f"Margin is {margin:.1f}% (price {price} EGP, direct cost {cost} EGP). Revise scope or price before selling.",
                 })
 
-    # Check AI token quota utilization > 80%
+    # AI token quota check (> 80%)
     providers = conn.execute("SELECT provider_id, token_budget, tokens_used FROM ai_providers WHERE enabled = 1").fetchall()
     for pr in providers:
         budget = int(pr["token_budget"])
@@ -118,18 +145,33 @@ def evaluate_early_warnings(conn: sqlite3.Connection, create_corrective_tasks: b
                 "severity": "high",
                 "owner": "EMP-002",
                 "title_ar": f"استهلاك حصة مزود الذكاء الاصطناعي {pr['provider_id']} تجاوز 80%",
-                "detail": f"{used}/{budget} tokens consumed.",
+                "detail": f"{used}/{budget} tokens consumed. Pause nonessential AI tasks before quota exhaustion.",
             })
 
-    # Check cloud deployment verification status
-    cloud_status = get_control(conn, "cloud_deployment_status", "")
-    if "pending" in cloud_status:
+    # Official API authorization status checks (honest reporting — never pretend connected)
+    if not META_PAGE_ACCESS_TOKEN:
         warnings.append({
-            "code": "CLOUD_24_7_PENDING_FOUNDER_SIGNUP",
+            "code": "META_GRAPH_TOKEN_NOT_CONFIGURED",
             "severity": "medium",
-            "owner": "EMP-026",
-            "title_ar": "النشر السحابي 24/7 في انتظار تسجيل حساب السحابة المجاني",
-            "detail": "System verified locally; AWS Free Tier ($100-$200 credits) or Cloudflare/Render signup requires Founder account confirmation.",
+            "owner": "EMP-025",
+            "title_ar": "ربط Meta Graph API الرسمي بانتظار توكن صفحة Power2Tech",
+            "detail": "Set META_PAGE_ACCESS_TOKEN in Cloudflare Secrets to enable server-side Facebook publishing & live Insights.",
+        })
+    if not WHATSAPP_CLOUD_ACCESS_TOKEN:
+        warnings.append({
+            "code": "WHATSAPP_CLOUD_TOKEN_NOT_CONFIGURED",
+            "severity": "medium",
+            "owner": "EMP-025",
+            "title_ar": "WhatsApp Business Cloud API بانتظار توكن الإرسال الرسمي",
+            "detail": "Inbound webhook & AI sales flow are active; set WHATSAPP_CLOUD_ACCESS_TOKEN & PHONE_NUMBER_ID to dispatch live outbound WhatsApp replies.",
+        })
+    if not TELEGRAM_BOT_TOKEN:
+        warnings.append({
+            "code": "TELEGRAM_FOUNDER_BOT_NOT_CONFIGURED",
+            "severity": "low",
+            "owner": "EMP-025",
+            "title_ar": "بوت تليجرام الخاص بالمؤسس جاهز وبانتظار TELEGRAM_BOT_TOKEN",
+            "detail": "Create a private bot via @BotFather and add TELEGRAM_BOT_TOKEN + TELEGRAM_FOUNDER_CHAT_ID in Cloudflare Secrets.",
         })
 
     created_tasks = []

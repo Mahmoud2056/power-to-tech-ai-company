@@ -1,0 +1,13 @@
+name = "power-to-tech-cron"
+main = "worker.js"
+compatibility_date = "2025-05-01"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+# Bind to the exact same Cloudflare D1 Database created in Cloudflare Dashboard/Wrangler:
+# Replace database_id with the created D1 UUID before deploying.
+[[d1_databases]]
+binding = "DB"
+database_name = "power-to-tech-db"
+database_id = "PENDING_D1_ID"

@@ -17,10 +17,11 @@ from .agents.orchestrator import (
     dispatch_founder_command,
     execute_task,
     list_tasks,
+    run_lead_collaboration_pipeline,
 )
 from .agents.registry import LIGHTWEIGHT_WORKERS, get_employee, list_employees
 from .agents.scheduler import DAILY_CAIRO_SCHEDULE, evaluate_early_warnings, run_scheduled_slot
-from .config import BASE_DIR, BRAND_DIR, COMPANY_PROFILE, DEMOS_DIR, VIDEO_DIR, now_cairo_iso
+from .config import BASE_DIR, BRAND_DIR, COMPANY_PROFILE, DEMOS_DIR, META_VERIFY_TOKEN, VIDEO_DIR, now_cairo_iso
 from .db import db_session, get_control, init_db, log_event, set_control
 from .model_router import list_providers, upsert_provider
 from .models import (
@@ -44,6 +45,12 @@ from .models import (
 )
 from .security import is_emergency_stop_active, verify_webhook_signature
 from .services.analyzer import run_free_business_analyzer
+from .services.audience_growth import (
+    create_growth_experiment,
+    get_audience_growth_dashboard,
+    record_audience_snapshot,
+    run_free_tool,
+)
 from .services.crm import (
     approve_outreach,
     create_lead,
@@ -60,6 +67,21 @@ from .services.finance import (
     calculate_contribution_margin_pct,
     get_financial_summary,
     record_ledger_entry,
+)
+from .services.integrations import (
+    fetch_meta_page_insights,
+    get_integrations_status,
+    handle_telegram_webhook,
+    handle_whatsapp_incoming,
+    publish_to_facebook_page,
+)
+from .services.meeting_engine import (
+    end_meeting,
+    get_meeting,
+    invite_to_meeting,
+    list_meetings,
+    speak_in_meeting,
+    start_meeting,
 )
 from .services.seed_real_data import seed_all_company_data
 from .services.standup import build_standup_meeting
@@ -90,9 +112,9 @@ def create_app(db_path: str | None = None, seed: bool = True, enable_live_loop: 
                     await bg_task
 
     app = FastAPI(
-        title="Power To Tech — Autonomous AI Company 4.0 OS",
-        version="4.0.0",
-        description="Operational Digital Company Backend (30 AI Employees on 7 Lightweight Workers)",
+        title="Power To Tech — Autonomous AI Company 5.0 OS",
+        version="5.0.0",
+        description="Operational Digital Company Backend (31 AI Employees on 7 Lightweight Workers)",
         lifespan=lifespan,
     )
 
@@ -668,8 +690,200 @@ def create_app(db_path: str | None = None, seed: bool = True, enable_live_loop: 
             return evaluate_early_warnings(conn, create_corrective_tasks=create_tasks)
 
     # ------------------------------------------------------------------
-    # OFFICIAL META WEBHOOK ENDPOINT (WITH HMAC-SHA256 VERIFICATION)
+    # POWER TO TECH 5.0 — ORGANIC AUDIENCE GROWTH CENTER (EMP-031 ASSEM)
     # ------------------------------------------------------------------
+    @app.get("/api/audience-growth")
+    def api_audience_growth() -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            return get_audience_growth_dashboard(conn)
+
+    @app.post("/api/audience-growth/snapshot")
+    def api_record_audience_snapshot(body: dict[str, Any]) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            return record_audience_snapshot(conn, body)
+
+    @app.post("/api/audience-growth/experiments")
+    def api_create_growth_experiment(body: dict[str, Any]) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            try:
+                return create_growth_experiment(
+                    conn,
+                    title_ar=str(body.get("title_ar", "")),
+                    strategy_code=str(body.get("strategy_code", "C")),
+                    hypothesis_ar=str(body.get("hypothesis_ar", "")),
+                    content_series=str(body.get("content_series", "")),
+                    collaborators=body.get("collaborators"),
+                    target_metric=str(body.get("target_metric", "+50 genuine followers")),
+                )
+            except PermissionError as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+
+    @app.post("/api/audience-growth/manual-queue/{item_id}/complete")
+    def api_complete_manual_growth_item(item_id: str) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            conn.execute(
+                "UPDATE growth_manual_queue SET status = 'completed_by_founder', updated_at = ? WHERE id = ?",
+                (now_cairo_iso(), item_id),
+            )
+            row = conn.execute("SELECT * FROM growth_manual_queue WHERE id = ?", (item_id,)).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Manual queue item not found")
+            return dict(row)
+
+    @app.post("/api/tools/{tool_name}")
+    def api_run_free_tool(tool_name: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            try:
+                fp = request.client.host if request.client else "web"
+                return run_free_tool(conn, tool_name, body, client_fp=fp)
+            except PermissionError as exc:
+                raise HTTPException(status_code=429, detail=str(exc))
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+
+    # ------------------------------------------------------------------
+    # POWER TO TECH 5.0 — INTERACTIVE 13:00 MEETINGS & MEETING-TO-TASK
+    # ------------------------------------------------------------------
+    @app.get("/api/meetings")
+    def api_list_meetings(limit: int = 20) -> list[dict[str, Any]]:
+        with db_session(db_path) as conn:
+            return list_meetings(conn, limit=limit)
+
+    @app.post("/api/meetings/start")
+    def api_start_meeting(body: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+        body = body or {}
+        with db_session(db_path) as conn:
+            return start_meeting(
+                conn,
+                title_ar=str(body.get("title_ar") or "غرفة اجتماعات Power To Tech 5.0 — 13:00 بتوقيت القاهرة"),
+                meeting_type=str(body.get("meeting_type") or "daily_standup"),
+                participant_ids=body.get("participant_ids"),
+                founder_attended=bool(body.get("founder_attended", True)),
+            )
+
+    @app.get("/api/meetings/{meeting_id}")
+    def api_get_meeting(meeting_id: str) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            try:
+                return get_meeting(conn, meeting_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/meetings/{meeting_id}/speak")
+    def api_speak_in_meeting(meeting_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            try:
+                return speak_in_meeting(
+                    conn,
+                    meeting_id=meeting_id,
+                    message_ar=str(body.get("message_ar") or ""),
+                    target_employee_id=body.get("target_employee_id"),
+                    enable_debate=bool(body.get("enable_debate", True)),
+                )
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+            except PermissionError as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+
+    @app.post("/api/meetings/{meeting_id}/invite")
+    def api_invite_to_meeting(meeting_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            try:
+                return invite_to_meeting(conn, meeting_id, str(body.get("employee_id") or ""))
+            except (KeyError, ValueError) as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/meetings/{meeting_id}/end")
+    def api_end_meeting(meeting_id: str) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            try:
+                return end_meeting(conn, meeting_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+
+    # ------------------------------------------------------------------
+    # POWER TO TECH 5.0 — MULTI-AGENT LEAD COLLABORATION PIPELINE (TEST G)
+    # ------------------------------------------------------------------
+    @app.post("/api/leads/{lead_id}/collaborate")
+    def api_lead_collaborate(lead_id: str) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            try:
+                return run_lead_collaboration_pipeline(conn, lead_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+
+    # ------------------------------------------------------------------
+    # POWER TO TECH 5.0 — GRANULAR CONTROLS & 3 OPERATION MODES
+    # ------------------------------------------------------------------
+    @app.get("/api/settings/controls")
+    def api_get_controls() -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            return get_integrations_status(conn)["controls"]
+
+    @app.post("/api/settings/controls")
+    def api_update_controls(body: dict[str, Any]) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            if "operation_mode" in body and body["operation_mode"] in ("MANUAL", "SEMI_AUTONOMOUS", "AUTOPILOT"):
+                set_control(conn, "operation_mode", body["operation_mode"])
+                set_control(conn, "auto_pilot_enabled", "true" if body["operation_mode"] == "AUTOPILOT" else "false")
+            for k in ("publishing", "sales", "research", "video_production", "external_communication"):
+                if k in body:
+                    set_control(conn, f"control_{k}", "true" if body[k] else "false")
+            if "daily_meeting_time_cairo" in body:
+                set_control(conn, "daily_meeting_time_cairo", str(body["daily_meeting_time_cairo"]))
+            log_event(conn, "governance.controls_updated", "FOUNDER", "G", body)
+            return get_integrations_status(conn)["controls"]
+
+    # ------------------------------------------------------------------
+    # POWER TO TECH 5.0 — OFFICIAL META, WHATSAPP & TELEGRAM INTEGRATIONS
+    # ------------------------------------------------------------------
+    @app.get("/api/integrations/status")
+    def api_integrations_status() -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            return get_integrations_status(conn)
+
+    @app.get("/api/integrations/social-publications")
+    def api_list_social_publications() -> list[dict[str, Any]]:
+        with db_session(db_path) as conn:
+            return [dict(r) for r in conn.execute("SELECT * FROM social_publications ORDER BY created_at DESC LIMIT 50").fetchall()]
+
+    @app.post("/api/integrations/meta/publish")
+    def api_meta_publish(body: dict[str, Any]) -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            try:
+                return publish_to_facebook_page(
+                    conn,
+                    message_ar=str(body.get("message_ar") or ""),
+                    post_type=str(body.get("post_type") or "text"),
+                    media_url=str(body.get("media_url") or ""),
+                    content_id=body.get("content_id"),
+                    idempotency_key=body.get("idempotency_key"),
+                )
+            except PermissionError as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+
+    @app.get("/api/integrations/meta/insights")
+    @app.post("/api/integrations/meta/insights")
+    def api_meta_insights() -> dict[str, Any]:
+        with db_session(db_path) as conn:
+            return fetch_meta_page_insights(conn)
+
+    @app.get("/api/cron/executions")
+    def api_list_cron_executions(limit: int = 30) -> list[dict[str, Any]]:
+        with db_session(db_path) as conn:
+            return [dict(r) for r in conn.execute("SELECT * FROM cron_executions ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()]
+
+    # OFFICIAL META / WHATSAPP WEBHOOKS (GET Challenge + POST HMAC-SHA256)
+    @app.get("/api/webhooks/meta")
+    @app.get("/api/webhooks/whatsapp")
+    def api_meta_webhook_verify(request: Request) -> Any:
+        mode = request.query_params.get("hub.mode")
+        token = request.query_params.get("hub.verify_token")
+        challenge = request.query_params.get("hub.challenge", "")
+        if mode == "subscribe" and token == META_VERIFY_TOKEN:
+            return HTMLResponse(content=challenge, status_code=200)
+        raise HTTPException(status_code=403, detail="Invalid Meta webhook verify_token")
+
     @app.post("/api/webhooks/meta")
     async def api_meta_webhook(request: Request, x_hub_signature_256: Optional[str] = Header(default=None)) -> JSONResponse:
         raw = await request.body()
@@ -679,6 +893,50 @@ def create_app(db_path: str | None = None, seed: bool = True, enable_live_loop: 
         with db_session(db_path) as conn:
             log_event(conn, "webhook.meta_verified", "EMP-025", "F", {"object": payload.get("object", "unknown")})
         return JSONResponse({"status": "accepted", "verified": True})
+
+    @app.post("/api/webhooks/whatsapp")
+    async def api_whatsapp_webhook(request: Request, x_hub_signature_256: Optional[str] = Header(default=None)) -> JSONResponse:
+        raw = await request.body()
+        if not verify_webhook_signature(raw, x_hub_signature_256 or ""):
+            raise HTTPException(status_code=403, detail="Invalid X-Hub-Signature-256 HMAC signature.")
+        payload = json.loads(raw.decode("utf-8"))
+        handled = []
+        with db_session(db_path) as conn:
+            # Support both standard Meta WhatsApp Cloud payload & clean direct test payload
+            if "entry" in payload:
+                for entry in payload.get("entry", []):
+                    for change in entry.get("changes", []):
+                        val = change.get("value") or {}
+                        contacts = {c.get("wa_id"): (c.get("profile") or {}).get("name", "") for c in val.get("contacts", [])}
+                        for msg in val.get("messages", []):
+                            wa_id = str(msg.get("from", ""))
+                            txt = str((msg.get("text") or {}).get("body", ""))
+                            if wa_id and txt:
+                                handled.append(handle_whatsapp_incoming(conn, wa_id, contacts.get(wa_id, ""), txt))
+            elif payload.get("wa_id") and payload.get("message_text"):
+                handled.append(
+                    handle_whatsapp_incoming(
+                        conn,
+                        str(payload["wa_id"]),
+                        str(payload.get("sender_name", "")),
+                        str(payload["message_text"]),
+                        channel=str(payload.get("channel", "whatsapp_cloud_api")),
+                    )
+                )
+        return JSONResponse({"status": "accepted", "verified": True, "handled": handled})
+
+    @app.post("/api/webhooks/telegram")
+    async def api_telegram_webhook(
+        request: Request,
+        x_telegram_bot_api_secret_token: Optional[str] = Header(default=None),
+    ) -> JSONResponse:
+        payload = await request.json()
+        with db_session(db_path) as conn:
+            try:
+                res = handle_telegram_webhook(conn, payload, secret_header=x_telegram_bot_api_secret_token or "")
+                return JSONResponse(res)
+            except PermissionError as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
 
     # ------------------------------------------------------------------
     # PUBLIC ARABIC RTL LANDING PAGE + FREE BUSINESS ANALYZER
@@ -794,6 +1052,7 @@ _AUTONOMOUS_ROTATION = [
     ("EMP-005", "كريم (Lead Hunter): تدقيق قاعدة البيانات الموحدة للفرص ومنع أي تكرار في الأنشطة"),
     ("EMP-006", "مريم (Market Analyst): مراجعة مصفوفة أسعار الـ 14 منافس في السوق المصري والعربي"),
     ("EMP-007", "آدم (Business Analyst): مراجعة درجات التأهيل الموضوعية للفرص وتحديد الباقة الأنسب لكل نشاط"),
+    ("EMP-031", "عاصم (Organic Audience Growth): متابعة نمو متابعي صفحة Power2Tech وتجارب السلاسل المصرية الخمسة بدون إعلانات"),
     # Dept C — Marketing & Creative Production (worker_creative)
     ("EMP-008", "ليلى (Marketing Dir): متابعة إعادة إطلاق هوية Power To Tech وخطة النمو العضوي"),
     ("EMP-009", "نور (Copywriter): مراجعة وصقل نصوص الـ 15 بوست إطلاقي وكابشنز اللهجة المصرية"),

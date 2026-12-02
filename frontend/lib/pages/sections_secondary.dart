@@ -354,17 +354,21 @@ class _WorkspacesSectionState extends State<WorkspacesSection> {
   }
 }
 
-// 10. SETTINGS, AI PROVIDERS & AFRICA/CAIRO DAILY SCHEDULE
+// 10. INFRASTRUCTURE, INTEGRATIONS, GOVERNANCE CONTROLS & AFRICA/CAIRO DAILY SCHEDULE (v5.0)
 class SettingsScheduleSection extends StatefulWidget {
   const SettingsScheduleSection({
     super.key,
     required this.providers,
     required this.schedule,
+    required this.integrations,
+    required this.cronRuns,
     required this.api,
     required this.onRefresh,
   });
   final List<dynamic> providers;
   final Map<String, dynamic> schedule;
+  final Map<String, dynamic> integrations;
+  final List<dynamic> cronRuns;
   final PttApiClient api;
   final VoidCallback onRefresh;
 
@@ -378,12 +382,123 @@ class _SettingsScheduleSectionState extends State<SettingsScheduleSection> {
   @override
   Widget build(BuildContext context) {
     final slots = List<dynamic>.from(widget.schedule['slots'] ?? []);
+    final controls = Map<String, dynamic>.from(widget.integrations['controls'] ?? {});
+    final mode = controls['operation_mode']?.toString() ?? 'AUTOPILOT';
+    final meta = Map<String, dynamic>.from(widget.integrations['meta_graph_api'] ?? {});
+    final wa = Map<String, dynamic>.from(widget.integrations['whatsapp_cloud_api'] ?? {});
+    final tg = Map<String, dynamic>.from(widget.integrations['telegram_founder_bot'] ?? {});
+    final gem = Map<String, dynamic>.from(widget.integrations['gemini_voice_and_ai'] ?? {});
+
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('الإعدادات، محرك مزودي الذكاء الاصطناعي، والجدول اليومي (توقيت القاهرة)',
+        const Text('مركز البنية السحابية، التكاملات الرسمية، والتحكم بالجدولة (Power To Tech 5.0)',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 14),
+
+        // 1. 3 Operation Modes + 5 Separate Channel Controls (Section 28)
+        pttCard(
+          borderColor: PttColors.emerald.withValues(alpha: 0.45),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('أوضاع التشغيل الثلاثة وضوابط المؤسس المنفصلة (Section 28)',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final m in [('MANUAL', 'يدوي (MANUAL)'), ('SEMI_AUTONOMOUS', 'شبه ذاتي (SEMI)'), ('AUTOPILOT', 'تلقائي ذكي (AUTOPILOT)')])
+                    ChoiceChip(
+                      label: Text(m.$2),
+                      selected: mode == m.$1,
+                      onSelected: (_) async {
+                        await widget.api.updateControls({'operation_mode': m.$1});
+                        widget.onRefresh();
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  for (final sw in [
+                    ('publishing', 'النشر الاجتماعي'),
+                    ('sales', 'المبيعات والعروض'),
+                    ('research', 'البحث واكتشاف الفرص'),
+                    ('video_production', 'إنتاج الفيديو'),
+                    ('external_communication', 'التواصل الخارجي'),
+                  ])
+                    FilterChip(
+                      label: Text(sw.$2),
+                      selected: controls[sw.$1] != false,
+                      onSelected: (v) async {
+                        await widget.api.updateControls({sw.$1: v});
+                        widget.onRefresh();
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 2. Official Cloud & API Integrations Status
+        pttCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('حالة السحابة والتكاملات الرسمية (شفافية 100%)',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  SizedBox(width: 240, child: kpiTile('قاعدة بيانات Cloudflare D1', widget.integrations['d1_connected'] == true ? 'متصلة دائمة ✅' : 'احتياطي ذاكرة', 'الاستمرارية 24/7 بدون جهازك', widget.integrations['d1_connected'] == true ? PttColors.emerald : PttColors.amber)),
+                  SizedBox(width: 240, child: kpiTile('Meta Graph API (${meta['api_version'] ?? 'v22.0'})', meta['configured'] == true ? 'مفعل لايف ✅' : 'بانتظار التوكن', '${meta['status'] ?? ''}', meta['configured'] == true ? PttColors.emerald : PttColors.amber)),
+                  SizedBox(width: 240, child: kpiTile('WhatsApp Cloud API', wa['configured'] == true ? 'مفعل لايف ✅' : 'ويبهوك جاهز', '${wa['status'] ?? ''}', wa['configured'] == true ? PttColors.emerald : PttColors.cyan)),
+                  SizedBox(width: 240, child: kpiTile('Telegram Founder Bot', tg['configured'] == true ? 'مفعل لايف ✅' : 'ويبهوك جاهز', '${tg['status'] ?? ''}', tg['configured'] == true ? PttColors.emerald : PttColors.cyan)),
+                  SizedBox(width: 240, child: kpiTile('Gemini Voice & AI', gem['configured'] == true ? 'سحابي حي ✅' : 'احتياطي محلي', 'TTS Free Tier: ${gem['free_tier_tts_daily_limit'] ?? 10} طلب/يوم', gem['configured'] == true ? PttColors.emerald : PttColors.amber)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 3. Independent Cloudflare Cron Execution Log (Proof of Test A!)
+        pttCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('سجل التنفيذ السحابي المستقل (Cloudflare Cron Worker — ${widget.cronRuns.length} جولة مسجلة)',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              if (widget.cronRuns.isEmpty)
+                const Text('سيظهر هنا سجل كل دورة ينفذها عامل Cloudflare Cron كل 15 دقيقة تلقائياً وجهازك مقفول.',
+                    style: TextStyle(color: PttColors.textSecondary, fontSize: 12)),
+              for (final cr in widget.cronRuns.take(10))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      statusChip('${cr['matched_slot']}', PttColors.emerald),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('${cr['cairo_time']} — ${cr['summary_ar']}', style: const TextStyle(fontSize: 12))),
+                      statusChip('${cr['duration_ms']}ms', PttColors.cyan),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
         pttCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -414,7 +529,7 @@ class _SettingsScheduleSectionState extends State<SettingsScheduleSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('جدول التشغيل اليومي للشركة (Africa/Cairo — 08:00 إلى 21:00)',
+              const Text('جدول التشغيل اليومي الرسمي (Africa/Cairo — 15 موعداً بما فيها Standup الساعة 13:00)',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               if (_lastSlotOutput.isNotEmpty)
@@ -427,8 +542,9 @@ class _SettingsScheduleSectionState extends State<SettingsScheduleSection> {
               for (final s in slots)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: statusChip('${s['time_cairo']}', PttColors.primary),
-                  title: Text('${s['title']} (${s['employee_id']})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  leading: statusChip('${s['time_cairo']}', s['time_cairo'] == '13:00' ? PttColors.emerald : PttColors.primary),
+                  title: Text('${s['title']} (${s['employee_id']})',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: s['time_cairo'] == '13:00' ? PttColors.emerald : null)),
                   subtitle: Text('${s['objective']}', style: const TextStyle(fontSize: 12, color: PttColors.textSecondary)),
                   trailing: OutlinedButton(
                     onPressed: () async {

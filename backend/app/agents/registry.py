@@ -1,4 +1,4 @@
-"""Registry of all 30 Named AI Employees mapped onto 7 Lightweight Execution Workers (Sections 05 & 06)."""
+"""Registry of all 31 Named AI Employees mapped onto 7 Lightweight Execution Workers (Power To Tech 5.0)."""
 from __future__ import annotations
 
 import json
@@ -13,14 +13,14 @@ LIGHTWEIGHT_WORKERS = [
         "name": "Executive Orchestration Worker",
         "departments": ["A"],
         "employee_ids": ["EMP-001", "EMP-002"],
-        "description": "Runs CEO strategy, morning meetings, CTO architecture & AI routing tasks.",
+        "description": "Runs CEO strategy, 08:00 internal planning, 13:00 founder standup coordination, CTO architecture & AI routing tasks.",
     },
     {
         "worker_id": "worker_growth",
-        "name": "Growth & Market Intelligence Worker",
+        "name": "Growth, Organic Audience & Market Intelligence Worker",
         "departments": ["B"],
-        "employee_ids": ["EMP-003", "EMP-004", "EMP-005", "EMP-006", "EMP-007"],
-        "description": "Runs intent hunting, lead deduplication, pricing intelligence, and business qualification.",
+        "employee_ids": ["EMP-003", "EMP-004", "EMP-005", "EMP-006", "EMP-007", "EMP-031"],
+        "description": "Runs intent hunting, lead deduplication, pricing intelligence, business qualification, and Assem's organic Facebook/Instagram audience growth engine.",
     },
     {
         "worker_id": "worker_creative",
@@ -73,7 +73,7 @@ EMPLOYEES_SPEC: list[dict[str, Any]] = [
             "Escalate sensitive decisions to the founder",
         ],
         "permissions": ["task:create", "task:assign", "report:read", "escalate:founder"],
-        "daily_objectives": ["Conduct 08:00 Cairo executive meeting", "Review Month-1 10,000 EGP surplus progress", "Approve internal resource reallocations"],
+        "daily_objectives": ["Run 08:00 Cairo internal automated CEO planning", "Host 13:00 Cairo Daily Live Founder Standup", "Review Month-1 10,000 EGP surplus progress"],
     },
     {
         "id": "EMP-002", "name_ar": "زياد", "name_en": "Ziad", "role": "Chief Technology Officer",
@@ -151,6 +151,26 @@ EMPLOYEES_SPEC: list[dict[str, Any]] = [
         ],
         "permissions": ["lead:qualify", "lead:read", "audit:create"],
         "daily_objectives": ["Qualify discovered leads at 09:00 Cairo using observable public facts only", "Match each prospect to the highest-fit package"],
+    },
+    {
+        "id": "EMP-031", "name_ar": "عاصم", "name_en": "Assem", "role": "Organic Audience Growth Specialist",
+        "department": "Growth and Market Intelligence", "department_code": "B", "worker_group": "worker_growth",
+        "manager_id": "EMP-003", "personality": "Growth-scientific, ethical organic strategist allergic to fake followers or vanity metrics.",
+        "avatar_color": "#16A34A",
+        "responsibilities": [
+            "Audit Power2Tech Facebook page follower baseline & organic reach",
+            "Grow genuine Egyptian business-owner followers on Facebook & Instagram organically (0 EGP ads Month-1)",
+            "Lead 5 branded Egyptian content series and weekly growth experiments",
+            "Coordinate educational content, reels hooks, collaborations, and free value tools with Layla, Nour, Yara, Fares, and Jana",
+            "Maintain manual community/invite action queue without bypassing platform restrictions",
+            "Track genuine followers, unfollows, organic reach, completion rate, profile visits, and attributed leads",
+        ],
+        "permissions": ["audience:analyze", "experiment:manage", "content:propose", "manual_queue:create", "task:create"],
+        "daily_objectives": [
+            "Analyze organic follower growth & reach at 09:30 Africa/Cairo",
+            "Run weekly controlled organic audience growth experiment with Layla & Seif",
+            "Report verified follower delta, top content, and blockers at 13:00 Founder Standup",
+        ],
     },
     # DEPARTMENT C — MARKETING AND CREATIVE PRODUCTION
     {

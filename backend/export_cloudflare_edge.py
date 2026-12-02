@@ -1,21 +1,39 @@
-"""Export verified Power To Tech database & static web assets into cloudflare_edge/ for 24/7 Cloudflare Pages + Functions deployment."""
+"""Export verified Power To Tech 5.0 database & static web assets into cloudflare_edge/ + root functions/ for 24/7 Cloudflare Pages + D1 deployment."""
 from __future__ import annotations
 
 import json
 import shutil
 import sqlite3
+import sys
 from pathlib import Path
 
 BASE = Path("/Users/mac/Desktop/flamingo_beta2_mobile_fresh/power_to_tech")
 EDGE = BASE / "cloudflare_edge"
-FUNCS = EDGE / "functions"
+FUNCS = BASE / "functions"
 DB = BASE / "backend/data/power_to_tech.db"
+
+sys.path.insert(0, str(BASE / "backend"))
+from app.agents.registry import LIGHTWEIGHT_WORKERS
+from app.agents.scheduler import DAILY_CAIRO_SCHEDULE
+from app.config import COMPANY_PROFILE
+from app.db import init_db
+from app.main import PUBLIC_LANDING_HTML
+from app.services.audience_growth import get_audience_growth_dashboard
+from app.services.seed_real_data import seed_all_company_data
+from app.services.standup import build_standup_meeting
+
+# Ensure local SQLite DB has latest v5.0 schema & 31 employees before exporting
+init_db(str(DB))
+with sqlite3.connect(str(DB)) as _c:
+    _c.row_factory = sqlite3.Row
+    seed_all_company_data(_c)
+    _c.commit()
 
 if EDGE.exists():
     shutil.rmtree(EDGE)
-(FUNCS / "api").mkdir(parents=True, exist_ok=True)
 (EDGE / "static/brand").mkdir(parents=True, exist_ok=True)
 (EDGE / "static/standup").mkdir(parents=True, exist_ok=True)
+(FUNCS / "api").mkdir(parents=True, exist_ok=True)
 
 # 1. Copy compiled Flutter Web Control Center (/app/), Demos (/demos/), Brand Kit (/static/brand/), Standup Audio (/static/standup/)
 shutil.copytree(BASE / "web_dashboard", EDGE / "app")
@@ -26,28 +44,79 @@ for img in (BASE / "brand").glob("*"):
 for aud in (BASE / "standup_audio/m4a").glob("*.m4a"):
     shutil.copy2(aud, EDGE / "static/standup" / aud.name)
 
-# 2. Extract Public Landing HTML from backend/app/main.py into cloudflare_edge/index.html (with direct link to /app/ Control Center!)
-import sys
-sys.path.insert(0, str(BASE / "backend"))
-from app.main import PUBLIC_LANDING_HTML
-from app.agents.registry import LIGHTWEIGHT_WORKERS
-from app.agents.scheduler import DAILY_CAIRO_SCHEDULE
-from app.config import COMPANY_PROFILE
-from app.services.standup import build_standup_meeting
+# 2. Build Enhanced Public Landing HTML with Free Value Marketing Tools Hub (Section 07 Strategy G — ZERO admin/customer data!)
+FREE_TOOLS_SECTION = """
+    <section class="card" style="margin-top:20px;border-color:#10B981;">
+      <h2>مركز الأدوات المجانية لأصحاب المشاريع في مصر (Power To Tech 5.0)</h2>
+      <p style="color:#94A3B8">أدوات عملية مجانية 100% مقدمة من فريق عاصم للنمو العضوي — جربها فوراً لمشروعك:</p>
+      <div class="grid">
+        <div class="card">
+          <h3>١) مولّد أفكار بوستات فيسبوك (7 أيام)</h3>
+          <input id="tIdeaBiz" placeholder="اسم مشروعك" />
+          <input id="tIdeaInd" placeholder="المجال (ملابس، مطعم، تجميل...)" />
+          <button class="btn" type="button" onclick="runIdeas()">ولّد 7 أفكار مصرية</button>
+          <div id="tIdeaOut" style="margin-top:10px;font-size:13px;color:#A7F3D0"></div>
+        </div>
+        <div class="card">
+          <h3>٢) حاسبة ربحية المشروع والفرص الضائعة</h3>
+          <input id="tOrders" type="number" value="80" placeholder="عدد الأوردرات شهرياً" />
+          <input id="tAov" type="number" value="450" placeholder="متوسط الأوردر (ج.م)" />
+          <input id="tCost" type="number" value="220" placeholder="تكلفة القطعة (ج.م)" />
+          <button class="btn" type="button" onclick="runProfit()">احسب الربحية</button>
+          <div id="tProfitOut" style="margin-top:10px;font-size:13px;color:#7DD3FC"></div>
+        </div>
+        <div class="card">
+          <h3>٣) كاتب وصف منتج باللهجة المصرية</h3>
+          <input id="tProdBiz" placeholder="اسم البراند" />
+          <input id="tProdName" placeholder="اسم المنتج (مثال: هودي أوفر سايز)" />
+          <input id="tProdPrice" type="number" value="750" placeholder="السعر بالجنيه" />
+          <button class="btn" type="button" onclick="runDesc()">اكتب كابشن بيعي</button>
+          <div id="tDescOut" style="margin-top:10px;font-size:13px;color:#FDE68A;white-space:pre-line"></div>
+        </div>
+      </div>
+    </section>
+    <script>
+      async function runIdeas(){
+        const r = await fetch('/api/tools/content_ideas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_name:document.getElementById('tIdeaBiz').value||'مشروعك',industry:document.getElementById('tIdeaInd').value||'تجارة'})});
+        const d = await r.json();
+        document.getElementById('tIdeaOut').innerHTML = (d.ideas_ar||[]).map(x=>'• <b>'+x.day+'</b> ('+x.series+'): '+x.hook_ar).join('<br>');
+      }
+      async function runProfit(){
+        const r = await fetch('/api/tools/profit_calculator',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({monthly_orders:+document.getElementById('tOrders').value,avg_order_value_egp:+document.getElementById('tAov').value,unit_cost_egp:+document.getElementById('tCost').value})});
+        const d = await r.json();
+        document.getElementById('tProfitOut').innerText = d.recommendation_ar || '';
+      }
+      async function runDesc(){
+        const r = await fetch('/api/tools/product_description',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_name:document.getElementById('tProdBiz').value||'براندك',product_name:document.getElementById('tProdName').value||'منتجك',price_egp:+document.getElementById('tProdPrice').value})});
+        const d = await r.json();
+        document.getElementById('tDescOut').innerText = d.facebook_caption_ar || '';
+      }
+    </script>
+"""
 
 landing_html = PUBLIC_LANDING_HTML.replace(
-    '</section>\n\n    <h2>باقات',
-    '<div style="margin-top:18px"><a href="/app/" class="btn" style="text-decoration:none;display:inline-block;">فتح مركز قيادة المؤسس (30 موظف ذكي) ←</a></div></section>\n\n    <h2>باقات',
-)
+    "</section>\n\n    <h2>باقات",
+    '<div style="margin-top:18px;display:flex;gap:12px;flex-wrap:wrap">'
+    '<a href="/app/" class="btn" style="text-decoration:none;display:inline-block;">فتح مركز قيادة المؤسس 5.0 (31 موظف ذكي) ←</a>'
+    '<a href="https://www.facebook.com/profile.php?id=100071362991372" target="_blank" class="btn" style="text-decoration:none;display:inline-block;background:#1E293B;border:1px solid #38BDF8;">صفحة Power2Tech على فيسبوك</a>'
+    '</div></section>\n\n    <h2>باقات',
+).replace("  </div>\n  <script>", FREE_TOOLS_SECTION + "  </div>\n  <script>")
+
 (EDGE / "index.html").write_text(landing_html, encoding="utf-8")
 (EDGE / "landing.html").write_text(landing_html, encoding="utf-8")
 
-# 3. Export clean verified DB snapshot into functions/_data.js (ZERO secrets, ZERO raw keys)
+# 3. Copy Cloudflare Pages Functions templates into root functions/
+shutil.copy2(BASE / "cloudflare_edge_templates/health.js", FUNCS / "health.js")
+shutil.copy2(BASE / "cloudflare_edge_templates/api_catchall.js", FUNCS / "api/[[path]].js")
+
+# 4. Export verified DB seed snapshot into SERVER-SIDE functions/_data.js (NEVER placed in public cloudflare_edge/!)
 conn = sqlite3.connect(str(DB))
 conn.row_factory = sqlite3.Row
 
+
 def fetch_all(q: str) -> list[dict]:
     return [dict(r) for r in conn.execute(q).fetchall()]
+
 
 employees = []
 for r in fetch_all("SELECT * FROM employees ORDER BY id ASC"):
@@ -111,6 +180,7 @@ fb_audit = json.loads(fb_row["value_json"]) if fb_row else {}
 fb_audit["relaunch_status"] = "DEPLOYED_LIVE"
 fb_audit["launch_reel_url"] = "https://www.facebook.com/reel/1494829032832089"
 standup_data = build_standup_meeting(conn)
+audience_growth_data = get_audience_growth_dashboard(conn)
 conn.close()
 
 seed_bundle = {
@@ -130,10 +200,15 @@ seed_bundle = {
     "schedule": DAILY_CAIRO_SCHEDULE,
     "facebook_audit": fb_audit,
     "standup": standup_data,
+    "audience_growth": audience_growth_data,
 }
 
 (FUNCS / "_data.js").write_text(
     "export const SEED_DATA = " + json.dumps(seed_bundle, ensure_ascii=False) + ";\n",
     encoding="utf-8",
 )
-print(f"Exported cloudflare_edge/ successfully: {len(employees)} employees, {len(leads)} leads, {len(demos)} demos, {len(competitors)} competitors.")
+print(
+    f"Exported Power To Tech 5.0 successfully: {len(employees)} employees, {len(leads)} leads, "
+    f"{len(demos)} demos, {len(competitors)} competitors, {len(DAILY_CAIRO_SCHEDULE)} Cairo slots, "
+    f"baseline={audience_growth_data['kpis']['current_followers']} followers."
+)

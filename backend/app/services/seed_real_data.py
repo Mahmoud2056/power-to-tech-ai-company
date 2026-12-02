@@ -675,6 +675,10 @@ def seed_all_company_data(conn: sqlite3.Connection) -> dict[str, int]:
         },
     )
 
+    # 8b. Seed Organic Audience Growth Baseline (EMP-031 Assem — 46 verified followers on 2026-12-02)
+    from .audience_growth import seed_audience_growth_baseline
+    seed_audience_growth_baseline(conn)
+
     # 9. Compute & audit all 5 competitions via Yassin
     refresh_competitions(conn)
 

@@ -1,4 +1,4 @@
-"""Internal Employee Competition System & Independent Audit by Yassin (Section 07)."""
+"""Internal Employee Competition System & Independent Audit by Yassin (Power To Tech 5.0 — Section 20)."""
 from __future__ import annotations
 
 import json
@@ -8,7 +8,7 @@ from typing import Any
 from ..config import now_cairo_iso
 from ..db import log_event
 
-# Exact scoring weights from Section 07
+# Exact Section 20 scoring weights
 SCORING_WEIGHTS = {
     "role_outcomes": 0.40,
     "quality_and_csat": 0.25,
@@ -34,13 +34,12 @@ def compute_normalized_score(
         + cost_and_time_efficiency * SCORING_WEIGHTS["cost_and_time_efficiency"]
         + collaboration * SCORING_WEIGHTS["collaboration"]
     )
-    # Prevent small-sample luck from dominating: confidence ramps smoothly up to 5 samples
     confidence = min(1.0, max(0.25, sample_size / 5.0)) if sample_size > 0 else 0.0
     return round(raw * confidence, 2)
 
 
 def refresh_competitions(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Recalculate all 5 championships strictly from real backend data + Yassin audit."""
+    """Recalculate all 5 championships strictly from real backend data + Yassin independent audit."""
     now = now_cairo_iso()
 
     # 1. Sales Championship: Ahmed (EMP-016 Consultative) vs Rana (EMP-017 Value-Based)
@@ -66,6 +65,7 @@ def refresh_competitions(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 
     ahmed_m = _closer_metrics("EMP-016")
     rana_m = _closer_metrics("EMP-017")
+    sales_status = "audited_by_yassin" if (ahmed_m["verified_payments"] + rana_m["verified_payments"]) > 0 else "insufficient_data"
     ahmed_score = compute_normalized_score(
         role_outcomes=min(100.0, ahmed_m["verified_payments"] * 40.0 + ahmed_m["demos_prepared"] * 12.0),
         quality_and_csat=85.0 if ahmed_m["assigned_opportunities"] > 0 else 0.0,
@@ -118,6 +118,7 @@ def refresh_competitions(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     # 3. Creative Championship: Nour+Yara vs Fares
     posts_count = conn.execute("SELECT COUNT(*) FROM content_items WHERE content_type != 'video'").fetchone()[0]
     videos_count = conn.execute("SELECT COUNT(*) FROM content_items WHERE content_type = 'video'").fetchone()[0]
+    pub_count = conn.execute("SELECT COUNT(*) FROM social_publications WHERE status = 'published'").fetchone()[0]
     ny_score = compute_normalized_score(78.0, 90.0, 92.0, 88.0, 90.0, min(5, posts_count))
     fares_score = compute_normalized_score(82.0, 92.0, 95.0, 85.0, 88.0, min(5, videos_count + 1))
 
@@ -127,51 +128,58 @@ def refresh_competitions(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     sherif_score = compute_normalized_score(70.0, 85.0, 94.0, 90.0, 86.0, agency_count)
     hana_score = compute_normalized_score(66.0, 85.0, 92.0, 92.0, 88.0, ref_count)
 
-    # 5. Growth Championship: Layla (Content-led) vs Seif (Direct opportunity-led)
+    # 5. Organic Content & Audience Growth Championship (Section 20): Layla (Educational Content) vs Assem (Audience-Growth Content), coordinated by Seif
+    exp_count = conn.execute("SELECT COUNT(*) FROM growth_experiments").fetchone()[0]
+    snap = conn.execute("SELECT followers_count, net_new_followers FROM audience_snapshots ORDER BY created_at DESC LIMIT 1").fetchone()
+    net_followers = int(snap["net_new_followers"]) if snap else 0
     layla_score = compute_normalized_score(74.0, 90.0, 92.0, 86.0, 90.0, min(5, posts_count))
-    seif_score = compute_normalized_score(
-        (youssef_m["avg_qualification_score"] + karim_m["avg_qualification_score"]) / 2.0,
+    assem_score = compute_normalized_score(
+        min(100.0, 68.0 + net_followers * 2.0),
         89.0,
         95.0,
-        91.0,
-        89.0,
-        min(5, youssef_m["leads_found"] + karim_m["leads_found"]),
+        92.0,
+        90.0,
+        min(5, max(1, exp_count)),
     )
+    growth_status = "audited_by_yassin" if net_followers > 0 else "insufficient_data"
 
     rows_data = [
         (
             "comp_sales", "بطولة المبيعات (البيع الاستشاري مقابل البيع بالقيمة)", "Sales Championship: Ahmed vs Rana",
             ["EMP-016"], "أحمد — بيع استشاري", ["EMP-017"], "رنا — بيع بالقيمة",
-            ahmed_m, rana_m, ahmed_score, rana_score,
-            "Yassin verified zero duplicate outreach across closers; waiting on live verified payments to declare commercial winner.",
+            ahmed_m, rana_m, ahmed_score, rana_score, sales_status,
+            "Yassin verified zero duplicate outreach; marked insufficient_data until verified paid conversions occur.",
         ),
         (
             "comp_discovery", "بطولة اكتشاف العملاء (نية الشراء مقابل السوق العام)", "Customer Discovery Championship: Youssef vs Karim",
             ["EMP-004"], "يوسف — نية الشراء", ["EMP-005"], "كريم — فرص السوق العامة",
-            youssef_m, karim_m, youssef_score, karim_score,
-            "Yassin audited all 20 source URLs and lead deduplication keys; scored by qualification quality rather than raw volume.",
+            youssef_m, karim_m, youssef_score, karim_score, "audited_by_yassin",
+            "Yassin audited source URLs and lead deduplication keys; scored by qualification quality rather than vanity volume.",
         ),
         (
             "comp_creative", "بطولة الإبداع (المحتوى والتصميم مقابل الفيديو)", "Creative Championship: Nour & Yara vs Fares",
             ["EMP-009", "EMP-010"], "نور ويارا — محتوى وتصميم", ["EMP-011"], "فارس — فيديو بالذكاء الاصطناعي",
-            {"assets_ready": posts_count, "inbound_leads_live": 0}, {"playable_mp4_variants": 4, "planned_videos": videos_count, "inbound_leads_live": 0},
-            ny_score, fares_score,
-            "Hager QA approved pre-launch brand kit and 4 vertical MP4 cuts; live conversion tracking starts upon founder publishing approval.",
+            {"assets_ready": posts_count, "published_posts": pub_count, "inbound_leads_live": 0},
+            {"playable_mp4_variants": 4, "live_fb_reels": 1, "planned_videos": videos_count, "inbound_leads_live": 0},
+            ny_score, fares_score, "insufficient_data",
+            "Hager QA approved brand kit & Launch Reel #1; live commercial winner requires verified inbound conversions.",
         ),
         (
             "comp_partnerships", "بطولة الشراكات (الوكالات مقابل الإحالات)", "Partnerships Championship: Sherif vs Hana",
             ["EMP-019"], "شريف — وكالات White-Label", ["EMP-020"], "هنا — شبكة الإحالات",
-            {"agency_prospects": agency_count, "verified_revenue_egp": 0}, {"referral_partners": ref_count, "verified_revenue_egp": 0},
-            sherif_score, hana_score,
-            "Yassin confirmed zero fabricated partner revenue; agency pipeline prioritized at 25% Month-1 allocation.",
+            {"agency_prospects": agency_count, "verified_revenue_egp": 0},
+            {"referral_partners": ref_count, "verified_revenue_egp": 0},
+            sherif_score, hana_score, "insufficient_data",
+            "Yassin confirmed zero fabricated partner revenue; waiting on signed agency/referral conversions.",
         ),
         (
-            "comp_growth", "بطولة النمو (المحتوى العضوي مقابل الفرص المباشرة)", "Growth Championship: Layla vs Seif",
-            ["EMP-008"], "ليلى — نمو بالمحتوى", ["EMP-003"], "سيف — نمو بالفرص المباشرة",
+            "comp_growth", "بطولة النمو والجمهور (ليلى: المحتوى التعليمي مقابل عاصم: نمو المتابعين العضوي)",
+            "Organic Growth Championship: Layla vs Assem (Coordinated by Seif)",
+            ["EMP-008"], "ليلى — المحتوى التعليمي", ["EMP-031"], "عاصم — استراتيجيات نمو الجمهور العضوي",
             {"calendar_items": posts_count + videos_count, "organic_conversions": 0},
-            {"verified_opportunities": youssef_m["leads_found"] + karim_m["leads_found"], "direct_conversions": 0},
-            layla_score, seif_score,
-            "Security invariant enforced by Reem: winning competitions NEVER grants security permissions or spending authority.",
+            {"baseline_followers": int(snap["followers_count"]) if snap else 46, "net_new_followers": net_followers, "active_experiments": exp_count},
+            layla_score, assem_score, growth_status,
+            "Coordinated by Seif (EMP-003), audited by Yassin (EMP-030): winning NEVER grants security/spending permissions; zero fake followers permitted.",
         ),
     ]
 
@@ -182,12 +190,19 @@ def refresh_competitions(conn: sqlite3.Connection) -> list[dict[str, Any]]:
                 id, title_ar, title_en, side_a_ids_json, side_a_label,
                 side_b_ids_json, side_b_label, side_a_metrics_json, side_b_metrics_json,
                 side_a_score, side_b_score, yassin_audit_status, yassin_audit_notes, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'audited_by_yassin', ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
+                title_ar = excluded.title_ar,
+                title_en = excluded.title_en,
+                side_a_ids_json = excluded.side_a_ids_json,
+                side_a_label = excluded.side_a_label,
+                side_b_ids_json = excluded.side_b_ids_json,
+                side_b_label = excluded.side_b_label,
                 side_a_metrics_json = excluded.side_a_metrics_json,
                 side_b_metrics_json = excluded.side_b_metrics_json,
                 side_a_score = excluded.side_a_score,
                 side_b_score = excluded.side_b_score,
+                yassin_audit_status = excluded.yassin_audit_status,
                 yassin_audit_notes = excluded.yassin_audit_notes,
                 updated_at = excluded.updated_at
             """,
@@ -196,17 +211,16 @@ def refresh_competitions(conn: sqlite3.Connection) -> list[dict[str, Any]]:
                 json.dumps(row[3]), row[4],
                 json.dumps(row[5]), row[6],
                 json.dumps(row[7], ensure_ascii=False), json.dumps(row[8], ensure_ascii=False),
-                row[9], row[10], row[11], now,
+                row[9], row[10], row[11], row[12], now,
             ),
         )
 
-    # Update individual employee scores from audited competitions
     score_map = {
         "EMP-016": ahmed_score, "EMP-017": rana_score,
         "EMP-004": youssef_score, "EMP-005": karim_score,
         "EMP-009": ny_score, "EMP-010": ny_score, "EMP-011": fares_score,
         "EMP-019": sherif_score, "EMP-020": hana_score,
-        "EMP-008": layla_score, "EMP-003": seif_score,
+        "EMP-008": layla_score, "EMP-031": assem_score, "EMP-003": round((layla_score + assem_score) / 2.0, 2),
     }
     for eid, sc in score_map.items():
         conn.execute("UPDATE employees SET performance_score = ?, updated_at = ? WHERE id = ?", (sc, now, eid))

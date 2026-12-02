@@ -25,13 +25,14 @@ def test_env(tmp_path: Path, monkeypatch):
     return client, db_file
 
 
-# 1. Agent-to-agent communication & 30 employees on 7 lightweight workers
+# 1. Agent-to-agent communication & 31 employees on 7 lightweight workers (Power To Tech 5.0)
 def test_01_agent_to_agent_communication_and_30_employees(test_env):
     client, _ = test_env
     res = client.get("/api/employees")
     assert res.status_code == 200
     data = res.json()
-    assert len(data["employees"]) == 30
+    assert len(data["employees"]) == 31
+    assert any(e["id"] == "EMP-031" and e["name_en"] == "Assem" for e in data["employees"])
     assert len(data["workers"]) == 7
 
     # Omar (EMP-001) assigns a task to Mariam (EMP-006)
@@ -355,16 +356,18 @@ def test_12_global_emergency_stop(test_env):
     client.post("/api/settings/emergency-stop", json={"enabled": False, "reason": "Drill complete"})
 
 
-# 13. Scheduled execution (Africa/Cairo) & Early Warning detection
+# 13. Scheduled execution (Africa/Cairo 15 slots including 13:00 standup) & Early Warning detection
 def test_13_scheduled_execution_and_early_warnings(test_env):
     client, _ = test_env
     sched = client.get("/api/schedule").json()
     assert sched["timezone"] == "Africa/Cairo"
-    assert len(sched["slots"]) == 11
+    assert len(sched["slots"]) == 15
+    assert any(s["time_cairo"] == "13:00" and s["founder_required"] is True for s in sched["slots"])
+    assert any(s["time_cairo"] == "09:30" and s["employee_id"] == "EMP-031" for s in sched["slots"])
 
-    run08 = client.post("/api/schedule/run/08:00")
-    assert run08.status_code == 200
-    assert run08.json()["structured_output"]["status"] == "completed"
+    run13 = client.post("/api/schedule/run/13:00")
+    assert run13.status_code == 200
+    assert run13.json()["structured_output"]["status"] == "completed"
 
     warn = client.get("/api/early-warnings?create_tasks=true").json()
     assert warn["warning_count"] >= 1
@@ -392,3 +395,127 @@ def test_14_webhook_hmac_and_ai_quota_protection(test_env):
         conn.execute("UPDATE ai_providers SET tokens_used = token_budget WHERE enabled = 1")
         with pytest.raises(RuntimeError, match="QUOTA_OR_RATE_EXHAUSTED"):
             select_provider_for_task(conn, complexity="simple", estimated_tokens=500)
+
+
+# 15. Power To Tech 5.0 Acceptance TEST C — Organic Audience Growth Engine (EMP-031 Assem) + Forbidden Methods Guard + Free Tools
+def test_15_v5_audience_growth_and_free_tools(test_env):
+    client, _ = test_env
+    dash = client.get("/api/audience-growth").json()
+    assert dash["owner"]["employee_id"] == "EMP-031"
+    assert dash["kpis"]["current_followers"] == 46
+    assert len(dash["content_series"]) == 5
+    assert "مشروعك أذكى في دقيقة" in [s["title_ar"] for s in dash["content_series"]]
+
+    # Forbidden vanity/spam tactic MUST be blocked with 403
+    bad_exp = client.post(
+        "/api/audience-growth/experiments",
+        json={"title_ar": "شراء متابعين سريع", "strategy_code": "A", "hypothesis_ar": "Buy followers from engagement farm"},
+    )
+    assert bad_exp.status_code == 403
+
+    # Ethical experiment succeeds
+    ok_exp = client.post(
+        "/api/audience-growth/experiments",
+        json={"title_ar": "سلسلة AI لمشروعك — 3 ريلز", "strategy_code": "B", "hypothesis_ar": "محتوى عملي لأصحاب المطاعم"},
+    )
+    assert ok_exp.status_code == 200
+
+    # Free Value Tools (Strategy G)
+    ideas = client.post("/api/tools/content_ideas", json={"business_name": "براند كايرو", "industry": "Clothing"})
+    assert ideas.status_code == 200
+    assert len(ideas.json()["ideas_ar"]) == 7
+
+    calc = client.post("/api/tools/profit_calculator", json={"monthly_orders": 100, "avg_order_value_egp": 500, "unit_cost_egp": 200})
+    assert calc.status_code == 200
+    assert calc.json()["gross_margin_pct"] == 60.0
+
+
+# 16. Power To Tech 5.0 Acceptance TESTS E & F — 13:00 Live Meeting, Discussion & Meeting-to-Task Automation
+def test_16_v5_interactive_meeting_and_task_execution(test_env):
+    client, _ = test_env
+    mtg = client.post("/api/meetings/start", json={"founder_attended": True}).json()
+    mid = mtg["id"]
+    assert "13:00" in mtg["scheduled_for_cairo"]
+    assert len(mtg["transcript"]) >= 4
+
+    # Invite any of the 31 employees
+    inv = client.post(f"/api/meetings/{mid}/invite", json={"employee_id": "EMP-006"})
+    assert inv.status_code == 200
+    assert "EMP-006" in inv.json()["participants"]
+
+    # Speak Egyptian Arabic instruction -> MUST create real chained backend tasks (Section 19!)
+    spoke = client.post(
+        f"/api/meetings/{mid}/speak",
+        json={"message_ar": "يا عاصم، عايزك تعمل حملة مجانية لمدة أسبوع تزود متابعين الصفحة، وخلي فارس ونور يساعدوك."},
+    )
+    assert spoke.status_code == 200
+    data = spoke.json()
+    assert data["primary_responder"] == "EMP-031"
+    assert len(data["action_items_created"]) == 8
+    emp_chain = [x["responsible_employee_id"] for x in data["action_items_created"]]
+    assert emp_chain == ["EMP-031", "EMP-009", "EMP-011", "EMP-010", "EMP-008", "EMP-027", "EMP-029", "EMP-012"]
+
+    ended = client.post(f"/api/meetings/{mid}/end").json()
+    assert ended["status"] == "completed"
+    assert ended["summary_ar"]
+
+
+# 17. Power To Tech 5.0 Acceptance TEST G — Real Multi-Agent Lead Collaboration Pipeline
+def test_17_v5_multi_agent_lead_collaboration(test_env):
+    client, _ = test_env
+    lead = client.post(
+        "/api/leads",
+        json={
+            "business_name": "Nile Fashion Studio",
+            "industry": "Clothing & Streetwear",
+            "city": "Cairo",
+            "source_url": "https://nilefashionstudio.eg",
+            "contact_value": "owner@nilefashionstudio.eg",
+            "observable_issues": ["Slow replies", "Needs reels"],
+        },
+    ).json()["lead"]
+    collab = client.post(f"/api/leads/{lead['id']}/collaborate")
+    assert collab.status_code == 200
+    body = collab.json()
+    assert len(body["workflow_chain"]) == 5
+    assert all(step["status"] == "completed" for step in body["workflow_chain"])
+    assert body["demo"]["id"].upper().startswith("DEMO-")
+
+
+# 18. Power To Tech 5.0 Acceptance TESTS B, D, H & I — Meta Publish Auth/Idempotency, WhatsApp Sales, Telegram Bot & Granular Controls
+def test_18_v5_integrations_whatsapp_telegram_and_controls(test_env):
+    client, _ = test_env
+
+    # TEST B: Meta publish honestly reports requires_authorization when META_PAGE_ACCESS_TOKEN is unset
+    pub = client.post("/api/integrations/meta/publish", json={"message_ar": "بوست اختباري رسمي"})
+    assert pub.status_code == 200
+    assert pub.json()["status"] == "requires_authorization"
+
+    # TEST D: WhatsApp Cloud API inbound sales message with valid HMAC-SHA256
+    wa_body = json.dumps({"wa_id": "201001234567", "sender_name": "كريم صاحب محل ملابس", "message_text": "بكام باقة التسويق لمحل ملابس؟"}).encode("utf-8")
+    sig = "sha256=" + hmac.new(WEBHOOK_APP_SECRET.encode("utf-8"), wa_body, hashlib.sha256).hexdigest()
+    wa = client.post("/api/webhooks/whatsapp", content=wa_body, headers={"X-Hub-Signature-256": sig})
+    assert wa.status_code == 200
+    handled = wa.json()["handled"][0]
+    assert handled["ai_disclosed"] is True
+    assert handled["assigned_closer_id"] in ("EMP-016", "EMP-017")
+    assert "بالذكاء الاصطناعي" in handled["reply_ar"]
+
+    # TEST H: Telegram Founder Bot rejects invalid secret, accepts authorized command
+    bad_tg = client.post("/api/webhooks/telegram", json={"message": {"chat": {"id": 999}, "text": "/sales"}}, headers={"X-Telegram-Bot-Api-Secret-Token": "wrong"})
+    assert bad_tg.status_code == 403
+    ok_tg = client.post(
+        "/api/webhooks/telegram",
+        json={"message": {"chat": {"id": 12345}, "from": {"username": "founder"}, "text": "/followers"}},
+        headers={"X-Telegram-Bot-Api-Secret-Token": "ptt-telegram-secret-dev"},
+    )
+    assert ok_tg.status_code == 200
+    assert "46" in ok_tg.json()["reply_ar"]
+
+    # TEST I: Granular publishing kill switch blocks publishing cleanly
+    ctrl = client.post("/api/settings/controls", json={"operation_mode": "SEMI_AUTONOMOUS", "publishing": False})
+    assert ctrl.status_code == 200
+    assert ctrl.json()["publishing"] is False
+    blocked_pub = client.post("/api/integrations/meta/publish", json={"message_ar": "محاولة نشر وقت الإيقاف"})
+    assert blocked_pub.status_code == 403
+

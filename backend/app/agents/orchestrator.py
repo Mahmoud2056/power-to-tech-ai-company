@@ -330,6 +330,22 @@ def _run_employee_domain_logic(
             "demos_ready": demos_count,
         }
         evidence = f"{demos_count} private HTML demo pages stored in demos/ and linked in CRM."
+    elif emp_id == "EMP-031":
+        snap = conn.execute("SELECT followers_count, net_new_followers, unfollows FROM audience_snapshots ORDER BY created_at DESC LIMIT 1").fetchone()
+        exp_cnt = conn.execute("SELECT COUNT(*) FROM growth_experiments").fetchone()[0]
+        f_cnt = int(snap["followers_count"]) if snap else 46
+        net_f = int(snap["net_new_followers"]) if snap else 0
+        output = {
+            "employee": "عاصم (Organic Audience Growth Specialist)",
+            "summary_ar": (
+                f"تقرير النمو العضوي للجمهور (EMP-031 عاصم): نقطة الأساس الموثقة لصفحة Power2Tech هي {f_cnt} متابع حقيقي (صافي جديد +{net_f})، "
+                f"ولدينا {exp_cnt} تجارب نمو عضوي و5 سلاسل محتوى مصرية ثابتة تستهدف +100 إلى +300 متابع حقيقي من أصحاب المشاريع في الشهر الأول بدون صرف إعلانات أو أي أساليب محظورة."
+            ),
+            "followers_count": f_cnt,
+            "net_new_followers": net_f,
+            "experiments_count": exp_cnt,
+        }
+        evidence = f"Verified audience_snapshots baseline={f_cnt} followers, experiments={exp_cnt}, zero forbidden tactics."
     elif emp_id == "EMP-027":
         from ..services.finance import get_financial_summary
         fin = get_financial_summary(conn)
@@ -413,20 +429,36 @@ NAME_TO_EMPLOYEE_ID = {
     "هاجر": "EMP-028", "hager": "EMP-028",
     "ريم": "EMP-029", "reem": "EMP-029",
     "ياسين": "EMP-030", "yassin": "EMP-030",
+    "عاصم": "EMP-031", "assem": "EMP-031", "asem": "EMP-031",
 }
 
 
 def dispatch_founder_command(conn: sqlite3.Connection, command_ar: str) -> dict[str, Any]:
     """Parse natural Egyptian Arabic founder commands and dispatch immediately to the right AI employee."""
     lowered = command_ar.lower()
-    target_emp_id = "EMP-001"  # Default to CEO Omar
+    target_emp_id = None
+    vocative_hits = []
+    bare_hits = []
     for name_key, emp_id in NAME_TO_EMPLOYEE_ID.items():
-        if f"يا {name_key}" in command_ar or name_key in lowered:
-            target_emp_id = emp_id
-            break
-    else:
+        v_idx = command_ar.find(f"يا {name_key}")
+        if v_idx >= 0:
+            vocative_hits.append((v_idx, emp_id))
+        else:
+            b_idx = lowered.find(name_key)
+            if b_idx >= 0:
+                bare_hits.append((b_idx, emp_id))
+    if vocative_hits:
+        vocative_hits.sort(key=lambda x: x[0])
+        target_emp_id = vocative_hits[0][1]
+    elif bare_hits:
+        bare_hits.sort(key=lambda x: x[0])
+        target_emp_id = bare_hits[0][1]
+    if not target_emp_id:
+        target_emp_id = "EMP-001"
         # Keyword fallback if founder didn't address an employee by name
-        if any(k in command_ar for k in ("منافس", "أسعار", "سعر")):
+        if any(k in command_ar for k in ("متابع", "جمهور", "نمو عضوي", "سلاسل")):
+            target_emp_id = "EMP-031"
+        elif any(k in command_ar for k in ("منافس", "أسعار", "سعر")):
             target_emp_id = "EMP-006"
         elif any(k in command_ar for k in ("فيديو", "صوت", "ريلز")):
             target_emp_id = "EMP-011"
@@ -449,3 +481,88 @@ def dispatch_founder_command(conn: sqlite3.Connection, command_ar: str) -> dict[
     )
     executed = execute_task(conn, task["id"])
     return executed
+
+
+def run_lead_collaboration_pipeline(conn: sqlite3.Connection, lead_id: str) -> dict[str, Any]:
+    """Section 06 & Acceptance TEST G: Real multi-agent dependent workflow for a genuine authorized lead.
+    Adam (EMP-007) qualifies -> Salma (EMP-015) creates demo -> Hager (EMP-028) QA reviews -> Reem (EMP-029) compliance checks -> Closer (EMP-016/017) creates sales task.
+    """
+    lead_row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+    if not lead_row:
+        raise KeyError(f"Lead not found: {lead_id}")
+    lead = dict(lead_row)
+
+    # Step 1: Adam qualifies
+    t_qual = create_task_contract(
+        conn,
+        assigned_employee_id="EMP-007",
+        requester_employee_id="EMP-003",
+        objective=f"Qualify authorized lead {lead['business_name']} ({lead['industry']}, {lead['city']})",
+        inputs={"lead_id": lead_id},
+        priority=1,
+    )
+    t_qual = execute_task(conn, t_qual["id"])
+
+    # Step 2: Salma prepares personalized demo (depends on Adam)
+    t_demo = create_task_contract(
+        conn,
+        assigned_employee_id="EMP-015",
+        requester_employee_id="EMP-007",
+        objective=f"Generate private personalized demo page for {lead['business_name']}",
+        inputs={"lead_id": lead_id},
+        dependency_task_ids=[t_qual["id"]],
+        priority=1,
+    )
+    from ..services.demo_factory import generate_personalized_demo
+    demo = generate_personalized_demo(conn, lead_id)
+    t_demo = execute_task(conn, t_demo["id"])
+
+    # Step 3: Hager QA review (depends on Salma)
+    t_qa = create_task_contract(
+        conn,
+        assigned_employee_id="EMP-028",
+        requester_employee_id="EMP-015",
+        objective=f"QA audit Egyptian Arabic copy & visual polish of demo {demo['id']} for {lead['business_name']}",
+        inputs={"lead_id": lead_id, "demo_id": demo["id"]},
+        dependency_task_ids=[t_demo["id"]],
+        priority=1,
+    )
+    t_qa = execute_task(conn, t_qa["id"])
+
+    # Step 4: Reem compliance review (depends on Hager)
+    t_comp = create_task_contract(
+        conn,
+        assigned_employee_id="EMP-029",
+        requester_employee_id="EMP-028",
+        objective=f"Compliance & consent verification before sales contact for {lead['business_name']} ({lead['consent_status']})",
+        inputs={"lead_id": lead_id, "demo_id": demo["id"]},
+        dependency_task_ids=[t_qa["id"]],
+        priority=1,
+    )
+    t_comp = execute_task(conn, t_comp["id"])
+
+    # Step 5: Assigned closer (Ahmed EMP-016 or Rana EMP-017) sales outreach task (depends on Reem)
+    closer_id = lead.get("assigned_closer_id") or "EMP-016"
+    t_sales = create_task_contract(
+        conn,
+        assigned_employee_id=closer_id,
+        requester_employee_id="EMP-013",
+        objective=f"Prepare commercial offer & share private demo {demo['id']} with {lead['business_name']}",
+        inputs={"lead_id": lead_id, "demo_id": demo["id"], "html_path": demo["html_path"]},
+        dependency_task_ids=[t_comp["id"]],
+        priority=1,
+    )
+    t_sales = execute_task(conn, t_sales["id"])
+
+    return {
+        "lead_id": lead_id,
+        "business_name": lead["business_name"],
+        "demo": demo,
+        "workflow_chain": [
+            {"step": "qualification", "employee_id": "EMP-007", "task_id": t_qual["id"], "status": t_qual["status"]},
+            {"step": "demo_preparation", "employee_id": "EMP-015", "task_id": t_demo["id"], "status": t_demo["status"]},
+            {"step": "qa_review", "employee_id": "EMP-028", "task_id": t_qa["id"], "status": t_qa["status"]},
+            {"step": "compliance_review", "employee_id": "EMP-029", "task_id": t_comp["id"], "status": t_comp["status"]},
+            {"step": "sales_task", "employee_id": closer_id, "task_id": t_sales["id"], "status": t_sales["status"]},
+        ],
+    }
