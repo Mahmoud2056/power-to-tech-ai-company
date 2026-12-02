@@ -10,4 +10,4 @@ crons = ["*/15 * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "power-to-tech-db"
-database_id = "PENDING_D1_ID"
+database_id = "ee132301-7c15-47d7-bfc2-27e55962cbcd"
