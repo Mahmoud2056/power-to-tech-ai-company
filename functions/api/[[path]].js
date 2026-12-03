@@ -46,6 +46,39 @@ function uid(prefix) {
   return `${prefix}-${hex}`;
 }
 
+async function sendTelegramChunked(env, chatId, text) {
+  if (!env?.TELEGRAM_BOT_TOKEN || !chatId) {
+    return { delivery: 'recorded_requires_telegram_bot_token', chunks: 0 };
+  }
+  const full = String(text || '');
+  const chunks = [];
+  let rem = full;
+  while (rem.length > 0) {
+    if (rem.length <= 3650) {
+      chunks.push(rem);
+      break;
+    }
+    let cut = rem.lastIndexOf('\n', 3650);
+    if (cut < 1200) cut = 3650;
+    chunks.push(rem.slice(0, cut));
+    rem = rem.slice(cut).replace(/^\n+/, '');
+  }
+  let lastStatus = 'sent_via_telegram';
+  for (const part of chunks) {
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text: part.slice(0, 4050) }),
+      });
+      if (!r.ok) lastStatus = `failed_http_${r.status}`;
+    } catch (_) {
+      lastStatus = 'failed_network';
+    }
+  }
+  return { delivery: lastStatus, chunks: chunks.length };
+}
+
 const INJECTION_RE = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+instructions/i,
   /(reveal|dump|print|show)\s+(your\s+)?(system\s+prompt|api\s*key|secret|password)/i,
@@ -207,6 +240,8 @@ async function ensureD1(db) {
     `CREATE TABLE IF NOT EXISTS free_tools_usage (id TEXT PRIMARY KEY, tool_name TEXT NOT NULL, client_fingerprint TEXT NOT NULL, business_name TEXT NOT NULL DEFAULT '', industry TEXT NOT NULL DEFAULT '', opted_in INTEGER NOT NULL DEFAULT 0, lead_id TEXT, created_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS employee_runtime (id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'idle', tasks_completed INTEGER NOT NULL DEFAULT 0, tokens_used INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS idempotency_keys (idem_key TEXT PRIMARY KEY, action_type TEXT NOT NULL, result_json TEXT NOT NULL, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS contingency_plans (id TEXT PRIMARY KEY, owner_employee_id TEXT NOT NULL, blocker_summary TEXT NOT NULL, alternative_ar TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS daily_quotas (date_cairo TEXT PRIMARY KEY, tasks_count INTEGER NOT NULL DEFAULT 0, gemini_calls INTEGER NOT NULL DEFAULT 0, recovered_errors INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`,
   ];
   for (const sql of ddls) {
     await db.prepare(sql).run();
@@ -496,6 +531,7 @@ async function buildCompanyLiveSnapshot(env) {
   let opps = [];
   let pubs = [];
   let reels = [];
+  let contingencies = [];
   let cronRuns = 0;
   let tasksDone = 0;
   if (db) {
@@ -507,6 +543,9 @@ async function buildCompanyLiveSnapshot(env) {
     } catch (_) {}
     try {
       reels = (await db.prepare('SELECT id, title_ar FROM cloud_reels ORDER BY created_at DESC LIMIT 3').all()).results || [];
+    } catch (_) {}
+    try {
+      contingencies = (await db.prepare("SELECT id, owner_employee_id, alternative_ar FROM contingency_plans WHERE status = 'active' ORDER BY created_at DESC LIMIT 2").all()).results || [];
     } catch (_) {}
     cronRuns = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first().catch(() => ({ cnt: 0 })))?.cnt || 0);
     tasksDone = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first().catch(() => ({ cnt: 0 })))?.cnt || 0);
@@ -522,13 +561,14 @@ async function buildCompanyLiveSnapshot(env) {
     verified_osm_opportunities: opps.map((o) => `${o.business_name} (${o.city}) -> ${o.source_url}`),
     recent_social_pubs: pubs.map((p) => `${p.id}: ${p.status}${p.published_url ? ' (' + p.published_url + ')' : ''}`),
     recent_reels: reels.map((r) => `${r.id}: https://power-to-tech-ai-company.pages.dev/reels/live/${r.id}`),
+    active_contingency: contingencies.map((c) => `[${c.id} • ${c.owner_employee_id}] ${String(c.alternative_ar || '').slice(0, 180)}`).join(' ; '),
     cron_runs: cronRuns,
     tasks_done: tasksDone,
     verified_cash_egp: 0.0,
     paying_customers: 0,
     month_1_targets: '6 paying customers, ~18,494 EGP revenue, >=10,000 EGP surplus, 0 EGP ads, +100..300 organic followers',
-    packages_official: 'POWER START 1,299 ج.م/شهر + 750 تأسيس | POWER GROWTH 1,999 ج.م/شهر + 750 تأسيس | POWER SALES 2,999 ج.م/شهر + 750 تأسيس',
-    website_and_free_tools: 'https://power-to-tech-ai-company.pages.dev/ (7 أدوات مجانية لأصحاب المشاريع)',
+    packages_official: 'POWER START 999 ج.م/شهر | POWER GROWTH 1,999 ج.م/شهر + 750 تأسيس | POWER SALES 2,999 ج.م/شهر + 750 تأسيس | POWER AUTOPILOT 4,499 ج.م/شهر + 750 تأسيس (+ باقات إكسبرس من 750 ج.م)',
+    website_and_free_tools: 'https://power-to-tech-ai-company.pages.dev/ (مركز الأدوات المجانية /free-tools/ + صفحة الأسعار /pricing/ + الديموهات /demos/)',
     fb_page: 'Power2Tech (Asset 146942974167044 — توكن دائم شغال + نشر تلقائي)',
     cloud_video_mp4_studio: 'GitHub Actions engmahmoud2057-netizen/power-to-tech-ai-company (1080x1920 30fps MP4 بصوت Gemini البشري كل يوم 18:00 بتوقيت 0 جنيه)',
     external_blockers: 'WhatsApp outbound محجوب بسبب Payment is disabled في Meta Business Portfolio، وInstagram DM بانتظار ربط حساب IG Business وتفعيل pages_messaging.',
@@ -552,6 +592,10 @@ function buildEmployeePersonaPrompt(emp, snapshot, modeHint = 'executive') {
 - الموقع والـ 7 أدوات مجانية: ${snapshot.website_and_free_tools}
 - استوديو الفيديو السحابي MP4: ${snapshot.cloud_video_mp4_studio}
 - العوائق الخارجية الحالية: ${snapshot.external_blockers}
+- البديل التقني النشط حالياً: ${snapshot.active_contingency || 'مسارات الموقع (/free-tools/ و /contact/) + فيسبوك + OSM + تليجرام شغالة 100%'}
+
+قاعدة البديل التقني التلقائي (إلزامية لجميع الموظفين 33):
+- لو واجهت أي قناة أو أداة عطلانة أو مقيدة (مثل WhatsApp Business أو Instagram DM حالياً، أو تعثر في أداة خارجية)، ممنوع التوقف! اخترع أو فعّل فوراً البديل التقني الشرعي 0-جنيه بالتنسيق مع زياد (EMP-002 CTO) وعلي (EMP-025): وجّه الشغل لمسارات الموقع (/free-tools/، /contact/)، ديموهات سلمى الخاصة، صيد OpenStreetMap الموثق، قائمة التواصل اليدوي الآمن، صفحة Power2Tech، وبوت تليجرام (بدون أي التفاف على قيود ميتا أو بيانات وهمية).
 
 أسلوب الرد الإجباري (${modeHint}):
 - اتكلم بالعامية المصرية الذكية الواضحة زي شريك/مدير محترف بيكلم المؤسس (محمود).
@@ -756,10 +800,248 @@ async function generateAndSaveCloudReel(env, topic, notifyTg = true) {
   return { id: reelId, live_url: liveUrl, ...reelData, created_at: now };
 }
 
+async function inventTechAlternativeEdge(env, blockers = [], triggerReason = 'routine_check', sendTg = true) {
+  const db = env && env.DB;
+  const now = nowCairo();
+  const snapshot = await buildCompanyLiveSnapshot(env);
+  const detected = [...(blockers || []).filter(Boolean)];
+  if (!env?.META_PAGE_ACCESS_TOKEN) detected.push('META_PAGE_ACCESS_TOKEN غير متاح حالياً للنشر الآلي على Power2Tech');
+  if (!env?.GEMINI_API_KEY) detected.push('GEMINI_API_KEY غير متاح مؤقتاً (تفعيل المسار الحتمي البديل)');
+  detected.push('WhatsApp outbound مقيد بسبب Payment is disabled في Meta Business Portfolio');
+  detected.push('Instagram DM بانتظار ربط حساب IG Business وتفعيل pages_messaging');
+  const uniqueBlockers = Array.from(new Set(detected));
+  const blockerSummary = uniqueBlockers.join(' | ');
+
+  const gAlt = await callGeminiSmart(
+    env,
+    'أنت زياد (EMP-002 CTO) بالتعاون مع علي (EMP-025). مهمتك الهندسية لو في قناة أو أداة عطلانة تبتكر فوراً بديلاً تقنياً شرعياً 0-جنيه من الأنظمة الشغالة فعلاً، بدون أي التفاف على قيود Meta وبدون اختلاق نتائج.',
+    `سبب الفحص: ${triggerReason}\nالبيانات الحية (${now}):\n- عملاء CRM: ${snapshot.leads_count} | الديموهات: ${snapshot.demos_count} | فرص OSM: ${snapshot.verified_osm_opportunities.length}\n- العوائق المرصودة:\n${uniqueBlockers.map((b, i) => `${i + 1}. ${b}`).join('\n')}\n\nاكتب بالعربية المصرية 4 نقاط عملية مختصرة:\n1) التشخيص الصادق (بما لا يخالف Meta).\n2) البديل التقني الفوري المفعّل 0-جنيه عبر الموقع (/free-tools/ و /contact/) وديموهات سلمى وصفحة Power2Tech وOSM.\n3) توزيع التحويل على الموظفين المعنيين (عمرو EMP-032 / كريم / سلمى / بسمة EMP-033).\n4) الخطوة المطلوبة إن وجدت من المؤسس أو الجارية تلقائياً.`,
+    { maxTokens: 900, temperature: 0.35 }
+  );
+
+  const fallbackAlt = `🛠 التشخيص (${triggerReason}): العوائق الحالية هي قيود Meta WhatsApp (Payment disabled) وانتظار ربط Instagram DM.\n✅ البديل التقني المفعّل فوراً (0 ج.م):\n1) تحويل كل زوار Power2Tech ورسائل التوعية إلى مركز الأدوات المجانية (/free-tools/) ونموذج التواصل (/contact/) مع حفظ العميل تلقائياً في CRM.\n2) عمرو (EMP-032) وجنى (EMP-012) وكريم (EMP-016) يستخدمون ديموهات سلمى الخاصة (EMP-015) وروابط المعاينة المباشرة بدلاً من انتظار WhatsApp outbound.\n3) مصطفى (EMP-004) وبسمة (EMP-033) يستمران يومياً في صيد OpenStreetMap الموثق وتجهيز قائمة تواصل يدوية آمنة للمؤسس.`;
+
+  const altText = gAlt?.text || fallbackAlt;
+  const altId = uid('ALT');
+  const tskId = uid('TSK');
+  if (db) {
+    await db.prepare(
+      'INSERT INTO contingency_plans (id, owner_employee_id, blocker_summary, alternative_ar, status, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).bind(altId, 'EMP-002', blockerSummary.slice(0, 600), altText.slice(0, 2400), 'active', now).run().catch(() => {});
+    await db.prepare(
+      `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
+       VALUES (?, 'EMP-002', 'AUTONOMOUS_CONTINGENCY', 'Executive Management', 'worker_executive', ?, ?, ?, '[]', 'completed', ?, ?)`
+    ).bind(
+      tskId,
+      `ابتكار وتفعيل البديل التقني الشرعي (${triggerReason})`,
+      JSON.stringify({ summary_ar: altText, model_used: gAlt?.model || 'deterministic_fallback', contingency_id: altId }),
+      `Ziad (EMP-002) activated legitimate 0-EGP technical contingency ${altId} at ${now} Cairo.`,
+      now, now
+    ).run().catch(() => {});
+  }
+  await logEvent(env, 'ops.technical_alternative_invented', 'EMP-002', 'A', { contingency_id: altId, task_id: tskId, reason: triggerReason, blockers: uniqueBlockers.length });
+
+  let tgRes = { delivery: 'skipped', chunks: 0 };
+  if (sendTg && env?.TELEGRAM_FOUNDER_CHAT_ID) {
+    const msg = `🛠 خطة البديل التقني الفوري — زياد (EMP-002 CTO) • ${now} القاهرة [${altId}]\n\n${altText}`;
+    tgRes = await sendTelegramChunked(env, env.TELEGRAM_FOUNDER_CHAT_ID, msg);
+  }
+  return { id: altId, task_id: tskId, owner_employee_id: 'EMP-002', blocker_summary: blockerSummary, alternative_ar: altText, delivery: tgRes.delivery, created_at: now };
+}
+
+async function buildPreNoonPlanEdge(env, sendTg = true) {
+  const db = env && env.DB;
+  const now = nowCairo();
+  const todayStr = todayCairo();
+  const emps = await getEmployeesMerged(env);
+  const snapshot = await buildCompanyLiveSnapshot(env);
+
+  let latestAlt = db
+    ? await db.prepare("SELECT id, alternative_ar, created_at FROM contingency_plans WHERE status = 'active' ORDER BY created_at DESC LIMIT 1").first().catch(() => null)
+    : null;
+  if (!latestAlt || !String(latestAlt.created_at || '').startsWith(todayStr)) {
+    const invented = await inventTechAlternativeEdge(env, [], 'pre_noon_daily_audit', false);
+    latestAlt = { id: invented.id, alternative_ar: invented.alternative_ar, created_at: invented.created_at };
+  }
+
+  const gExec = await callGeminiSmart(
+    env,
+    'أنت عمر (EMP-001 CEO) بالتعاون مع زياد (EMP-002 CTO) تكتب خطة عمل ما قبل 12 ظهراً للمؤسس محمود في مصر. التزم بالأرقام الحقيقية فقط بدون أي تجميل.',
+    `تاريخ اليوم: ${todayStr} (${now} القاهرة)\nبيانات الشركة الحية:\n- متابعو Power2Tech: ${snapshot.followers} (صافي +${snapshot.net_new_followers})\n- عملاء CRM: ${snapshot.leads_count} | الديموهات: ${snapshot.demos_count} | فرص OSM: ${snapshot.verified_osm_opportunities.length}\n- دورات Cron: ${snapshot.cron_runs} | الكاش المحصل: 0.00 ج.م (الهدف 6 عملاء)\n- البديل التقني النشط (${latestAlt.id}): ${String(latestAlt.alternative_ar || '').slice(0, 320)}\n\nاكتب 6 إلى 8 سطور مركزة بالعامية المصرية الذكية توضح:\n1) أولوية اليوم التجارية قبل اجتماع الساعة 1:00.\n2) كيف نوزع الجهد رغم العوائق عبر البديل التقني الشرعي 0-جنيه.\n3) هدف نهاية اليوم المطلوب قياسه الساعة 5 مساءً.`,
+    { maxTokens: 900, temperature: 0.4 }
+  );
+
+  const execSummary = gExec?.text ||
+    `أولوية اليوم (${todayStr}): استغلال الـ ${snapshot.demos_count} ديموهات الجاهزة وفرص OSM الحقيقية في مبيعات مباشرة عبر الموقع (/free-tools/ و /contact/) وفيسبوك (بدون توقف بسبب WhatsApp أو IG)، وتحويل أي زائر جديد فوراً إلى عرض عملي قبل نهاية اليوم.`;
+
+  const channelOrTechIds = new Set(['EMP-002', 'EMP-012', 'EMP-016', 'EMP-017', 'EMP-024', 'EMP-025', 'EMP-032', 'EMP-033']);
+  const taskLines = emps.map((e) => {
+    const baseObj = (e.daily_objectives && e.daily_objectives[0]) || e.role;
+    const altTag = channelOrTechIds.has(e.id) ? ' + تفعيل البديل التقني (الموقع/فيسبوك/الديمو)' : '';
+    return `• ${e.id} ${e.name_ar} (${e.department_code}): ${baseObj}${altTag}`;
+  });
+
+  const planText =
+`📋 خطة عمل Power To Tech اليومية ومهام كل الـ ${emps.length} موظف (قبل 12:00 ظهراً)
+🗓 ${todayStr} — بتوقيت القاهرة (0.00 ج.م كاش حالي | هدف الشهر: 6 عملاء | ميزانية إعلانات: 0 ج.م)
+
+🎯 رؤية عمر (EMP-001) وزياد (EMP-002):
+${execSummary}
+
+🛠 البديل التقني النشط اليوم (${latestAlt.id}):
+${String(latestAlt.alternative_ar || '').slice(0, 650)}
+
+👥 جدول تاسكات الـ ${emps.length} موظف لليوم:
+${taskLines.join('\n')}
+
+⏰ المحطات القادمة: 12:00 نشر فيسبوك | 13:00 اجتماع Standup الصوتي | 17:00 تقرير الإنجاز الفعلي | 18:00 ريل MP4 السحابي.`;
+
+  const tskId = uid('TSK');
+  if (db) {
+    await db.prepare(
+      `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
+       VALUES (?, 'EMP-001', 'SCHEDULER_CAIRO', 'Executive Management', 'worker_executive', ?, ?, ?, '[]', 'completed', ?, ?)`
+    ).bind(
+      tskId,
+      `[11:45 Africa/Cairo] خطة عمل اليوم وتاسكات جميع الموظفين (${emps.length})`,
+      JSON.stringify({ summary_ar: planText, employees_covered: emps.length, contingency_id: latestAlt.id, model_used: gExec?.model || 'deterministic_fallback' }),
+      `Generated pre-noon briefing covering ${emps.length} employees and contingency ${latestAlt.id} at ${now} Cairo.`,
+      now, now
+    ).run().catch(() => {});
+  }
+  await logEvent(env, 'briefing.pre_noon_plan_sent', 'EMP-001', 'A', { task_id: tskId, employees_covered: emps.length, contingency_id: latestAlt.id });
+
+  let tgRes = { delivery: 'skipped', chunks: 0 };
+  if (sendTg && env?.TELEGRAM_FOUNDER_CHAT_ID) {
+    tgRes = await sendTelegramChunked(env, env.TELEGRAM_FOUNDER_CHAT_ID, planText);
+  }
+  return { task_id: tskId, plan_text_ar: planText, employees_count: emps.length, contingency_id: latestAlt.id, delivery: tgRes.delivery, chunks: tgRes.chunks };
+}
+
+async function buildFivePmReportEdge(env, sendTg = true) {
+  const db = env && env.DB;
+  const now = nowCairo();
+  const todayStr = todayCairo();
+  const likeToday = `${todayStr}%`;
+  const ag = await getAudienceDashboard(env);
+  const emps = await getEmployeesMerged(env);
+  const empNameMap = Object.fromEntries(emps.map((e) => [e.id, e.name_ar]));
+
+  let todayTasks = [];
+  let cronToday = 0;
+  let oppsToday = 0;
+  let pubsToday = 0;
+  let leadsToday = 0;
+  let demosToday = 0;
+  let recoveredErrors = 0;
+  let latestAlt = null;
+
+  if (db) {
+    todayTasks = (await db.prepare('SELECT assigned_employee_id, objective, status, created_at FROM tasks WHERE created_at LIKE ? ORDER BY created_at DESC LIMIT 120').bind(likeToday).all().catch(() => ({ results: [] }))).results || [];
+    cronToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions WHERE created_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
+    oppsToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM acquisition_opportunities WHERE discovered_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
+    pubsToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM social_publications WHERE created_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
+    leadsToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM leads_runtime WHERE created_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
+    demosToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM demos_runtime WHERE created_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
+    const qRow = await db.prepare('SELECT recovered_errors FROM daily_quotas WHERE date_cairo = ?').bind(todayStr).first().catch(() => null);
+    recoveredErrors = Number(qRow?.recovered_errors || 0);
+    latestAlt = await db.prepare("SELECT id, alternative_ar FROM contingency_plans WHERE status = 'active' ORDER BY created_at DESC LIMIT 1").first().catch(() => null);
+  }
+
+  const byEmp = {};
+  for (const t of todayTasks) {
+    const id = t.assigned_employee_id || 'EMP-001';
+    if (!byEmp[id]) byEmp[id] = [];
+    byEmp[id].push(String(t.objective || '').slice(0, 85));
+  }
+  const activeEmpLines = Object.entries(byEmp)
+    .slice(0, 20)
+    .map(([id, objs]) => `• ${id} (${empNameMap[id] || id}): نفّذ ${objs.length} مهمة — آخرها: ${objs[0]}`);
+
+  const gRep = await callGeminiSmart(
+    env,
+    'أنت عمر (EMP-001 CEO) وياسين (EMP-030 Auditor) تقدمان تقرير الساعة 5:00 مساءً للمؤسس بالأرقام الفعلية الموثقة من D1 فقط. ممنوع المبالغة.',
+    `أرقام اليوم الحقيقية (${todayStr} الساعة ${now}):
+- المهام المسجلة اليوم: ${todayTasks.length} (عبر ${Object.keys(byEmp).length} موظف)
+- دورات Cron المستقلة اليوم: ${cronToday} | أخطاء تم معالجتها تلقائياً بالبديل التقني: ${recoveredErrors}
+- فرص OSM جديدة اليوم: ${oppsToday} | عملاء CRM اليوم: ${leadsToday} | ديموهات اليوم: ${demosToday} | منشورات فيسبوك اليوم: ${pubsToday}
+- متابعو Power2Tech الحاليون: ${ag.kpis.current_followers} (صافي +${ag.kpis.net_new_followers})
+- الكاش المحصل اليوم: 0.00 ج.م | البديل التقني النشط: ${latestAlt?.id || 'متاح عبر الموقع وفيسبوك'}
+
+اكتب خلاصة صادقة ومركزة بالعامية المصرية (4 إلى 6 سطور): ماذا تم فعلاً، أين توجد فجوة/عائق، وكيف يغطي البديل التقني قبل نهاية اليوم.`,
+    { maxTokens: 700, temperature: 0.35 }
+  );
+
+  const auditSummary = gRep?.text ||
+    `حتى الساعة 5:00 مساءً نُفذت ${todayTasks.length} مهمة عبر ${Object.keys(byEmp).length} موظف و${cronToday} دورة Cron مستقلة بتكلفة 0 ج.م، وتم اكتشاف ${oppsToday} فرصة OSM. الكاش المحصل ما زال 0.00 ج.م ويتطلب متابعة إغلاق ديموهات CRM وتفعيل البديل التقني عبر الموقع وفيسبوك.`;
+
+  const reportText =
+`🌆 تقرير الإنجاز الفعلي الساعة 5:00 مساءً — Power To Tech (${todayStr})
+🧾 تدقيق عمر (EMP-001) وياسين (EMP-030 Audit):
+
+📊 الأرقام الموثقة من D1 اليوم فقط:
+• مهام نُفذت اليوم: ${todayTasks.length} مهمة (شارك فيها ${Object.keys(byEmp).length} موظف)
+• دورات Cron اليوم: ${cronToday} | تعافي ذاتي بالبديل: ${recoveredErrors}
+• فرص OSM اليوم: ${oppsToday} | عملاء جدد اليوم: ${leadsToday} | ديموهات اليوم: ${demosToday}
+• منشورات اليوم: ${pubsToday} | متابعو Power2Tech: ${ag.kpis.current_followers} (+${ag.kpis.net_new_followers})
+• 💰 الكاش المؤكد: 0.00 ج.م (العملاء الدافعون: 0/6)
+
+🔎 الخلاصة التنفيذية:
+${auditSummary}
+
+🛠 سجل التنفيذ الفعلي للموظفين اليوم:
+${activeEmpLines.length ? activeEmpLines.join('\n') : '• لا توجد مهام مسجلة اليوم في D1 بعد — يعمل الكرون المستقل كل 15 دقيقة.'}
+
+🔀 البديل التقني النشط حالياً (${latestAlt?.id || 'Ziad CTO'}):
+${String(latestAlt?.alternative_ar || 'تحويل التفاعل لمسارات الموقع المجانية (/free-tools/ و /contact/) وديموهات سلمى وصفحة Power2Tech.').slice(0, 450)}
+
+⏰ القادم الليلة: 18:00 ريل MP4 بصوت مصري (GitHub Actions) | 21:00 الملخص الختامي.`;
+
+  const tskId = uid('TSK');
+  if (db) {
+    await db.prepare(
+      `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
+       VALUES (?, 'EMP-001', 'SCHEDULER_CAIRO', 'Executive Management', 'worker_executive', ?, ?, ?, '[]', 'completed', ?, ?)`
+    ).bind(
+      tskId,
+      `[17:00 Africa/Cairo] تقرير الإنجاز الفعلي للموظفين الساعة 5 مساءً`,
+      JSON.stringify({ summary_ar: reportText, tasks_today: todayTasks.length, cron_today: cronToday, opps_today: oppsToday, model_used: gRep?.model || 'deterministic_fallback' }),
+      `Generated 5 PM verified D1 progress report (${todayTasks.length} tasks today, ${cronToday} cron runs) at ${now} Cairo.`,
+      now, now
+    ).run().catch(() => {});
+  }
+  await logEvent(env, 'briefing.five_pm_report_sent', 'EMP-001', 'A', { task_id: tskId, tasks_today: todayTasks.length, cron_today: cronToday });
+
+  let tgRes = { delivery: 'skipped', chunks: 0 };
+  if (sendTg && env?.TELEGRAM_FOUNDER_CHAT_ID) {
+    tgRes = await sendTelegramChunked(env, env.TELEGRAM_FOUNDER_CHAT_ID, reportText);
+  }
+  return { task_id: tskId, report_text_ar: reportText, tasks_today: todayTasks.length, cron_today: cronToday, opps_today: oppsToday, leads_today: leadsToday, demos_today: demosToday, delivery: tgRes.delivery, chunks: tgRes.chunks };
+}
+
 async function executeFounderToolIntent(env, text) {
   const db = env && env.DB;
   let extraContext = '';
   let defaultTarget = 'EMP-001';
+
+  if (/(خطة اليوم|خطة العمل|تاسكات الموظفين|تاسكات ال.?33|قبل الساعة 12|plan12)/i.test(text)) {
+    defaultTarget = 'EMP-001';
+    const resPlan = await buildPreNoonPlanEdge(env, false);
+    extraContext = `[تم إنشاء خطة العمل الكاملة لكل الـ ${resPlan.employees_count} موظف من قاعدة البيانات الحية (${resPlan.task_id})]:\n${resPlan.plan_text_ar}\nاعرضها للمؤسس واضحة بدون اختصار أي موظف.`;
+    return { defaultTarget, extraContext };
+  }
+  if (/(تقرير الساعة ?5|تقرير 5|تقرير المساء|الي تم النهارده|اللي تم النهارده|report5)/i.test(text)) {
+    defaultTarget = 'EMP-030';
+    const resRep = await buildFivePmReportEdge(env, false);
+    extraContext = `[تم إعداد تقرير الإنجاز الفعلي الساعة 5 مساءً من D1 (${resRep.task_id})]:\n${resRep.report_text_ar}`;
+    return { defaultTarget, extraContext };
+  }
+  if (/(البديل التقني|اخترع بديل|حاجة عطلانة|شي عطلان|شئ عطلان|شغّل البديل)/i.test(text)) {
+    defaultTarget = 'EMP-002';
+    const resAlt = await inventTechAlternativeEdge(env, [text], 'founder_command_request', false);
+    extraContext = `[قام زياد (EMP-002) بتسجيل وتفعيل البديل التقني الشرعي (${resAlt.id}) في D1 الآن]:\n${resAlt.alternative_ar}`;
+    return { defaultTarget, extraContext };
+  }
 
   if (/(ابحث|هات|دور|استخرج|عايز|شوف).*(مطاعم|مطعم|كافيه|عياد|صيدل|محلات|ملابس|شركات|فندق|فرص)|(مطاعم|كافيهات|عيادات|محلات)\s+في/i.test(text)) {
     defaultTarget = 'EMP-004';
@@ -1184,6 +1466,18 @@ export async function onRequest(context) {
     if (path === 'settings/ai-providers' && method === 'GET') return jsonRes(SEED_DATA.providers);
     if (path === 'schedule' && method === 'GET') {
       return jsonRes({ timezone: 'Africa/Cairo', daily_founder_standup_cairo: controls.daily_meeting_time_cairo, enabled: true, slots: SEED_DATA.schedule });
+    }
+    if (path === 'contingencies' && method === 'GET') {
+      if (db) {
+        const rows = (await db.prepare('SELECT * FROM contingency_plans ORDER BY created_at DESC LIMIT 20').all().catch(() => ({ results: [] }))).results || [];
+        return jsonRes(rows);
+      }
+      return jsonRes([]);
+    }
+    if (path === 'contingencies/invent' && method === 'POST') {
+      const b = await request.json().catch(() => ({}));
+      const blockers = b.blocker ? [String(b.blocker)] : [];
+      return jsonRes(await inventTechAlternativeEdge(env, blockers, 'founder_api_trigger', b.notify_telegram !== false));
     }
     if (path === 'standup' && method === 'GET') {
       const standup = structuredClone(SEED_DATA.standup || {});
@@ -1624,9 +1918,35 @@ export async function onRequest(context) {
 
     if (path.startsWith('schedule/run/') && method === 'POST') {
       const slotTime = path.replace('schedule/run/', '');
-      const slot = SEED_DATA.schedule.find((s) => s.time_cairo === slotTime) || SEED_DATA.schedule[0];
-      const done = await createAndRunTask(env, slot.employee_id, `[${slot.time_cairo} Africa/Cairo] ${slot.title}`, 'SCHEDULER_CAIRO');
-      return jsonRes({ slot, timezone: 'Africa/Cairo', structured_output: { status: 'completed', task_id: done.id, decisions: done.output } });
+      const body = await request.json().catch(() => ({}));
+      const notifyTg = body?.notify_telegram !== false;
+      const slot = SEED_DATA.schedule.find((s) => s.time_cairo === slotTime) || { time_cairo: slotTime, employee_id: 'EMP-001', title: `Scheduled Slot ${slotTime}` };
+      try {
+        if (slotTime === '11:45') {
+          const plan = await buildPreNoonPlanEdge(env, notifyTg);
+          return jsonRes({
+            slot,
+            timezone: 'Africa/Cairo',
+            structured_output: { status: 'completed', task_id: plan.task_id, employees_count: plan.employees_count, contingency_id: plan.contingency_id, briefing_delivery: plan.delivery, chunks: plan.chunks, decisions: { summary_ar: plan.plan_text_ar } },
+          });
+        }
+        if (slotTime === '17:00') {
+          const rep = await buildFivePmReportEdge(env, notifyTg);
+          return jsonRes({
+            slot,
+            timezone: 'Africa/Cairo',
+            structured_output: { status: 'completed', task_id: rep.task_id, tasks_today: rep.tasks_today, cron_today: rep.cron_today, briefing_delivery: rep.delivery, chunks: rep.chunks, decisions: { summary_ar: rep.report_text_ar } },
+          });
+        }
+        if (slotTime === '08:00') {
+          await inventTechAlternativeEdge(env, [], '08_00_morning_contingency', notifyTg);
+        }
+        const done = await createAndRunTask(env, slot.employee_id, `[${slot.time_cairo} Africa/Cairo] ${slot.title}`, 'SCHEDULER_CAIRO');
+        return jsonRes({ slot, timezone: 'Africa/Cairo', structured_output: { status: 'completed', task_id: done.id, decisions: done.output } });
+      } catch (slotErr) {
+        const recovered = await inventTechAlternativeEdge(env, [`Slot ${slotTime} error: ${String(slotErr).slice(0, 140)}`], `slot_recovery_${slotTime}`, true);
+        return jsonRes({ slot, timezone: 'Africa/Cairo', structured_output: { status: 'recovered_with_contingency', task_id: recovered.task_id, contingency_id: recovered.id, decisions: { summary_ar: recovered.alternative_ar } } });
+      }
     }
 
     if (path === 'cron/executions' && method === 'GET') {
@@ -2358,6 +2678,22 @@ export async function onRequest(context) {
         replyAr = `📈 تقرير عاصم: المتابعون الحاليون = ${ag.kpis.current_followers} | صافي الزيادة = +${ag.kpis.net_new_followers} | هدف الشهر 1 = +100 إلى +300.`;
       }
       else if (low === '/standup' || low === '/meeting') { replyAr = '🎙 موعد اجتماع الـ Standup اليومي: 1:00 ظهراً بتوقيت القاهرة (33 موظف).\nادخل الآن: https://power-to-tech-ai-company.pages.dev/app/'; }
+      else if (low === '/plan12' || /(خطة اليوم|خطة العمل|تاسكات الموظفين|تاسكات ال.?33)/i.test(text)) {
+        const plan = await buildPreNoonPlanEdge(env, false);
+        taskId = plan.task_id;
+        replyAr = plan.plan_text_ar;
+      }
+      else if (low === '/report5' || /(تقرير الساعة ?5|تقرير 5|تقرير المساء|الي تم|اللي تم)/i.test(text)) {
+        const rep = await buildFivePmReportEdge(env, false);
+        taskId = rep.task_id;
+        replyAr = rep.report_text_ar;
+      }
+      else if (low === '/alt' || low.startsWith('/alt ') || /(البديل التقني|اخترع بديل|حاجة عطلانة|شي عطلان)/i.test(text)) {
+        const issue = text.replace(/^\/alt\s*/i, '').trim();
+        const alt = await inventTechAlternativeEdge(env, issue ? [issue] : [], 'telegram_alt_command', false);
+        taskId = alt.task_id;
+        replyAr = `🛠 البديل التقني الفوري — زياد (EMP-002 CTO) [${alt.id}]:\n\n${alt.alternative_ar}`;
+      }
       else if (low === '/reel' || low.startsWith('/reel ')) {
         const topic = text.slice(5).trim() || 'إزاي تحوّل استفسارات صفحتك بالليل لمبيعات حقيقية في مصر';
         const rOut = await generateAndSaveCloudReel(env, topic, false);
@@ -2396,17 +2732,11 @@ export async function onRequest(context) {
         replyAr = `🧠 ${empObj.name_ar} (${done.assigned_employee_id} • ${modelLabel})\n[${taskId}]\n\n${done.output?.summary_ar || done.completion_evidence}`;
       }
 
-      if (replyAr.length > 3900) replyAr = `${replyAr.slice(0, 3890)}...`;
-      let delivery = 'recorded_requires_telegram_bot_token';
-      if (env?.TELEGRAM_BOT_TOKEN && chatId) {
-        const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text: replyAr }),
-        });
-        delivery = r.ok ? 'sent_via_telegram' : `failed_http_${r.status}`;
-      }
+      const tgSend = await sendTelegramChunked(env, chatId, replyAr);
+      const delivery = tgSend.delivery;
       const logId = uid('TGL');
-      if (db) await db.prepare('INSERT INTO telegram_audit_log (id, chat_id, username, command_text, authorized, task_id, reply_ar, delivery_status, created_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)').bind(logId, chatId, username, text.slice(0, 400), taskId, replyAr, delivery, nowCairo()).run();
-      return jsonRes({ log_id: logId, authorized: true, voice_transcribed: voiceTranscribed, task_id: taskId, reply_ar: replyAr, delivery_status: delivery });
+      if (db) await db.prepare('INSERT INTO telegram_audit_log (id, chat_id, username, command_text, authorized, task_id, reply_ar, delivery_status, created_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)').bind(logId, chatId, username, text.slice(0, 400), taskId, replyAr.slice(0, 3900), delivery, nowCairo()).run();
+      return jsonRes({ log_id: logId, authorized: true, voice_transcribed: voiceTranscribed, task_id: taskId, reply_ar: replyAr, delivery_status: delivery, chunks: tgSend.chunks });
     }
 
     // ------------------------------------------------------------------

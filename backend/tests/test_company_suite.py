@@ -363,11 +363,13 @@ def test_13_scheduled_execution_and_early_warnings(test_env):
     client, _ = test_env
     sched = client.get("/api/schedule").json()
     assert sched["timezone"] == "Africa/Cairo"
-    assert len(sched["slots"]) == 17
+    assert len(sched["slots"]) == 19
     assert any(s["time_cairo"] == "13:00" and s["founder_required"] is True for s in sched["slots"])
     assert any(s["time_cairo"] == "09:30" and s["employee_id"] == "EMP-031" for s in sched["slots"])
     assert any(s["time_cairo"] == "10:30" and s["employee_id"] == "EMP-033" for s in sched["slots"])
     assert any(s["time_cairo"] == "11:30" and s["employee_id"] == "EMP-032" for s in sched["slots"])
+    assert any(s["time_cairo"] == "11:45" and s["employee_id"] == "EMP-001" for s in sched["slots"])
+    assert any(s["time_cairo"] == "17:00" and s["employee_id"] == "EMP-030" for s in sched["slots"])
 
     run13 = client.post("/api/schedule/run/13:00")
     assert run13.status_code == 200

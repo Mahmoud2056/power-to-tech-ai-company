@@ -12,12 +12,14 @@ const CAIRO_SLOTS = [
   { hhmm: '10:30', emp: 'EMP-033', title: 'Community & Business Development Review (Basma)' },
   { hhmm: '11:00', emp: 'EMP-013', title: 'Sales Opportunity Processing (Mazen, Ahmed & Rana)' },
   { hhmm: '11:30', emp: 'EMP-032', title: 'Safe Multi-Channel Outreach Queue Review (Amr)' },
+  { hhmm: '11:45', emp: 'EMP-001', title: 'Pre-Noon Daily Plan & All 33 Employee Tasks Briefing (Omar & Ziad)' },
   { hhmm: '12:00', emp: 'EMP-012', title: 'Approved Social Media Publishing (Jana)' },
   { hhmm: '12:45', emp: 'EMP-001', title: 'Prepare 13:00 Founder Standup Briefing & Telegram Reminder' },
   { hhmm: '13:00', emp: 'EMP-001', title: 'Daily Live Founder Standup Window (13:00 Africa/Cairo)' },
   { hhmm: '13:15', emp: 'EMP-001', title: 'Meeting-to-Task Execution Conversion (Omar)' },
   { hhmm: '14:00', emp: 'EMP-019', title: 'Partnerships & Referral Operations (Sherif, Hana & Khaled)' },
   { hhmm: '16:00', emp: 'EMP-022', title: 'Customer Delivery & QA (Mahmoud, Aya & Hager)' },
+  { hhmm: '17:00', emp: 'EMP-030', title: '5:00 PM Actual Execution & Contingency Report (Omar, Yassin & Ziad)' },
   { hhmm: '18:00', emp: 'EMP-011', title: 'Creative Production & Video Preparation (Fares, Nour & Yara)' },
   { hhmm: '20:00', emp: 'EMP-024', title: 'Customer Success & Permitted Follow-ups (Nada & Malak)' },
   { hhmm: '21:00', emp: 'EMP-027', title: 'Financial Report & Independent Performance Audit (Mostafa & Yassin)' },
@@ -93,17 +95,34 @@ function uid(prefix) {
 }
 
 async function notifyTelegram(env, text) {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_FOUNDER_CHAT_ID) return false;
-  try {
-    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: env.TELEGRAM_FOUNDER_CHAT_ID, text }),
-    });
-    return r.ok;
-  } catch (_) {
-    return false;
+  if (!env?.TELEGRAM_BOT_TOKEN || !env?.TELEGRAM_FOUNDER_CHAT_ID) return false;
+  const full = String(text || '').trim();
+  if (!full) return false;
+  const chunks = [];
+  let cur = '';
+  for (const line of full.split('\n')) {
+    if ((cur + '\n' + line).length > 3650 && cur) {
+      chunks.push(cur);
+      cur = line;
+    } else {
+      cur = cur ? `${cur}\n${line}` : line;
+    }
   }
+  if (cur) chunks.push(cur);
+  let allOk = true;
+  for (const part of chunks) {
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chat_id: env.TELEGRAM_FOUNDER_CHAT_ID, text: part.slice(0, 4050) }),
+      });
+      if (!r.ok) allOk = false;
+    } catch (_) {
+      allOk = false;
+    }
+  }
+  return allOk;
 }
 
 async function syncMetaFollowersLive(env, db, cairo) {
@@ -385,6 +404,149 @@ async function checkMetaTokenHealth(env, db, cairo) {
   }
 }
 
+async function inventTechnicalAlternativeCron(env, db, cairo, blockers = [], sendAlert = true) {
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS contingency_plans (id TEXT PRIMARY KEY, owner_employee_id TEXT NOT NULL, blocker_summary TEXT NOT NULL, alternative_ar TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)`
+  ).run();
+
+  const activeIssues = [...blockers];
+  if (!env?.WHATSAPP_CLOUD_ACCESS_TOKEN || !env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) {
+    activeIssues.push('WhatsApp Cloud API محجوب حالياً (Payment disabled في Meta Business)');
+  }
+  if (!env?.META_PAGE_ACCESS_TOKEN) {
+    activeIssues.push('META_PAGE_ACCESS_TOKEN غير مضبوط');
+  }
+  const issueTxt = activeIssues.length ? activeIssues.join(' | ') : 'متابعة استقرار القنوات والبحث عن تحسين تقني استباقي';
+
+  let planAr = `البديل التقني النشط (زياد EMP-002 وعلي EMP-025):\n1) تحويل العملاء فوراً لمسار الموقع (/free-tools/ و/contact/) + ديموهات سلمى الخاصة بدل انتظار WhatsApp.\n2) الاعتماد على نشر فيسبوك Power2Tech التلقائي (12:00) + صيد OpenStreetMap التلقائي (08:15) + الريلز السحابية.\n3) تفعيل طابور التواصل اليدوي المعتمد في مركز الموافقات لحين فك قيد Meta رسمياً.`;
+  if (env?.GEMINI_API_KEY) {
+    const gAlt = await callGeminiSmartCron(
+      env,
+      `أنت زياد (EMP-002 — CTO) وعلي (EMP-025 — Integration Engineer) في شركة Power To Tech مصر.\nالعائق/العطل المكتشف الآن (${cairo.iso}): ${issueTxt}\n\nابتكر بديلاً تقنياً عملياً ومشروعاً بنسبة 100% (ممنوع تماماً التحايل على قيود Meta أو فبركة نتائج) باستخدام الأدوات السليمة الشغالة لدينا الآن: موقع https://power-to-tech-ai-company.pages.dev/ (والأدوات الـ 6 المجانية + نموذج التحليل)، ديموهات سلمى الخاصة، OpenStreetMap، فيسبوك Power2Tech، بوت تليجرام، والريلز السحابية.\nاكتب تشخيص العائق + 3 خطوات تقنية بديلة قابلة للتنفيذ فوراً اليوم بالعامية المصرية.`,
+      { maxTokens: 750, temperature: 0.45 }
+    );
+    if (gAlt?.text) planAr = gAlt.text;
+  }
+
+  const cpId = uid('ALT');
+  await db.prepare('INSERT INTO contingency_plans (id, owner_employee_id, blocker_summary, alternative_ar, status, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(cpId, 'EMP-002', issueTxt.slice(0, 400), planAr, 'active', cairo.iso).run();
+  await db.prepare('INSERT INTO events (event_type, actor_id, department, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind('tech.contingency_invented', 'EMP-002', 'F', JSON.stringify({ contingency_id: cpId, issue: issueTxt }), cairo.iso).run();
+
+  if (sendAlert) {
+    await notifyTelegram(env, `🛠 البديل التقني الفوري (زياد EMP-002 — ${cpId}):\n📌 العطل/العائق: ${issueTxt}\n\n${planAr}`);
+  }
+  return { id: cpId, issue: issueTxt, alternative_ar: planAr };
+}
+
+async function sendPreNoonPlanAndTasks(env, db, cairo) {
+  const m = await getLiveBriefingMetrics(db);
+  const todayTasks = (await db.prepare('SELECT assigned_employee_id, objective FROM tasks WHERE created_at LIKE ? ORDER BY created_at DESC LIMIT 60').bind(`${cairo.date}%`).all().catch(() => ({ results: [] }))).results || [];
+  const doneByEmp = {};
+  for (const t of todayTasks) {
+    doneByEmp[t.assigned_employee_id] = (doneByEmp[t.assigned_employee_id] || 0) + 1;
+  }
+
+  let latestAlt = await db.prepare('SELECT alternative_ar FROM contingency_plans ORDER BY created_at DESC LIMIT 1').first().catch(() => null);
+  if (!latestAlt) {
+    const createdAlt = await inventTechnicalAlternativeCron(env, db, cairo, [], false);
+    latestAlt = { alternative_ar: createdAlt.alternative_ar };
+  }
+
+  let execOverview = `هدف اليوم قبل الظهر: تحويل فرص المعادي والزمالك في CRM (${m.leads} فرصة، ${m.demos} ديموهات) وتكثيف المحتوى العضوي على Power2Tech (${m.followers} متابع) وتجهيز عرض 13:00 للمؤسس.`;
+  if (env?.GEMINI_API_KEY) {
+    const gPlan = await callGeminiSmartCron(
+      env,
+      `أنت عمر (EMP-001 CEO) وزياد (EMP-002 CTO) في Power To Tech مصر.\nالساعة الآن ${cairo.hhmm} بتوقيت القاهرة (قبل الظهر). اكتب ملخص خطة عمل اليوم التنفيذية في 4 نقاط عملية مركزة (الهدف التجاري، خطة النمو العضوي، الديموهات المستهدفة، والبديل التقني الفوري بدل القنوات المقفولة في Meta).\nالبيانات الحية: متابعون=${m.followers} (+${m.netNew})، فرص CRM=${m.leads}، ديموهات=${m.demos}، فرص OSM=${m.opps} (${m.recentOpps.slice(0, 2).join(' ; ')})، مهام منفذة اليوم حتى الآن=${todayTasks.length}، كاش=0.00 ج.م.`,
+      { maxTokens: 700, temperature: 0.42 }
+    );
+    if (gPlan?.text) execOverview = gPlan.text;
+  }
+
+  const lines = [
+    `📋 خطة عمل اليوم ومهام جميع الـ 33 موظف (قبل 12:00 — ${cairo.date})`,
+    `━━━━━━━━━━━━━━━━━━`,
+    execOverview,
+    ``,
+    `🛠 البديل التقني النشط (زياد EMP-002):`,
+    String(latestAlt?.alternative_ar || '').slice(0, 650),
+    ``,
+    `👥 جدول مهام كل موظف اليوم (33/33):`,
+  ];
+
+  for (const id of ROTATION_33) {
+    const [name, role] = EMPLOYEE_ROLES_33[id] || [id, 'عضو فريق'];
+    const shortRole = role.split('—')[1]?.trim() || role;
+    const cnt = doneByEmp[id] || 0;
+    const badge = cnt > 0 ? `✅(${cnt})` : `🎯`;
+    lines.push(`${badge} ${id} ${name}: ${shortRole}`);
+  }
+  lines.push(`\n🔗 المتابعة الحية: https://power-to-tech-ai-company.pages.dev/app/`);
+
+  await notifyTelegram(env, lines.join('\n'));
+  return { sent: true, tasks_so_far: todayTasks.length };
+}
+
+async function sendFivePmProgressReport(env, db, cairo) {
+  const m = await getLiveBriefingMetrics(db);
+  const todayTasks = (await db.prepare('SELECT id, assigned_employee_id, objective, status, created_at FROM tasks WHERE created_at LIKE ? ORDER BY created_at DESC LIMIT 100').bind(`${cairo.date}%`).all().catch(() => ({ results: [] }))).results || [];
+  const todayCron = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions WHERE created_at LIKE ?').bind(`${cairo.date}%`).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
+  const todayOpps = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM acquisition_opportunities WHERE discovered_at LIKE ?').bind(`${cairo.date}%`).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
+  const todayPubs = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM social_publications WHERE created_at LIKE ?').bind(`${cairo.date}%`).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
+  const quotaRow = await db.prepare('SELECT tasks_count, gemini_calls, recovered_errors FROM daily_quotas WHERE date_cairo = ?').bind(cairo.date).first().catch(() => ({}));
+  const latestAlt = await db.prepare('SELECT alternative_ar FROM contingency_plans ORDER BY created_at DESC LIMIT 1').first().catch(() => null);
+
+  const perEmp = {};
+  for (const t of todayTasks) {
+    const eid = t.assigned_employee_id || 'EMP-001';
+    if (!perEmp[eid]) perEmp[eid] = [];
+    perEmp[eid].push(String(t.objective || '').slice(0, 85));
+  }
+
+  let executiveRecap = `تم تنفيذ ${todayTasks.length} مهمة حقيقية عبر ${Object.keys(perEmp).length} موظف اليوم مع ${todayCron} دورة Cron مستقلة، دون أي اختلاق للعوائد (الكاش 0.00 ج.م).`;
+  if (env?.GEMINI_API_KEY) {
+    const summaryInput = Object.entries(perEmp).slice(0, 12).map(([k, v]) => `${k}(${v.length}): ${v[0]}`).join('\n');
+    const g5 = await callGeminiSmartCron(
+      env,
+      `أنت عمر (EMP-001 CEO) وياسين (EMP-030 المدقق) وزياد (EMP-002 CTO) في Power To Tech مصر.\nالساعة 5:00 مساءً بتوقيت القاهرة (${cairo.iso}). اكتب تقرير إنجاز الساعة 5 مساءً في 4 نقاط عملية مركزة بالعامية المصرية:\n1) ما تم إنجازه فعلياً اليوم حتى 17:00\n2) أثره على العملاء والمتابعين\n3) أي عطل/عائق حدث والبديل التقني المنفذ من زياد\n4) أولوية باقي المساء حتى تقرير 9 مساءً.\n\nأرقام D1 الحقيقية اليوم (${cairo.date}): مهام منفذة اليوم=${todayTasks.length} عبر ${Object.keys(perEmp).length} موظفين، دورات Cron اليوم=${todayCron}، فرص OSM جديدة اليوم=${todayOpps}، منشورات اليوم=${todayPubs}، أخطاء مستردة=${quotaRow?.recovered_errors || 0}، إجمالي CRM=${m.leads}، ديموهات=${m.demos}، متابعون=${m.followers}، كاش=0.00 ج.م.\nعينة مهام اليوم:\n${summaryInput}`,
+      { maxTokens: 750, temperature: 0.4 }
+    );
+    if (g5?.text) executiveRecap = g5.text;
+  }
+
+  const lines = [
+    `🕔 تقرير الإنجاز الفعلي الساعة 5:00 مساءً (${cairo.date} القاهرة)`,
+    `━━━━━━━━━━━━━━━━━━`,
+    executiveRecap,
+    ``,
+    `📊 أرقام D1 الموثقة حتى 17:00:`,
+    `• المهام المنفذة اليوم: ${todayTasks.length} مهمة (${Object.keys(perEmp).length} موظف نشط اليوم)`,
+    `• دورات الـ Cron المستقلة اليوم: ${todayCron} | أخطاء مستردة تقنياً: ${quotaRow?.recovered_errors || 0}`,
+    `• فرص OSM اليوم: +${todayOpps} (إجمالي ${m.opps}) | CRM: ${m.leads} | ديموهات: ${m.demos}`,
+    `• متابعو Power2Tech: ${m.followers} (+${m.netNew}) | الكاش المؤكد: 0.00 ج.م`,
+    ``,
+    `✅ تفاصيل ما نفذه الموظفون اليوم حتى الآن:`,
+  ];
+
+  const activeEntries = Object.entries(perEmp);
+  if (!activeEntries.length) {
+    lines.push('• لم تُسجل مهام مكتملة بعد بتاريخ اليوم.');
+  } else {
+    for (const [eid, objs] of activeEntries) {
+      const [name] = EMPLOYEE_ROLES_33[eid] || [eid];
+      lines.push(`• ${eid} (${name}) — ${objs.length} مهمة: ${objs[0]}`);
+    }
+  }
+  if (latestAlt?.alternative_ar) {
+    lines.push('', `🛠 البديل التقني المفعّل حالياً (زياد EMP-002):`, String(latestAlt.alternative_ar).slice(0, 600));
+  }
+  lines.push(`\n🔗 التفاصيل الكاملة: https://power-to-tech-ai-company.pages.dev/app/`);
+
+  await notifyTelegram(env, lines.join('\n'));
+  return { sent: true, tasks_today: todayTasks.length, employees_worked: activeEntries.length };
+}
+
 async function getAndIncrementQuota(db, dateStr, field, limit) {
   await db.prepare(
     `CREATE TABLE IF NOT EXISTS daily_quotas (date_cairo TEXT PRIMARY KEY, tasks_count INTEGER NOT NULL DEFAULT 0, gemini_calls INTEGER NOT NULL DEFAULT 0, recovered_errors INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`
@@ -464,11 +626,17 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
           .bind(slotKey, 'cairo_schedule_slot', JSON.stringify({ slot: s.hhmm, emp: s.emp }), cairo.iso).run();
 
         try {
+          if (s.hhmm === '08:00') {
+            await inventTechnicalAlternativeCron(env, db, cairo, [], true);
+          }
           if (s.hhmm === '08:15') {
             await discoverOsmOpportunitiesCron(env, db, cairo);
           }
           if (s.hhmm === '09:30') {
             await syncMetaFollowersLive(env, db, cairo);
+          }
+          if (s.hhmm === '11:45') {
+            await sendPreNoonPlanAndTasks(env, db, cairo);
           }
           if (s.hhmm === '12:00') {
             await publishScheduledFacebookPostIfDue(env, db, cairo);
@@ -477,8 +645,11 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
             const m = await getLiveBriefingMetrics(db);
             await notifyTelegram(
               env,
-              `🎙 تذكير Power To Tech 5.1 (12:45 بتوقيت القاهرة):\nاجتماع الـ Standup اليومي الساعة 1:00 ظهراً جاهز بالتقارير الحقيقية للـ 33 موظف.\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew}) | 📋 فرص CRM: ${m.leads} | ⚙️ مهام D1: ${m.tasks}\nادخل من موبايلك: https://power-to-tech-ai-company.pages.dev/app/`
+              `🎙 تذكير Power To Tech 6.0 (12:45 بتوقيت القاهرة):\nاجتماع الـ Standup اليومي الساعة 1:00 ظهراً جاهز بالتقارير الحقيقية للـ 33 موظف.\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew}) | 📋 فرص CRM: ${m.leads} | ⚙️ مهام D1: ${m.tasks}\nادخل من موبايلك: https://power-to-tech-ai-company.pages.dev/app/`
             );
+          }
+          if (s.hhmm === '17:00') {
+            await sendFivePmProgressReport(env, db, cairo);
           }
           if (s.hhmm === '18:00') {
             await generateDailyCloudReel(env, db, cairo);
@@ -488,7 +659,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
             const m = await getLiveBriefingMetrics(db);
             await notifyTelegram(
               env,
-              `📊 ملخص Power To Tech 5.1 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: 0.00 ج.م (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
+              `📊 ملخص Power To Tech 6.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: 0.00 ج.م (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
             );
           }
         } catch (slotErr) {
@@ -520,9 +691,10 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
 - صفحة Power2Tech: ${mLive.followers} متابع (+${mLive.netNew}) | المنشورات في السجل: ${mLive.pubs}
 - فرص CRM المسجلة: ${mLive.leads} | الديموهات الحية (${mLive.demos}): ${mLive.recentDemos.join(' ; ') || 'جاهزة في CRM'}
 - فرص OpenStreetMap الموثقة (${mLive.opps}): ${mLive.recentOpps.join(' ; ') || 'صيد 08:15 شغال'}
-- دورات Cron المسجلة: ${mLive.cronRuns} | الكاش المحصّل المؤكد: 0.00 ج.م (الهدف 6 عملاء، الباقات الرسمية: 1,299 و1,999 و2,999 ج.م + 750 تأسيس).
+- دورات Cron المسجلة: ${mLive.cronRuns} | الكاش المحصّل المؤكد: 0.00 ج.م (الهدف 6 عملاء، الباقات الرسمية: 999، 1,999، 2,999، 4,499 ج.م).
 
 المهمة المطلوبة منك الآن (${matchedSlot}): ${objective}
+قاعدة البديل التقني التلقائي: لو واجهت أي أداة أو قناة واقفة (زي قيود WhatsApp أو Instagram مؤقتاً)، لا تتوقف عن العمل — ابتكر أو فعّل فوراً البديل التقني الشرعي المتاح بالتنسيق مع زياد (EMP-002) عبر الموقع (/free-tools/, /contact/) أو ديموهات سلمى أو فيسبوك.
 اكتب تقريراً تنفيذياً موجزاً وذكياً بالعامية المصرية (2 إلى 4 جمل عملية محددة بأرقام حقيقية وخطوة تالية واضحة). ممنوع الكلام العام الفاضي أو اختلاق أرباح/عملاء.`;
       const gTask = await callGeminiSmartCron(
         env,
@@ -541,6 +713,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
   }
   if (recoveredErrors.length) {
     await db.prepare('UPDATE daily_quotas SET recovered_errors = recovered_errors + ? WHERE date_cairo = ?').bind(recoveredErrors.length, cairo.date).run().catch(() => {});
+    await inventTechnicalAlternativeCron(env, db, cairo, recoveredErrors, true).catch(() => {});
   }
 
   const evidence = `Cloudflare Cron Worker (${triggerSource}, ${execMode}, daily_tasks=${taskQuota.current}/${MAX_DAILY_TASKS}, recovered_errors=${recoveredErrors.length}) executed independently at ${cairo.iso} Africa/Cairo without local machine.`;
