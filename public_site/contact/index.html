@@ -70,11 +70,10 @@
                   <input id="cCity" name="city" data-placeholder-ar="القاهرة / الإسكندرية..." data-placeholder-en="Cairo / Alexandria..." placeholder="القاهرة / الإسكندرية..." />
                 </div>
               </div>
-              <div class="field">
-                <label for="cUrl" data-i18n-ar="رابط صفحتك على فيسبوك أو موقعك" data-i18n-en="Facebook Page or Website URL">رابط صفحتك على فيسبوك أو موقعك</label>
-                <input id="cUrl" name="page_url" type="url" dir="ltr" placeholder="https://facebook.com/yourpage" />
+              <div style="display:flex;align-items:flex-start;gap:10px;margin-block:16px;">
+                <input type="checkbox" id="cConsent" name="consent" required />
+                <label for="cConsent" data-i18n-ar="أوافق على التواصل معي بخصوص الطلب ده فقط." data-i18n-en="I agree to be contacted about this request only.">أوافق على التواصل معي بخصوص الطلب ده فقط.</label>
               </div>
-              <input type="hidden" name="posts_per_month" value="4" />
               <button type="submit" class="btn btn-primary btn-lg" style="width:100%;" data-i18n-ar="إرسال الطلب وتأكيد التواصل" data-i18n-en="Submit Request & Confirm Inquiry">إرسال الطلب وتأكيد التواصل</button>
               <div id="contactOut" class="result-panel" hidden aria-live="polite"></div>
             </form>
@@ -98,8 +97,8 @@
       PTT.onLangChange(() => PTT.renderIntegrationNotice('contactNotice'));
       PTT.initPage('contact', 'light');
       PTT.renderIntegrationNotice('contactNotice');
-      PTT.bindAnalyzerForm('contactForm', 'contactOut');
     })();
   </script>
+  <script src="/assets/ptt-contact-intake.js" defer></script>
 </body>
 </html>
