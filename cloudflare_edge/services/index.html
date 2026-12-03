@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="p2tech-release" content="liquid-glass-v8-approved" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>الحلول والخدمات — P2Tech</title>
   <meta name="description" content="تعرف على حلول P2Tech لإدارة السوشيال ميديا، صناعة المحتوى، أتمتة التسويق، تواصل العملاء، والـ CRM بشفافية كاملة لحالة كل تكامل." />
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/ptt-design-system.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/ptt-design-system.css?v=8" />
 </head>
-<body>
+<body data-ptt-public-page="services">
   <header id="pttHeader"></header>
-  <main id="mainContent">
+  <main id="mainContent" tabindex="-1">
     <section class="section-tight">
       <div class="container">
         <div class="section-head">
@@ -21,8 +22,7 @@
           <h1 data-i18n-ar="منظومة تسويق وأتمتة عملية مصممة لنتائج حقيقية" data-i18n-en="Practical marketing & automation solutions built for SMB growth">منظومة تسويق وأتمتة عملية مصممة لنتائج حقيقية</h1>
           <p class="lead" data-i18n-ar="كل خدمة مرتبطة بمساحة عملاء معزولة، موافقات مسبقة، وتقارير واقعية بدون مبالغة أو قنوات غير مفعلة." data-i18n-en="Every capability runs inside your isolated Customer Workspace with pre-publish approvals and honest integration statuses.">كل خدمة مرتبطة بمساحة عملاء معزولة، موافقات مسبقة، وتقارير واقعية بدون مبالغة أو قنوات غير مفعلة.</p>
         </div>
-        <div id="srvIntegrationNotice" style="margin-bottom:28px;"></div>
-        <div class="grid-3" id="srvCards"></div>
+        <div class="p2-service-list" id="srvCards"></div>
       </div>
     </section>
 
@@ -41,7 +41,7 @@
     </section>
   </main>
   <footer id="pttFooter"></footer>
-  <script src="/assets/ptt-ui.js"></script>
+  <script src="/assets/ptt-ui.js?v=8"></script>
   <script>
     (function () {
       function render() {
@@ -56,13 +56,9 @@
           { ico: 'barChart', st: 'live', arT: 'التقارير وتحليلات الأداء الحقيقية', enT: 'Factual Business Analytics', arD: 'عرض الأرقام المتاحة فعلياً من منشوراتك واستفساراتك وعملائك بدون أي بيانات مصطنعة.', enD: 'Clear metrics derived exclusively from real operational activity and verified sources.' },
         ];
         document.getElementById('srvCards').innerHTML = list.map((s) => `
-          <article class="card card-interactive"${s.id ? ` id="${s.id}" style="scroll-margin-top:90px;"` : ''}>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-              <div class="icon-box">${PTT.icon(s.ico, 20)}</div>
-              <span class="badge ${s.st === 'live' ? 'badge-success' : 'badge-warning'}">${s.st === 'live' ? (isEn ? 'Operational' : 'مفعل') : (isEn ? 'Web Live • Meta Pending' : 'الويب مفعل • Meta معلق')}</span>
-            </div>
-            <h3>${isEn ? s.enT : s.arT}</h3>
-            <p class="small" style="margin-top:8px;">${isEn ? s.enD : s.arD}</p>
+          <article${s.id ? ` id="${s.id}"` : ''}>
+            <div class="icon-box">${PTT.icon(s.ico,20)}</div>
+            <div><h3>${isEn ? s.enT : s.arT}</h3><p>${isEn ? s.enD : s.arD}</p></div>
           </article>
         `).join('');
 

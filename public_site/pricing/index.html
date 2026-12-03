@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="p2tech-release" content="liquid-glass-v8-approved" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>الأسعار والباقات — P2Tech</title>
   <meta name="description" content="مقارنة شفافة لباقات P2Tech الشهرية والخدمات السريعة بالجنيه المصري مع توضيح الحدود الفعلية وحالة القنوات." />
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/ptt-design-system.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/ptt-design-system.css?v=8" />
 </head>
-<body>
+<body data-ptt-public-page="pricing">
   <header id="pttHeader"></header>
-  <main id="mainContent">
+  <main id="mainContent" tabindex="-1">
     <section class="section-tight">
       <div class="container">
         <div class="section-head center">
@@ -30,7 +31,7 @@
           <a href="#integration-status" class="tab-pill" style="text-decoration:none;" data-i18n-ar="حالة القنوات" data-i18n-en="Channel Status">حالة القنوات</a>
         </div>
 
-        <div id="pricingIntegrationNotice" style="margin-bottom:28px;"></div>
+        <details class="p2-price-details" id="integration-status"><summary data-i18n-ar="راجع حالة القنوات قبل الاشتراك" data-i18n-en="Check channel availability before subscribing">راجع حالة القنوات قبل الاشتراك</summary><div id="pricingIntegrationNotice"></div></details>
         <div id="monthly-plans"></div>
       </div>
     </section>
@@ -56,7 +57,7 @@
     </section>
   </main>
   <footer id="pttFooter"></footer>
-  <script src="/assets/ptt-ui.js"></script>
+  <script src="/assets/ptt-ui.js?v=8"></script>
   <script>
     (function () {
       const EXPRESS = [

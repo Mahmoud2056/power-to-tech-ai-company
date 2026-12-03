@@ -1,7 +1,18 @@
 /* Power To Tech V7.0 — Private Founder Control Center (/app/)
-   Linear + Intercom + shadcn/ui Enterprise Architecture • 33 AI Employees • 19 Views • 13:00 Voice Meeting */
+   Linear + Intercom + shadcn/ui Enterprise Architecture • 33 AI Employees • 19 Views • 14:00 Cairo Meeting */
 (function () {
   const TOKEN_KEY = 'ptt_founder_token_session';
+  const MEET_KEY = 'ptt_founder_meet_session';
+  function normalizeMeetUrl(value) {
+    try {
+      const u = new URL(String(value || '').trim());
+      if (u.protocol !== 'https:' || u.hostname !== 'meet.google.com' || u.port || u.username || u.password || !/^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/.test(u.pathname)) return '';
+      return u.origin + u.pathname.replace(/\/$/, '');
+    } catch (_) { return ''; }
+  }
+  function getSavedMeetLink() {
+    try { return normalizeMeetUrl(sessionStorage.getItem(MEET_KEY)); } catch (_) { return ''; }
+  }
   const root = document.getElementById('founderRoot');
 
   const CRM_STAGES = ['Discovered', 'Qualified', 'Contact Eligible', 'Contacted', 'Interested', 'Demo', 'Proposal', 'Won', 'Lost'];
@@ -16,7 +27,7 @@
     { groupAr: 'التنفيذ والاجتماعات', groupEn: 'Operations & Voice', items: [
       { id: 'tasks', ico: 'listChecks', ar: 'إدارة المهام', en: 'Task Manager' },
       { id: 'activity', ico: 'activity', ar: 'سجل النشاط الحي', en: 'Activity Stream' },
-      { id: 'meetings', ico: 'mic', ar: 'اجتماع 13:00 الصوتي', en: 'Daily Meetings' },
+      { id: 'meetings', ico: 'mic', ar: 'الاجتماع الصوتي', en: 'Daily Meetings' },
     ]},
     { groupAr: 'المبيعات والعملاء', groupEn: 'Sales & CRM', items: [
       { id: 'crm', ico: 'briefcase', ar: 'إدارة العملاء CRM', en: 'CRM' },
@@ -42,11 +53,15 @@
   try { founderToken = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (_) {}
 
   const state = {
+    readStatus: {},
+    salesFilter: 'all',
+    marketingFilter: 'all',
+    calendarWeek: '1',
     authRequired: true,
     authenticated: false,
     authError: '',
     loading: true,
-    activeView: 'overview',
+    activeView: NAV_GROUPS.some(g => g.items.some(i => i.id === location.hash.slice(1))) ? location.hash.slice(1) : 'overview',
     sidebarOpen: false,
     empSearch: '',
     empDept: 'ALL',
@@ -108,7 +123,8 @@
   }
 
   async function safeApi(path, fallback) {
-    try { return await api(path); } catch (_) { return fallback; }
+    try { const result = await api(path); state.readStatus[path] = true; return result; }
+    catch (_) { state.readStatus[path] = false; return fallback; }
   }
 
   async function checkAuthAndLoad() {
@@ -202,7 +218,7 @@
   function renderLockScreen() {
     const en = isEn();
     root.innerHTML = `
-      <div style="min-height:100vh;display:flex;flex-direction:column;background:var(--ptt-bg);">
+      <div class="p2-auth-shell" style="display:flex;flex-direction:column;">
         <header style="padding:14px 24px;border-bottom:1px solid var(--ptt-border);display:flex;align-items:center;justify-content:space-between;">
           <a href="/" class="ptt-brand">
             <span class="ptt-brand-mark">${PTT.LOGO_MARK}</span>
@@ -219,16 +235,13 @@
         </header>
         <main style="flex:1;display:grid;place-items:center;padding:24px 16px;">
           <div class="card" style="width:min(440px,100%);padding:30px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-              <div class="icon-box">${PTT.icon('shield', 22)}</div>
-              <span class="badge badge-primary">FOUNDER AUTH</span>
-            </div>
+
             <h1 style="font-size:23px;margin-bottom:8px;">${en ? 'Founder Command Center' : 'تسجيل دخول مركز قيادة المؤسس'}</h1>
-            <p class="small" style="margin-bottom:20px;">${en ? 'Protected by server-side token authorization. Enter your Founder access token to manage all 33 AI employees and live operations.' : 'محمي بالتحقق من الخادم (Server-Side Token). أدخل رمز المؤسس للوصول للـ 33 موظف والعمليات الحية واجتماع 13:00.'}</p>
+            <p class="small" style="margin-bottom:20px;">${en ? 'Sign in with your founder access token.' : 'أدخل رمز دخول المؤسس للوصول إلى لوحة القيادة.'}</p>
             ${state.authError ? `<div class="alert-banner alert-danger" style="margin-bottom:14px;" role="alert">${esc(state.authError)}</div>` : ''}
             <form id="founderLockForm">
               <div class="field">
-                <label for="founderTokenInput">${en ? 'Founder Access Token' : 'رمز دخول المؤسس (FOUNDER_AUTH_TOKEN)'}</label>
+                <label for="founderTokenInput">${en ? 'Founder Access Token' : 'رمز دخول المؤسس'}</label>
                 <input id="founderTokenInput" type="password" dir="ltr" required autocomplete="current-password" placeholder="PTT5-..." />
               </div>
               <button type="submit" class="btn btn-primary" style="width:100%;">${PTT.icon('lock', 16)} ${en ? 'Unlock Command Center' : 'فتح مركز القيادة'}</button>
@@ -316,123 +329,76 @@
     const followers = Number(state.audience?.kpis?.current_followers ?? 46);
 
     if (state.activeView === 'overview') {
+      const hasProof = (t) => t.status === 'completed' && String(t.completion_evidence || '').trim().length > 0;
+      const verified = state.tasks.filter(hasProof);
+      const qualified = state.leads.filter((l) => ['qualified','contact eligible','contacted','interested','demo','proposal'].includes(String(l.stage || '').toLowerCase()));
+      const rawRevenue = state.finance?.verified_collected_revenue_egp ?? state.finance?.collected_cash_egp;
+      const fmt = new Intl.NumberFormat(en ? 'en-EG' : 'ar-EG');
+      const amount = Number.isFinite(Number(rawRevenue)) && rawRevenue !== null && rawRevenue !== undefined ? fmt.format(Number(rawRevenue)) + (en ? ' EGP' : ' ج.م') : '—';
+      const todayByDate = {};
+      for (const task of verified) {
+        const date = String(task.completed_at || task.updated_at || task.created_at || '').slice(0,10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(date)) todayByDate[date] = (todayByDate[date] || 0) + 1;
+      }
+      const dayPoints = Object.entries(todayByDate).sort(([a],[b])=>a.localeCompare(b)).slice(-7);
+      const maxTasks = Math.max(1,...dayPoints.map(([,value])=>value));
+      const kpis = [
+        [en?'Collected revenue':'الإيراد المحصّل',amount,'creditCard'],
+        [en?'Qualified opportunities':'الفرص المؤهلة',state.readStatus.leads ? fmt.format(qualified.length) : '—','briefcase'],
+        [en?'Completed with evidence':'مهام مكتملة بدليل',state.readStatus.tasks ? fmt.format(verified.length) : '—','listChecks'],
+        [en?'Customer conversations':'محادثات العملاء',state.readStatus.inbox ? fmt.format((state.inbox.conversations || []).length) : '—','inbox'],
+      ];
       return `
-        ${state.controls?.emergency_stop ? `<div class="alert-banner alert-danger" style="margin-bottom:20px;">${PTT.icon('alert', 18)}<strong>${en ? 'GLOBAL EMERGENCY STOP ACTIVE — Autonomous cycles are paused.' : 'إيقاف الطوارئ الشامل مفعل — تم تعليق الدورات التلقائية مؤقتاً.'}</strong></div>` : ''}
-
-        <!-- Linear-Style Command Bar -->
-        <div class="card" style="margin-bottom:20px;padding:18px;">
-          <form id="founderCmdForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <span class="badge badge-primary">⌘K</span>
-            <input id="founderCmdInput" class="input" style="flex:1;min-width:240px;" placeholder="${en ? 'Instruct any of the 33 AI employees (e.g., Omar status, Ziad contingency, Youssef OSM search)...' : 'وجّه أمراً مباشراً لأي من الـ 33 موظف (مثال: يا عمر خطة اليوم، يا زياد البديل التقني، يا مصطفى ابحث عن كافيهات)...'}" required />
-            <button type="submit" class="btn btn-primary" ${state.commandBusy ? 'disabled' : ''}>${state.commandBusy ? (en ? 'Executing...' : 'جارٍ التنفيذ...') : (en ? 'Execute Command' : 'تنفيذ الأمر')}</button>
+        <div class="p2-workhome-intro">
+          <div><h1>${en?'Company overview':'نظرة على الشركة'}</h1><p>${en?'Performance and decisions that need your attention.':'الأداء والقرارات اللي محتاجة متابعتك.'}</p></div>
+          <button type="button" class="btn btn-primary" data-view="meetings">${PTT.icon('mic',18)} ${en?'Open executive meeting':'افتح اجتماع الإدارة'}</button>
+        </div>
+        ${state.controls?.emergency_stop ? `<div class="alert-banner alert-danger" role="alert">${PTT.icon('alert',18)} ${en?'Emergency stop is active.':'إيقاف الطوارئ مفعّل.'}</div>` : ''}
+        <div class="kpi-grid p2-kpis">${kpis.map(([label,value,ico])=>`<article class="kpi-card"><div class="kpi-label">${esc(label)} ${PTT.icon(ico,16)}</div><div class="kpi-value" dir="auto">${esc(value)}</div></article>`).join('')}</div>
+        <div class="p2-workhome-panels">
+          <section><h2>${en?'Recent activity':'آخر النشاط'}</h2>
+            <ul class="p2-timeline">${state.events.slice(0,4).map((ev)=>`<li><div><strong>${esc(ev.event_type)}</strong><div class="small">${esc(state.employees.find(e=>e.id===ev.actor_id)?.[en?'name_en':'name_ar'] || ev.department || '')}</div></div><time class="small bidi-ltr">${esc(String(ev.created_at||'').slice(0,16))}</time></li>`).join('') || `<li class="small">${en?'No activity shown yet.':'مفيش نشاط ظاهر لسه.'}</li>`}</ul>
+            <button type="button" class="btn btn-ghost btn-sm" data-view="activity">${en?'View activity':'فتح سجل النشاط'}</button>
+          </section>
+          <section><h2>${en?'Needs your attention':'محتاج متابعتك'}</h2>
+            <ul class="p2-timeline"><li><span>${en?'Outreach approvals':'موافقات التواصل'}</span><strong>${state.readStatus.outreach ? pendingOutreach : '—'}</strong></li><li><span>${en?'Failed tasks':'مهام تعثرت'}</span><strong>${state.readStatus.tasks ? failedTasks : '—'}</strong></li></ul>
+            <button type="button" class="btn btn-ghost btn-sm" data-view="marketing">${en?'Review approvals':'راجع الموافقات'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-view="tasks">${en?'Open tasks':'افتح المهام'}</button>
+          </section>
+        </div>
+        ${dayPoints.length>1 ? `<section class="p2-chart"><h2>${en?'Verified work by day':'التنفيذ الموثّق حسب اليوم'}</h2><ul>${dayPoints.map(([day,value])=>`<li><time dir="ltr">${esc(day)}</time><meter min="0" max="${maxTasks}" value="${value}" aria-label="${esc(day)}">${value}</meter><strong>${value}</strong></li>`).join('')}</ul></section>` : ''}
+        <details class="p2-record-details" ${state.lastCmdResult?'open':''}><summary>${en?'Send an employee an instruction':'وجّه أمر لموظف'}</summary>
+          <form id="founderCmdForm" class="p2-command">
+            <label for="founderCmdInput" class="small">${en?'Instruction':'التوجيه'}</label>
+            <input id="founderCmdInput" class="input" required />
+            <button type="submit" class="btn btn-primary" ${state.commandBusy?'disabled':''}>${state.commandBusy ? (en?'Executing…':'جارٍ التنفيذ…') : (en?'Execute':'تنفيذ')}</button>
           </form>
-          ${state.lastCmdResult ? `<div class="result-panel" style="margin-top:12px;"><strong>${esc(state.lastCmdResult.assigned_employee_id || 'EMP-001')} • ${esc(state.lastCmdResult.id || '')}</strong><div style="white-space:pre-line;margin-top:6px;">${esc(parseTaskSummary(state.lastCmdResult))}</div></div>` : ''}
-        </div>
-
-        <!-- 8 Live D1 KPIs (Zero Fabricated Numbers) -->
-        <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">${en ? 'AI Workforce (33)' : 'الموظفون النشطون'} ${PTT.icon('users', 16)}</div><div class="kpi-value">${state.employees.length}</div><div class="kpi-sub">${en ? `${activeEmps} active now • 7 depts` : `${activeEmps} نشط الآن • 7 أقسام`}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Completed / Failed Tasks' : 'المهام المكتملة / الفاشلة'} ${PTT.icon('listChecks', 16)}</div><div class="kpi-value">${completedTasks} / ${failedTasks}</div><div class="kpi-sub">${en ? `Total D1 log: ${state.tasks.length}` : `إجمالي سجل D1: ${state.tasks.length}`}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Qualified Leads' : 'العملاء المؤهلون CRM'} ${PTT.icon('briefcase', 16)}</div><div class="kpi-value">${state.leads.length}</div><div class="kpi-sub">${en ? `Pending approvals: ${pendingOutreach}` : `موافقات معلقة: ${pendingOutreach}`}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Collected Revenue' : 'الإيراد المحصل المؤكد'} ${PTT.icon('creditCard', 16)}</div><div class="kpi-value">${collectedEgp.toFixed(2)} EGP</div><div class="kpi-sub">${en ? `Expenses: ${expensesEgp.toFixed(2)} • Net: ${netEgp.toFixed(2)}` : `مصاريف: ${expensesEgp.toFixed(2)} • صافي: ${netEgp.toFixed(2)}`}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Paying Customers' : 'العملاء الدافعون'}</div><div class="kpi-value">0 / 6</div><div class="kpi-sub">${en ? 'Month-1 target: 6' : 'هدف الشهر الأول: 6'}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Conversations & Portals' : 'المحادثات وحسابات العملاء'}</div><div class="kpi-value">${(state.inbox.conversations || []).length} / ${state.inbox.registered_customers || 0}</div><div class="kpi-sub">${en ? 'Inbox threads / Portal users' : 'محادثات / مساحات عملاء'}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Power2Tech Audience' : 'متابعو Power2Tech'}</div><div class="kpi-value">${followers}</div><div class="kpi-sub">${en ? `Net organic: <span class="bidi-ltr">+${state.audience?.kpis?.net_new_followers || 0}</span>` : `نمو عضوي صافي: <span class="bidi-ltr">+${state.audience?.kpis?.net_new_followers || 0}</span>`}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Cloud Cron Cycles' : 'صحة السحابة والكرون'} ${PTT.icon('server', 16)}</div><div class="kpi-value">${state.cronRuns.length}</div><div class="kpi-sub">${en ? '96/day • 0 EGP Cloudflare D1' : '96 دورة/يوم • 0 ج.م Cloudflare'}</div></div>
-        </div>
-
-        <div class="grid-2">
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-              <h3>${en ? 'Recent Real Activity Stream' : 'آخر الأنشطة الفعلية في D1'}</h3>
-              <button class="btn btn-ghost btn-sm" data-view="activity">${en ? 'View all' : 'عرض الكل'}</button>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:10px;">
-              ${state.events.slice(0, 6).map((ev) => `
-                <div style="padding-bottom:10px;border-bottom:1px solid var(--ptt-border);display:flex;justify-content:space-between;gap:10px;">
-                  <div><strong style="font-size:13.5px;">${esc(ev.event_type)}</strong><div class="small">${esc(ev.actor_id)} • Dept ${esc(ev.department)}</div></div>
-                  <span class="small bidi-ltr">${esc(String(ev.created_at || '').slice(0, 16))}</span>
-                </div>
-              `).join('') || `<div class="empty-state">${en ? 'No events yet' : 'لا توجد أحداث بعد'}</div>`}
-            </div>
-          </div>
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-              <h3>${en ? 'Active Technical Contingency (Ziad EMP-002)' : 'البديل التقني النشط (زياد EMP-002)'}</h3>
-              <button class="btn btn-secondary btn-sm" id="quickInventAltBtn">${en ? 'Run Ziad Audit' : 'فحص البديل الآن'}</button>
-            </div>
-            ${state.contingencies[0] ? `
-              <span class="badge badge-success" style="margin-bottom:8px;">${esc(state.contingencies[0].id)} • ${esc(state.contingencies[0].created_at)}</span>
-              <p class="small" style="white-space:pre-line;">${esc(String(state.contingencies[0].alternative_ar || '').slice(0, 420))}</p>
-            ` : `<div class="empty-state">${en ? 'No active contingency logged yet.' : 'اضغط لفحص البديل التقني الفوري وتسجيله في D1.'}</div>`}
-          </div>
-        </div>
+          ${state.lastCmdResult ? `<div class="result-panel">${esc(parseTaskSummary(state.lastCmdResult))}</div>` : ''}
+        </details>
       `;
     }
 
     if (state.activeView === 'office' || state.activeView === 'employees') {
       const q = state.empSearch.trim().toLowerCase();
-      const filtered = state.employees.filter((e) => {
-        const deptOk = state.empDept === 'ALL' || e.department_code === state.empDept;
-        const hay = `${e.id} ${e.name_ar} ${e.name_en} ${e.role} ${e.department}`.toLowerCase();
-        return deptOk && (!q || hay.includes(q));
-      });
+      const groups = new Map();
+      for (const e of state.employees) {
+        if (state.empDept !== 'ALL' && e.department_code !== state.empDept) continue;
+        if (q && !`${e.id} ${e.name_ar} ${e.name_en} ${e.role} ${e.department}`.toLowerCase().includes(q)) continue;
+        const group = e.department || e.department_code || (en?'Other':'أخرى');
+        if (!groups.has(group)) groups.set(group,[]);
+        groups.get(group).push(e);
+      }
       return `
-        <div class="card" style="padding:14px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-          <input id="empSearchInp" class="input" style="flex:1;min-width:200px;" value="${esc(state.empSearch)}" placeholder="${en ? 'Search 33 employees by name, ID, or role...' : 'ابحث بالاسم أو الكود EMP-001..033 أو الوظيفة...'}" />
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${['ALL', 'A', 'B', 'C', 'D', 'E', 'F', 'G'].map((d) => `<button type="button" class="tab-pill ${state.empDept === d ? 'active' : ''}" data-dept="${d}">${d === 'ALL' ? (en ? `All (${state.employees.length})` : `الكل (${state.employees.length})`) : `Dept ${d}`}</button>`).join('')}
-          </div>
-        </div>
-        ${state.activeView === 'office' ? `
-          <div class="grid-3">
-            ${filtered.map((e) => {
-              const lastTask = state.tasks.find((t) => t.assigned_employee_id === e.id);
-              return `
-                <article class="card card-interactive" style="cursor:pointer;" data-open-emp="${esc(e.id)}">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
-                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                      ${avatarHtml(e, 38)}
-                      <div style="min-width:0;">
-                        <strong style="display:block;font-size:15px;">${esc(en ? e.name_en : e.name_ar)} <span class="small bidi-ltr">${esc(e.id)}</span></strong>
-                        <span class="small">${esc(e.role)}</span>
-                      </div>
-                    </div>
-                    <span class="badge ${e.status === 'working' ? 'badge-primary' : 'badge-success'}">${esc(e.status || 'idle')}</span>
-                  </div>
-                  <p class="small" style="margin-bottom:10px;"><strong>${en ? 'Dept:' : 'القسم:'}</strong> ${esc(e.department)} • <strong>${en ? 'Mgr:' : 'المدير:'}</strong> <span class="bidi-ltr">${esc(e.manager_id)}</span></p>
-                  <div style="padding:8px 10px;border-radius:var(--r-sm);background:var(--ptt-surface-subtle);font-size:12.5px;">
-                    ${esc((lastTask?.objective || (e.daily_objectives || [])[0] || e.role).slice(0, 90))}
-                  </div>
-                  <div style="display:flex;justify-content:space-between;margin-top:10px;" class="small">
-                    <span>${en ? 'Tasks:' : 'المهام:'} <strong class="num">${e.tasks_completed || 0}</strong></span>
-                    <span class="bidi-ltr">${esc(String(e.updated_at || '').slice(0, 16))}</span>
-                  </div>
-                </article>
-              `;
-            }).join('')}
-          </div>
-        ` : `
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>ID</th><th>${en ? 'Employee' : 'الموظف'}</th><th>${en ? 'Department' : 'القسم'}</th><th>${en ? 'Manager' : 'المدير'}</th><th>${en ? 'Status' : 'الحالة'}</th><th>${en ? 'Tasks' : 'المهام'}</th><th>${en ? 'Tokens' : 'التوكنز'}</th><th></th></tr></thead>
-              <tbody>
-                ${filtered.map((e) => `
-                  <tr>
-                    <td class="bidi-ltr"><strong>${esc(e.id)}</strong></td>
-                    <td><div style="display:flex;align-items:center;gap:8px;">${avatarHtml(e, 28)}<div><strong>${esc(en ? e.name_en : e.name_ar)}</strong><div class="small">${esc(e.role)}</div></div></div></td>
-                    <td class="small">${esc(e.department)} (${esc(e.department_code)})</td>
-                    <td class="bidi-ltr small">${esc(e.manager_id)}</td>
-                    <td><span class="badge badge-success">${esc(e.status || 'idle')}</span></td>
-                    <td class="num"><strong>${e.tasks_completed || 0}</strong></td>
-                    <td class="num small">${Number(e.tokens_used || 0).toLocaleString('en-US')}</td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" data-open-emp="${esc(e.id)}">${en ? 'Inspect' : 'تفاصيل'}</button></td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        `}
+        <div class="p2-workhome-intro"><div><h1>${en?'Team directory':'دليل الفريق'}</h1><p>${en?'Browse by department or find someone by name.':'دور على موظف بالاسم أو افتح القسم اللي محتاجه.'}</p></div><button class="btn btn-secondary" type="button" data-view="departments">${en?'Departments':'الأقسام'}</button></div>
+        <label class="small" for="empSearchInp">${en?'Search employees':'ابحث عن موظف'}</label>
+        <input id="empSearchInp" class="input" style="margin-bottom:14px;" type="search" autocomplete="off" value="${esc(state.empSearch)}" placeholder="${en?'Name or role':'الاسم أو الوظيفة'}" />
+        ${state.empDept!=='ALL'?`<button type="button" class="btn btn-secondary" data-dept="ALL">${en?'Show all departments':'اعرض كل الأقسام'}</button>`:''}
+        ${[...groups].map(([group,items],i)=>`<details class="p2-directory-group" ${q||state.empDept!=='ALL'||i===0?'open':''}><summary><strong>${esc(group)}</strong> <span class="small">(${items.length})</span></summary><ul class="p2-directory-list">${items.map((e)=>{
+          const tasks=state.tasks.filter(t=>t.assigned_employee_id===e.id);
+          const current=tasks.find(t=>String(t.status||'').toLowerCase()==='in_progress');
+          const last=tasks.find(t=>t.status==='completed' && String(t.completion_evidence||'').trim());
+          return `<li><button type="button" data-open-emp="${esc(e.id)}" class="p2-directory-row">${avatarHtml(e,34)}<span><strong>${esc(en?e.name_en:e.name_ar)}</strong><small>${esc(e.role)}</small></span><span class="p2-directory-task"><span>${esc(current?.objective || (en?'No active task recorded':'مفيش مهمة جارية مسجّلة'))}</span>${last ? `<small dir="auto">${en?'Last evidence:':'آخر دليل:'} ${esc(String(last.completed_at||last.updated_at||last.created_at||'').slice(0,16))}</small>` : ''}</span><span class="badge ${current?'badge-primary':'badge-neutral'}">${current?(en?'In progress':'قيد التنفيذ'):(en?'No active task':'مفيش مهمة جارية')}</span></button></li>`;
+        }).join('')}</ul></details>`).join('') || `<div class="empty-state">${en?'No matching records.':'مفيش نتائج مطابقة.'}</div>`}
       `;
     }
 
@@ -559,6 +525,7 @@
       const agenda = Array.isArray(m?.agenda) ? m.agenda : (state.standup?.agenda || ['مراجعة إنجازات الـ 33 موظف', 'فحص خط المبيعات والديموهات', 'حالة البديل التقني والقنوات', 'توزيع أولويات اليوم']);
       const speakerEmp = state.employees.find((e) => e.id === state.speakingEmpId);
       const micSupported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+      const googleMeet = normalizeMeetUrl(m?.google_meet_url || m?.meet_url || state.standup?.google_meet_url) || getSavedMeetLink();
       return `
         <div class="grid-2" style="align-items:start;gap:20px;">
           <!-- Left: Live Voice Room Controls, Avatars & Real Captions -->
@@ -566,38 +533,42 @@
             <div class="card" style="min-width:0;max-width:100%;overflow:hidden;">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
                 <div style="min-width:0;">
-                  <span class="badge badge-primary bidi-ltr">13:00 Africa/Cairo</span>
-                  <h2 style="font-size:20px;margin-top:6px;">${en ? 'Daily Voice Meeting Room (33 AI Employees)' : 'غرفة الاجتماع الصوتي اليومي — 1:00 ظهراً'}</h2>
+                  <span class="small">${en ? 'Daily meeting · 14:00 Cairo' : 'الاجتماع اليومي · ٢ ظهرًا بتوقيت القاهرة'}</span>
+                  <h2 style="font-size:20px;margin-top:6px;">${en ? 'Executive voice meeting' : 'الاجتماع الصوتي للإدارة'}</h2>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button type="button" id="startMeetingBtn" class="btn btn-primary btn-sm">${PTT.icon('play', 14)} ${en ? 'Start Live Meeting' : 'بدء اجتماع جديد'}</button>
+                  ${googleMeet ? `<a href="${esc(googleMeet)}" class="btn btn-primary" target="_blank" rel="noopener noreferrer">${PTT.icon('video',16)} ${en?'Join Google Meet':'انضم على Google Meet'}</a>` : ''}
+                  <button type="button" id="startMeetingBtn" class="btn ${googleMeet?'btn-secondary':'btn-primary'} btn-sm">${PTT.icon('play', 14)} ${en ? 'Start voice meeting here' : 'ابدأ الاجتماع الصوتي هنا'}</button>
                   ${m && m.status === 'active' ? `<button type="button" id="endMeetingBtn" class="btn btn-danger btn-sm">${en ? 'End Meeting' : 'إنهاء الاجتماع'}</button>` : ''}
                 </div>
               </div>
 
               <!-- Real Connection & Microphone Status (Zero Fake Waveforms) -->
               <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
-                <span class="badge ${m ? 'badge-success' : 'badge-warning'}"><span class="status-dot ${m ? 'dot-success' : 'dot-warning'}"></span>${m ? `${en ? 'Session' : 'الجلسة'}: ${esc(m.id)} (${esc(m.status)})` : (en ? 'No active session — click Start' : 'اضغط بدء اجتماع جديد')}</span>
+                <span class="badge ${m ? 'badge-success' : 'badge-warning'}"><span class="status-dot ${m ? 'dot-success' : 'dot-warning'}"></span>${m?.status==='active' ? (en?'Session active':'الجلسة شغّالة') : (en?'Not connected':'مش متصل باجتماع')}</span>
                 <span class="badge ${state.micState === 'listening' ? 'badge-danger' : (micSupported ? 'badge-success' : 'badge-warning')}">
                   ${state.micState === 'listening' ? (en ? 'Mic: Listening Live' : 'الميكروفون: يستمع الآن') : (micSupported ? (en ? 'Mic: Browser Speech Ready' : 'الميكروفون: جاهز للتحدث') : (en ? 'Mic: Unsupported in Browser (Use Text)' : 'الميكروفون غير مدعوم هنا (استخدم الكتابة)'))}
                 </span>
                 ${speakerEmp ? `<span class="badge badge-primary">${en ? 'Active Speaker:' : 'المتحدث الآن:'} ${esc(en ? speakerEmp.name_en : speakerEmp.name_ar)} (${esc(speakerEmp.id)})</span>` : ''}
               </div>
 
-              <!-- Active Speaker Strip -->
-              <div style="display:flex;gap:10px;width:100%;max-width:100%;overflow-x:auto;padding:8px 2px 12px;margin-bottom:12px;-webkit-overflow-scrolling:touch;">
-                ${state.employees.slice(0, 12).map((e) => {
-                  const speaking = state.speakingEmpId === e.id;
-                  return `
-                    <button type="button" data-pick-speaker="${esc(e.id)}" style="background:none;border:2px solid ${speaking ? 'var(--ptt-primary)' : 'var(--ptt-border)'};border-radius:var(--r-md);padding:8px 10px;min-width:96px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ptt-text);">
-                      ${avatarHtml(e, 36)}
-                      <span style="font-size:12px;font-weight:600;white-space:nowrap;">${esc(en ? e.name_en : e.name_ar)}</span>
-                      <span class="small" style="font-size:10.5px;">${speaking ? (en ? 'Speaking' : 'يتحدث الآن') : esc(e.id)}</span>
-                    </button>
-                  `;
-                }).join('')}
+
+              <div class="p2-speaker">
+                ${speakerEmp ? avatarHtml(speakerEmp,66) : PTT.icon('mic',34)}
+                <strong>${speakerEmp ? esc(en?speakerEmp.name_en:speakerEmp.name_ar) : (en?'No one is speaking':'مفيش متحدث حاليًا')}</strong>
+                <span class="small">${googleMeet ? (en?'Google Meet link is available':'رابط Google Meet متاح') : (en?'No verified Google Meet link configured':'لسه مفيش رابط Google Meet متحقق منه')}</span>
               </div>
 
+              <details class="p2-record-details">
+                <summary>${en?'Google Meet settings':'إعداد رابط Google Meet'}</summary>
+                <form id="p2MeetLinkForm" class="p2-command">
+                  <label class="small" for="p2MeetLinkInput">${en?'Google Meet URL':'رابط Google Meet'}</label>
+                  <input id="p2MeetLinkInput" class="input" type="url" dir="ltr" autocomplete="off" placeholder="https://meet.google.com/…" />
+                  <button class="btn btn-secondary" type="submit">${en?'Save for this session':'احفظ للجلسة دي'}</button>
+                  <button class="btn btn-ghost" id="p2MeetLinkRemove" type="button" ${getSavedMeetLink()?'':'hidden'}>${en?'Remove saved link':'احذف الرابط المحفوظ'}</button>
+                  <p class="small">${en?'Only stored in this browser tab.':'الرابط بيتحفظ في التبويب ده بس.'}</p>
+                </form>
+              </details>
               <!-- Live Arabic Captions Box -->
               <div style="padding:14px;border-radius:var(--r-md);background:var(--ptt-surface-subtle);border:1px solid var(--ptt-border);margin-bottom:14px;">
                 <div class="small" style="font-weight:700;margin-bottom:4px;">${en ? 'Live Captions' : 'الترجمة النصية الفورية (Live Captions)'}</div>
@@ -612,7 +583,7 @@
                 <button type="button" id="muteToggleBtn" class="btn btn-secondary">
                   ${state.meetingMuted ? (en ? 'Unmute Voice' : 'تشغيل الصوت') : (en ? 'Mute Voice' : 'كتم الصوت')}
                 </button>
-                <select id="meetingEmpSelect" class="select" style="width:100%;max-width:100%;min-width:0;flex:1 1 200px;">
+                <select id="meetingEmpSelect" class="select" aria-label="${en?'Choose a participant':'اختر مشارك'}" style="width:100%;max-width:100%;min-width:0;flex:1 1 200px;">
                   <option value="GROUP" ${state.meetingTargetEmp === 'GROUP' ? 'selected' : ''}>${en ? 'Group Discussion (Panel)' : 'نقاش جماعي للفريق'}</option>
                   ${state.employees.map((e) => `<option value="${esc(e.id)}" ${state.meetingTargetEmp === e.id ? 'selected' : ''}>${esc(e.id)} — ${esc(en ? e.name_en : e.name_ar)} (${esc(e.role)})</option>`).join('')}
                 </select>
@@ -625,8 +596,7 @@
             </div>
 
             <!-- Live Transcript -->
-            <div class="card">
-              <h3 style="margin-bottom:12px;">${en ? 'Meeting Transcript' : 'نص الاجتماع المباشر'}</h3>
+            <details class="card p2-record-details"><summary><strong>${en ? 'Meeting Transcript' : 'نص الاجتماع المباشر'}</strong></summary>
               <div class="chat-stack" style="max-height:360px;overflow-y:auto;">
                 ${transcript.map((t) => `
                   <div class="chat-msg ${t.speaker_id === 'FOUNDER' ? 'chat-msg-human' : 'chat-msg-customer'}">
@@ -635,21 +605,19 @@
                   </div>
                 `).join('') || `<div class="empty-state">${en ? 'Transcript appears here once the meeting starts.' : 'يظهر سجل الحوار هنا فور بدء الاجتماع.'}</div>`}
               </div>
-            </div>
+            </details>
           </div>
 
           <!-- Right: Agenda, Action Items, Reports & History -->
           <div style="display:flex;flex-direction:column;gap:16px;min-width:0;max-width:100%;">
-            <div class="card">
-              <h3 style="margin-bottom:10px;">${en ? 'Meeting Agenda' : 'أجندة الاجتماع اليومي'}</h3>
+            <details class="card p2-record-details"><summary><strong>${en ? 'Meeting Agenda' : 'أجندة الاجتماع اليومي'}</strong></summary>
               <ul class="feature-list" style="margin:0;">${agenda.map((a) => `<li>${PTT.icon('check', 15)}<span>${esc(typeof a === 'string' ? a : (a.title_ar || a.topic || JSON.stringify(a)))}</span></li>`).join('')}</ul>
-            </div>
-            <div class="card">
-              <h3 style="margin-bottom:10px;">${en ? `Action Items & Decisions (${actions.length})` : `القرارات والمهام الصادرة (${actions.length})`}</h3>
+            </details>
+            <details class="card p2-record-details">
+              <summary><strong>${en ? `Action Items & Decisions (${actions.length})` : `القرارات والمهام الصادرة (${actions.length})`}</strong></summary>
               ${actions.length ? actions.map((a) => `<div style="padding:8px 0;border-bottom:1px solid var(--ptt-border);font-size:13.5px;"><strong>${esc(a.responsible_employee_id)} • ${esc(a.task_id)}</strong><div class="small">${esc(a.objective_ar)}</div></div>`).join('') : `<div class="small">${en ? 'Actionable founder instructions automatically generate D1 tasks here.' : 'أي توجيه تنفيذي في الاجتماع ينشئ مهمة حقيقية مسجلة هنا تلقائياً.'}</div>`}
-            </div>
-            <div class="card">
-              <h3 style="margin-bottom:10px;">${en ? 'Meeting History' : 'سجل الاجتماعات السابقة'}</h3>
+            </details>
+            <details class="card p2-record-details"><summary><strong>${en ? 'Meeting History' : 'سجل الاجتماعات السابقة'}</strong></summary>
               <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;">
                 ${state.meetings.slice(0, 8).map((mh) => `
                   <button type="button" class="app-nav-item ${m && m.id === mh.id ? 'active' : ''}" data-load-meeting="${esc(mh.id)}">
@@ -658,34 +626,34 @@
                   </button>
                 `).join('') || `<div class="small">—</div>`}
               </div>
-            </div>
+            </details>
           </div>
         </div>
       `;
     }
 
     if (state.activeView === 'crm') {
+      const stageGroups = {
+        qualified: ['Qualified','Contact Eligible'],
+        active: ['Contacted','Interested','Demo'],
+        proposal: ['Proposal'],
+        won: ['Won'],
+      };
+      const tabs = [['all','الكل','All'],['qualified','مؤهلة','Qualified'],['active','محادثات نشطة','Active'],['proposal','عروض','Proposals'],['won','عملاء فعليون','Won']];
+      const records = state.leads.filter((l) => state.salesFilter==='all' || stageGroups[state.salesFilter]?.includes(l.stage));
       return `
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>${en ? 'Business' : 'المشروع'}</th><th>${en ? 'Industry / City' : 'القطاع / المدينة'}</th><th>${en ? 'Consent & Eligibility' : 'الموافقة والأهلية'}</th><th>${en ? 'CRM Stage' : 'مرحلة البيع'}</th><th>${en ? 'Demo Action' : 'توليد ديمو'}</th></tr></thead>
-            <tbody>
-              ${state.leads.map((l) => `
-                <tr>
-                  <td><strong>${esc(l.business_name)}</strong><div class="small bidi-ltr">${esc(l.source_url || l.source_engine || '')}</div></td>
-                  <td class="small">${esc(l.industry)} • ${esc(l.city)}</td>
-                  <td><span class="badge ${l.consent_status === 'opted_in' ? 'badge-success' : 'badge-warning'}">${esc(l.consent_status || 'review')}</span></td>
-                  <td>
-                    <select class="select" style="min-height:36px;padding:4px 8px;" data-founder-stage="${esc(l.id)}">
-                      ${CRM_STAGES.map((st) => `<option value="${st}" ${l.stage === st ? 'selected' : ''}>${st}</option>`).join('')}
-                    </select>
-                  </td>
-                  <td><button type="button" class="btn btn-secondary btn-sm" data-gen-demo="${esc(l.id)}">${en ? 'Build Demo' : 'بناء ديمو'}</button></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
+        <div class="p2-workhome-intro"><div><h1>${en?'Sales workspace':'مساحة المبيعات'}</h1><p>${en?'See the stage and contact eligibility before taking action.':'شوف مرحلة العميل وأهلية التواصل قبل ما تاخد خطوة.'}</p></div><button class="btn btn-secondary" type="button" data-view="pipeline">${en?'Full pipeline':'عرض المسار الكامل'}</button></div>
+        <div class="p2-filter-row" aria-label="${en?'Sales filters':'فلاتر المبيعات'}">${tabs.map(([id,ar,eng])=>`<button type="button" class="tab-pill ${id===state.salesFilter?'active':''}" data-crm-filter="${id}" aria-pressed="${id===state.salesFilter}">${en?eng:ar}</button>`).join('')}</div>
+        <section class="p2-record-stack" aria-label="${en?'Sales records':'سجلات المبيعات'}">
+          ${records.map((l)=>`<details class="p2-record-details"><summary>
+            <strong>${esc(l.business_name)}</strong><span class="small">${esc(l.stage || '—')} · ${esc(l.consent_status || (en?'Needs review':'تحتاج مراجعة'))}</span>
+          </summary><div class="p2-record-body">
+            <p>${esc(l.industry || '—')} · ${esc(l.city || '—')}</p>
+            ${l.source_url || l.source_engine ? `<p class="small" dir="auto">${esc(l.source_url || l.source_engine)}</p>` : ''}
+            <label class="small">${en?'Sales stage':'مرحلة البيع'}<select class="select" data-founder-stage="${esc(l.id)}">${CRM_STAGES.map((stage)=>`<option value="${stage}" ${l.stage===stage?'selected':''}>${stage}</option>`).join('')}</select></label>
+            <button type="button" class="btn btn-secondary" data-gen-demo="${esc(l.id)}">${en?'Build demo':'بناء ديمو'}</button>
+          </div></details>`).join('') || `<p class="empty-state">${en?'No opportunities in this view.':'مفيش فرص في الفلتر ده.'}</p>`}
+        </section>
       `;
     }
 
@@ -749,8 +717,31 @@
     }
 
     if (state.activeView === 'marketing') {
+      const filters = [['all','الكل','All'],['draft','مسودة','Draft'],['ready','جاهز','Ready'],['scheduled','مجدول','Scheduled'],['published','منشور','Published'],['failed','تعذّر','Failed']];
+      const classify = (value) => {
+        const v = String(value || '').toLowerCase();
+        if (v.includes('fail') || v.includes('error')) return 'failed';
+        if (v.includes('publish') || v==='sent') return 'published';
+        if (v.includes('schedule') || v.includes('queue')) return 'scheduled';
+        if (v.includes('approved') || v.includes('ready') || v==='rendered') return 'ready';
+        if (v.includes('draft') || v.includes('pending') || v.includes('review')) return 'draft';
+        return 'other';
+      };
+      const media = [
+        ...(state.calendar?.items || []).map(c => ({ title:c.title_ar, kind:en?'Content':'محتوى', status:c.status || c.founder_approval_status })),
+        ...state.reels.map(r => ({ title:r.title_ar || r.title_en || r.id, kind:en?'Reel':'ريل', status:r.status, url:r.id ? '/reels/live/'+encodeURIComponent(r.id):'' })),
+        ...state.socialPubs.map(o => ({ title:(o.title_ar || o.message_ar || '').slice(0,85), kind:en?'Facebook post':'منشور فيسبوك', status:o.status, url:o.published_url })),
+      ].filter(x=>x.title && (state.marketingFilter==='all' || classify(x.status)===state.marketingFilter));
+      const safePublication = value => {
+        if (!value) return '';
+        if (/^\/reels\/live\/[A-Za-z0-9_%.-]+$/.test(value)) return value;
+        try { const u = new URL(value); return u.protocol==='https:' && ['www.facebook.com','facebook.com','fb.watch'].includes(u.hostname) ? u.href : ''; } catch (_) { return ''; }
+      };
       return `
-        <h3 style="margin-bottom:12px;">${en ? 'Outreach Approval Queue' : 'قائمة موافقات التواصل التسويقي'}</h3>
+        <div class="p2-workhome-intro"><div><h1>${en?'Marketing studio':'استوديو التسويق'}</h1><p>${en?'Review work before it goes out.':'راجع الشغل قبل ما يطلع.'}</p></div><div class="p2-filter-row"><button class="btn btn-secondary" type="button" data-view="calendar">${en?'Content calendar':'تقويم المحتوى'}</button><button class="btn btn-secondary" type="button" data-view="video">${en?'Video & reels':'الفيديو والريلز'}</button></div></div>
+        <div class="p2-filter-row" aria-label="${en?'Content status filters':'فلاتر حالة المحتوى'}">${filters.map(([id,ar,eng])=>`<button type="button" class="tab-pill ${id===state.marketingFilter?'active':''}" data-marketing-filter="${id}" aria-pressed="${id===state.marketingFilter}">${en?eng:ar}</button>`).join('')}</div>
+        <div class="p2-record-stack p2-media-list" style="margin-bottom:16px;">${media.slice(0,18).map(item=>`<article class="p2-record-details"><span class="small">${esc(item.kind)}${item.status?' · '+esc(item.status):''}</span><h3>${esc(item.title)}</h3>${safePublication(item.url)?`<a class="p2-text-link" target="_blank" rel="noopener noreferrer" href="${esc(safePublication(item.url))}">${en?'Open preview':'افتح المعاينة'}</a>`:''}</article>`).join('')||`<p class="empty-state">${en?'No content in this filter.':'مفيش محتوى في الفلتر ده.'}</p>`}</div>
+        <details class="p2-record-details"><summary><strong>${en ? 'Outreach approvals' : 'موافقات التواصل'} (${pendingOutreach})</strong></summary>
         <div class="table-wrap" style="margin-bottom:24px;">
           <table class="data-table">
             <thead><tr><th>${en ? 'Business' : 'المشروع'}</th><th>${en ? 'Message Draft' : 'نص الرسالة'}</th><th>${en ? 'Status' : 'الحالة'}</th><th>${en ? 'Action' : 'القرار'}</th></tr></thead>
@@ -769,7 +760,7 @@
             </tbody>
           </table>
         </div>
-        <h3 style="margin-bottom:12px;">${en ? `Facebook Social Publications (${state.socialPubs.length})` : `سجل النشر على فيسبوك (${state.socialPubs.length})`}</h3>
+        </details><details class="p2-record-details"><summary><strong>${en ? 'Publishing history':'سجل النشر'} (${state.socialPubs.length})</strong></summary>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>ID</th><th>${en ? 'Status' : 'الحالة'}</th><th>${en ? 'Published URL' : 'رابط المنشور'}</th><th>${en ? 'Copy' : 'النص'}</th></tr></thead>
@@ -778,12 +769,14 @@
             </tbody>
           </table>
         </div>
+        </details>
       `;
     }
 
     if (state.activeView === 'calendar') {
-      const items = state.calendar?.items || [];
+      const items = (state.calendar?.items || []).filter((item) => state.calendarWeek==='all' || Math.ceil(Number(item.day_number)/7)===Number(state.calendarWeek));
       return `
+        <div class="p2-workhome-intro"><div><h1>${en?'Content calendar':'تقويم المحتوى'}</h1><p>${en?'Review one week at a time.':'راجع محتوى أسبوع واحد في كل مرة.'}</p></div><label class="small">${en?'Week':'الأسبوع'}<select class="select" id="p2CalendarWeek">${['1','2','3','4','5','all'].map(w=>`<option value="${w}" ${state.calendarWeek===w?'selected':''}>${w==='all'?(en?'Full plan':'الخطة كلها'):w}</option>`).join('')}</select></label></div>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>${en ? 'Day' : 'اليوم'}</th><th>${en ? 'Title & Industry' : 'العنوان والقطاع'}</th><th>${en ? 'Status' : 'الحالة'}</th><th>${en ? 'Approval' : 'الموافقة'}</th></tr></thead>
@@ -964,7 +957,15 @@
 
   function renderApp() {
     const en = isEn();
-    const curNav = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === state.activeView) || NAV_GROUPS[0].items[0];
+    const items = NAV_GROUPS.flatMap((g) => g.items);
+    const curNav = items.find((i) => i.id === state.activeView) || items[0];
+    const primary = [
+      ['overview','نظرة عامة','Overview'],['office','الفريق','Team'],['crm','المبيعات','Sales'],
+      ['marketing','التسويق','Marketing'],['tasks','العمليات','Operations'],['meetings','الاجتماعات','Meetings'],
+    ];
+    const makeNav = (item, ar, enTitle) => `<button type="button" class="app-nav-item ${item.id === state.activeView ? 'active' : ''}" data-view="${item.id}" ${item.id === state.activeView ? 'aria-current="page"' : ''}><span class="app-nav-left">${PTT.icon(item.ico,16)}<span>${en ? enTitle : ar}</span></span></button>`;
+    const secondary = items.filter((i) => !primary.some(([id]) => i.id===id));
+    const bottom = [['overview','الرئيسية','Home'],['office','الفريق','Team'],['crm','المبيعات','Sales'],['activity','النشاط','Activity']];
     root.innerHTML = `
       <div class="app-shell">
         <div id="founderBackdrop" class="ptt-drawer-backdrop ${state.sidebarOpen ? 'open' : ''}"></div>
@@ -980,16 +981,11 @@
             <button type="button" id="closeFSide" class="icon-btn app-mobile-menu" aria-label="Close">${PTT.icon('x', 18)}</button>
           </div>
           <nav class="app-sidebar-nav">
-            ${NAV_GROUPS.map((g) => `
-              <div>
-                <div class="nav-group-label">${en ? g.groupEn : g.groupAr}</div>
-                ${g.items.map((item) => `
-                  <button type="button" class="app-nav-item ${item.id === state.activeView ? 'active' : ''}" data-view="${item.id}">
-                    <span class="app-nav-left">${PTT.icon(item.ico, 15)}<span>${en ? item.en : item.ar}</span></span>
-                  </button>
-                `).join('')}
-              </div>
-            `).join('')}
+            ${primary.map(([id,ar,eng]) => makeNav(items.find(i=>i.id===id),ar,eng)).join('')}
+            <details class="p2-nav-group" ${secondary.some(i=>i.id===state.activeView)?'open':''}>
+              <summary>${en?'More tools':'أدوات أخرى'}</summary>
+              ${secondary.map(i=>makeNav(i,i.ar,i.en)).join('')}
+            </details>
           </nav>
           <div class="app-sidebar-foot">
             <button type="button" id="sideStopBtn" class="btn btn-danger btn-sm" style="width:100%;">${PTT.icon('alert', 14)} ${state.controls.emergency_stop ? (en ? 'Resume Ops' : 'استئناف التشغيل') : (en ? 'Emergency Stop' : 'إيقاف طوارئ')}</button>
@@ -1001,7 +997,6 @@
             <div style="display:flex;align-items:center;gap:10px;">
               <button type="button" id="openFSide" class="icon-btn app-mobile-menu" aria-label="Open menu">${PTT.icon('menu', 19)}</button>
               <strong style="font-size:16px;">${en ? curNav.en : curNav.ar}</strong>
-              <span class="badge badge-success"><span class="status-dot dot-success"></span><span class="bidi-ltr">33 AI • Live D1</span></span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
               <button type="button" id="refreshBtn" class="icon-btn" title="${en ? 'Refresh live data' : 'تحديث البيانات'}">${PTT.icon('activity', 16)}</button>
@@ -1013,6 +1008,10 @@
           <main class="app-content">${state.loading ? `<div class="empty-state">${en ? 'Loading real D1 telemetry...' : 'جارٍ تحميل البيانات الحية من Cloudflare D1...'}</div>` : renderMainView()}</main>
         </div>
       </div>
+      <nav class="p2-bottom-nav" aria-label="${en?'Quick navigation':'تنقّل سريع'}">
+        ${bottom.map(([id,ar,eng])=>`<button type="button" data-view="${id}" ${id===state.activeView?'aria-current="page"':''}>${PTT.icon(items.find(i=>i.id===id).ico,18)}<span>${en?eng:ar}</span></button>`).join('')}
+        <button type="button" id="fBottomMore" aria-expanded="${state.sidebarOpen}">${PTT.icon('menu',18)}<span>${en?'More':'المزيد'}</span></button>
+      </nav>
       ${renderEmpDrawer()}
       <div class="modal-backdrop ${state.confirmStopOpen ? 'open' : ''}" id="stopModal">
         <div class="modal-box">
@@ -1030,6 +1029,21 @@
   }
 
   function bindAppEvents() {
+    root.querySelectorAll('[data-marketing-filter]').forEach(b=>b.addEventListener('click',()=>{state.marketingFilter=b.dataset.marketingFilter;render();root.querySelector('[data-marketing-filter="'+state.marketingFilter+'"]')?.focus();}));
+    document.getElementById('p2CalendarWeek')?.addEventListener('change',e=>{state.calendarWeek=e.target.value;render();document.getElementById('p2CalendarWeek')?.focus();});
+    document.getElementById('p2MeetLinkForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('p2MeetLinkInput');
+      const value = normalizeMeetUrl(input.value);
+      if (!value) { input.setCustomValidity(isEn()?'Enter a valid Google Meet link.':'أدخل رابط Google Meet صحيح'); input.reportValidity(); return; }
+      try { sessionStorage.setItem(MEET_KEY, value); render(); } catch (_) { PTT.toast(isEn()?'Link could not be saved.':'الرابط ما اتحفظش.'); }
+    });
+    document.getElementById('p2MeetLinkInput')?.addEventListener('input', (e) => e.target.setCustomValidity(''));
+    document.getElementById('p2MeetLinkRemove')?.addEventListener('click', () => { try { sessionStorage.removeItem(MEET_KEY); } catch (_) {} render(); });
+
+    root.querySelectorAll('[data-crm-filter]').forEach((button) => button.addEventListener('click', () => { state.salesFilter = button.dataset.crmFilter; render(); root.querySelector('[data-crm-filter="'+state.salesFilter+'"]')?.focus(); }));
+    document.getElementById('fBottomMore')?.addEventListener('click', () => { state.sidebarOpen = true; render(); document.getElementById('closeFSide')?.focus(); });
+    root.onkeydown = (e) => { if (e.key === 'Escape' && (state.selectedEmpId || state.sidebarOpen)) { state.selectedEmpId = null; state.sidebarOpen = false; render(); (document.getElementById('fBottomMore') || document.getElementById('openFSide'))?.focus(); } };
     document.getElementById('openFSide')?.addEventListener('click', () => { state.sidebarOpen = true; render(); });
     document.getElementById('closeFSide')?.addEventListener('click', () => { state.sidebarOpen = false; render(); });
     document.getElementById('founderBackdrop')?.addEventListener('click', () => { state.sidebarOpen = false; render(); });
@@ -1042,10 +1056,10 @@
     });
 
     root.querySelectorAll('[data-view]').forEach((b) => {
-      b.addEventListener('click', () => { state.activeView = b.getAttribute('data-view'); state.sidebarOpen = false; render(); });
+      b.addEventListener('click', () => { state.activeView = b.getAttribute('data-view'); state.sidebarOpen = false; history.replaceState(history.state, '', state.activeView === 'overview' ? location.pathname + location.search : '#'+state.activeView); render(); });
     });
     root.querySelectorAll('[data-open-emp]').forEach((el) => {
-      el.addEventListener('click', () => { state.selectedEmpId = el.getAttribute('data-open-emp'); render(); });
+      el.addEventListener('click', () => { state.selectedEmpId = el.getAttribute('data-open-emp'); render(); document.getElementById('closeEmpDrawer')?.focus(); });
     });
     document.getElementById('closeEmpDrawer')?.addEventListener('click', () => { state.selectedEmpId = null; render(); });
     document.getElementById('empDrawerBg')?.addEventListener('click', () => { state.selectedEmpId = null; render(); });
@@ -1091,7 +1105,7 @@
     document.getElementById('inventAltPageBtn')?.addEventListener('click', runAlt);
 
     // Employee filter
-    document.getElementById('empSearchInp')?.addEventListener('input', (e) => { state.empSearch = e.target.value; render(); });
+    document.getElementById('empSearchInp')?.addEventListener('input', (e) => { state.empSearch = e.target.value; render(); document.getElementById('empSearchInp')?.focus(); });
     root.querySelectorAll('[data-dept]').forEach((b) => { b.addEventListener('click', () => { state.empDept = b.getAttribute('data-dept'); render(); }); });
 
     // Drawer quick task & professionalism evaluation
@@ -1180,17 +1194,17 @@
     });
     document.getElementById('founderLogoutBtn')?.addEventListener('click', () => {
       founderToken = '';
-      try { sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
+      try { sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(MEET_KEY); } catch (_) {}
       state.authenticated = false;
       render();
     });
 
-    // 13:00 Voice Meeting Room Controls
+    // 14:00 Cairo Meeting Room Controls
     document.getElementById('startMeetingBtn')?.addEventListener('click', async () => {
-      const m = await api('meetings/start', { method: 'POST', body: JSON.stringify({ title_ar: 'اجتماع 13:00 اليومي — Power To Tech (33 موظف)', meeting_type: 'daily_standup' }) });
+      const m = await api('meetings/start', { method: 'POST', body: JSON.stringify({ title_ar: 'اجتماع 14:00 اليومي — Power To Tech (33 موظف)', meeting_type: 'daily_standup' }) });
       state.activeMeeting = m;
       state.meetings.unshift(m);
-      const firstLine = (m.transcript || [])[0]?.text_ar || 'أهلاً بك يا فندم في اجتماع 13:00 اليومي.';
+      const firstLine = (m.transcript || [])[0]?.text_ar || 'أهلاً بك يا فندم في اجتماع 14:00 اليومي.';
       await speakText(firstLine, 'Charon', 'EMP-001');
     });
     document.getElementById('endMeetingBtn')?.addEventListener('click', async () => {
@@ -1221,7 +1235,7 @@
       state.meetingBusy = true; render();
       try {
         if (!state.activeMeeting?.id || state.activeMeeting.status !== 'active') {
-          state.activeMeeting = await api('meetings/start', { method: 'POST', body: JSON.stringify({ title_ar: 'اجتماع 13:00 اليومي — Power To Tech' }) });
+          state.activeMeeting = await api('meetings/start', { method: 'POST', body: JSON.stringify({ title_ar: 'اجتماع 14:00 اليومي — Power To Tech' }) });
         }
         const payload = { text_ar: text, target_employee_id: state.meetingTargetEmp === 'GROUP' ? null : state.meetingTargetEmp, group_discussion: state.meetingTargetEmp === 'GROUP' };
         const res = await api(`meetings/${state.activeMeeting.id}/turn`, { method: 'POST', body: JSON.stringify(payload) });

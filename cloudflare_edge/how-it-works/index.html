@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="p2tech-release" content="liquid-glass-v8-approved" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>كيف يعمل النظام؟ — P2Tech</title>
   <meta name="description" content="تعرّف على خطوات عمل P2Tech من تحليل مشروعك المجاني إلى تأسيس مساحتك المعزولة ومتابعة الأداء." />
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/ptt-design-system.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/ptt-design-system.css?v=8" />
 </head>
-<body>
+<body data-ptt-public-page="how">
   <header id="pttHeader"></header>
-  <main id="mainContent">
+  <main id="mainContent" tabindex="-1">
     <section class="section-tight">
       <div class="container">
         <div class="section-head">
@@ -52,9 +53,27 @@
         </div>
       </div>
     </section>
+    <section class="section" id="faq"><div class="container"><h2 data-i18n-ar="الأسئلة الشائعة" data-i18n-en="Frequently asked questions">الأسئلة الشائعة</h2><div id="faqList" style="margin-top:18px;"></div></div></section>
   </main>
   <footer id="pttFooter"></footer>
-  <script src="/assets/ptt-ui.js"></script>
-  <script>PTT.initPage('how', 'light');</script>
+  <script src="/assets/ptt-ui.js?v=8"></script>
+  <script>PTT.onLangChange((lang) => {const isEn=lang==='en';
+        const faqs = [
+          { qAr: 'هل توجد رسوم تأسيس؟', aAr: 'باقة POWER START بدون أي رسوم تأسيس (0 ج.م). أما باقات النمو والمبيعات والأتمتة فتشمل رسوم تأسيس واضحة لمرة واحدة فقط قدرها 750 ج.م لتجهيز الكتالوج ومساحة العملاء والقواعد.', qEn: 'Is there a setup fee?', aEn: 'POWER START has 0 EGP setup fee. Growth, Sales, and Autopilot include a clear one-time 750 EGP setup fee covering isolated workspace onboarding, catalog setup, and workflow configuration.' },
+          { qAr: 'هل أحتاج خبرة تقنية لاستخدام المنصة؟', aAr: 'لا على الإطلاق. مساحة العملاء مصممة لتكون بسيطة جداً: توافق على المنشور بضغطة، وتعدّل أسعار كتالوجك في نموذج واضح، وتتابع العملاء من موبايلك.', qEn: 'Do I need technical experience?', aEn: 'No technical background is required. Your Customer Workspace lets you approve posts, update prices, and review leads in simple Arabic or English screens.' },
+          { qAr: 'هل يعمل النظام مع صفحة فيسبوك؟', aAr: 'نعم، النشر والجدولة المعتمدة عبر Meta Graph API الرسمي شغال ومفعل فعلياً لصفحات فيسبوك بعد موافقتك على المحتوى.', qEn: 'Does it work with Facebook?', aEn: 'Yes. Official Meta Graph API scheduled publishing for Facebook Pages is operational today after you approve each post.' },
+          { qAr: 'هل يدعم واتساب حالياً؟', aAr: 'بكل صراحة وشفافية: واتساب السحابي الصادر (WhatsApp Cloud API) ورسائل إنستجرام غير مفعلين حالياً بانتظار استكمال توثيق Meta الرسمي وتفعيل الدفع في Meta Business Portfolio. حالياً يعمل شات الموقع الذكي وصفحة فيسبوك ومساحة العملاء بالكامل.', qEn: 'Does it support WhatsApp?', aEn: 'Transparently: WhatsApp Cloud API outbound messaging and Instagram DM are currently pending official Meta Business verification and billing activation. Today, Website AI Chat, Facebook publishing, and Customer Workspace are fully operational.' },
+          { qAr: 'كيف يعمل الذكاء الاصطناعي في الرد على عملائي؟', aAr: 'المساعد الذكي يقرأ فقط من كتالوجك وأسعارك وسياسات التوصيل التي تعتمدها داخل مساحتك المعزولة، ويفصح للعميل أنه مساعد ذكي، ويصعّد فوراً لموظف بشري عند أي سؤال خارج النطاق.', qEn: 'How does AI work for my business?', aEn: 'Your AI assistant is grounded strictly in your isolated catalog and FAQ policies, discloses that it is an AI assistant, and escalates complex or custom requests to your human team.' },
+          { qAr: 'هل بيانات مشروعي وعملائي آمنة؟', aAr: 'نعم، كل عميل لديه مساحة معزولة وحساب مستقل تماماً عن أي عميل آخر وعن لوحة إدارة الشركة الداخلية، مع حفظ منظم وصلاحيات وصول محمية.', qEn: 'Is my business data secure?', aEn: 'Yes. Each customer has an isolated authenticated workspace strictly separated from other tenants and from internal operations.' },
+          { qAr: 'هل يمكنني إلغاء الاشتراك أو تغيير الباقة؟', aAr: 'نعم، الباقات شهرية بدون التزام سنوي إجباري، ويمكنك الترقية أو الإيقاف قبل بداية دورة الفوترة التالية.', qEn: 'Can I cancel or change plans?', aEn: 'Yes. Plans are billed monthly with no long-term lock-in, and you can upgrade or cancel prior to your next billing cycle.' },
+          { qAr: 'ماذا يحدث لو تعطل أحد التكاملات الخارجية؟', aAr: 'نعتمد سياسة البديل التقني المستمر: لو توقفت قناة خارجية مؤقتاً (مثل قيود Meta)، لا يتوقف شغلك — يستمر استقبال العملاء عبر شات الموقع ونماذج التحليل والـ CRM وإشعارات المتابعة حتى عودة القناة بشكل شرعي ورسمي.', qEn: 'What happens if an external integration fails?', aEn: 'We maintain technical contingency continuity: if a third-party channel faces temporary API limits, inquiries continue safely via Website AI Chat, Lead Forms, and CRM queues without losing customer records.' },
+        ];
+        document.getElementById('faqList').innerHTML = faqs.map((f, idx) => `
+          <details class="faq-item">
+            <summary><span>${isEn ? f.qEn : f.qAr}</span>${PTT.icon('chevronRight', 18)}</summary>
+            <div class="faq-body">${isEn ? f.aEn : f.aAr}</div>
+          </details>
+        `).join('');
+  }); PTT.initPage('how');</script>
 </body>
 </html>

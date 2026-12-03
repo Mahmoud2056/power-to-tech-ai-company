@@ -56,13 +56,16 @@
   const LOGO_MARK = `<svg width="24" height="24" viewBox="0 0 128 128" fill="none" aria-hidden="true"><path d="M26 24 H66 C83.5 24 94 34.2 94 49.5 C94 64.8 83.5 75 66 75 H43 V104 H26 V24 Z M43 39 V60 H64 C72.2 60 77 56 77 49.5 C77 43 72.2 39 64 39 H43 Z" fill="#FFFFFF"/><path d="M62 81 H89 C97.5 81 103 85.8 103 92.5 C103 97.4 99.8 100.8 93.8 103 L82.5 107 H104 V117 H59 V106.5 L83.5 97.2 C86.5 96.1 87.8 94.9 87.8 93 C87.8 90.8 86 89.5 83 89.5 H62 V81 Z" fill="#4E78FF"/><rect x="94" y="24" width="12" height="12" rx="3.5" fill="#7BA0FF"/></svg>`;
 
   const NAV_ITEMS = [
-    { href: '/', key: 'home', ar: 'الرئيسية', en: 'Home' },
     { href: '/services/', key: 'services', ar: 'الحلول', en: 'Solutions' },
-    { href: '/industries/', key: 'industries', ar: 'القطاعات', en: 'Industries' },
     { href: '/pricing/', key: 'pricing', ar: 'الأسعار', en: 'Pricing' },
-    { href: '/free-tools/', key: 'tools', ar: 'الأدوات المجانية', en: 'Free Tools' },
-    { href: '/how-it-works/', key: 'how', ar: 'كيف يعمل؟', en: 'How It Works' },
-    { href: '/portal/', key: 'portal', ar: 'دخول العملاء', en: 'Customer Login' },
+    { href: '/free-tools/', key: 'tools', ar: 'أدوات مجانية', en: 'Free tools' },
+    { href: '/portal/', key: 'portal', ar: 'دخول العملاء', en: 'Customer login' },
+  ];
+  const MORE_ITEMS = [
+    { href: '/solutions/', key: 'industries', ar: 'القطاعات', en: 'Industries' },
+    { href: '/demo/', key: 'demos', ar: 'التجارب', en: 'Demos' },
+    { href: '/how-it-works/', key: 'how', ar: 'إزاي بيشتغل؟', en: 'How it works' },
+    { href: '/contact/', key: 'contact', ar: 'تواصل', en: 'Contact' },
   ];
 
   const FALLBACK_PACKAGES = [
@@ -198,31 +201,29 @@
     const header = document.getElementById('pttHeader');
     if (header) {
       const linksHtml = NAV_ITEMS.map((n) => `<li><a href="${n.href}" ${n.key === activeKey ? 'aria-current="page"' : ''}>${isEn ? n.en : n.ar}</a></li>`).join('');
-      const drawerHtml = NAV_ITEMS.map((n) => `<a href="${n.href}" ${n.key === activeKey ? 'aria-current="page"' : ''}><span>${isEn ? n.en : n.ar}</span>${icon('chevronRight', 16)}</a>`).join('');
-      const referenceHome = document.body.classList.contains('p2-reference-home');
+      const drawerHtml = [...NAV_ITEMS, ...MORE_ITEMS].map((n) => `<a href="${n.href}" ${n.key === activeKey ? 'aria-current="page"' : ''}><span>${isEn ? n.en : n.ar}</span>${icon('chevronRight', 16)}</a>`).join('');
+      const referenceHome = document.body.classList.contains('p2-v8-home');
       header.className = 'ptt-header';
-      const localeControls = `
-            <button id="pttLangBtn" class="icon-btn" type="button" aria-label="${isEn ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'}">
+      const localeControls = (suffix = '') => `
+            <button id="pttLangBtn${suffix}" class="icon-btn" type="button" aria-label="${isEn ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'}">
               ${icon('globe', 16)}<span>${isEn ? 'عربي' : 'EN'}</span>
             </button>
-            <button id="pttThemeBtn" class="icon-btn" type="button" aria-label="${isEn ? 'Toggle theme' : 'تبديل المظهر'}">${document.documentElement.getAttribute('data-theme') === 'dark' ? icon('sun', 17) : icon('moon', 17)}</button>
+            <button id="pttThemeBtn${suffix}" class="icon-btn" type="button" aria-label="${isEn ? 'Toggle theme' : 'تبديل المظهر'}">${document.documentElement.getAttribute('data-theme') === 'dark' ? icon('sun', 17) : icon('moon', 17)}</button>
       `;
       header.innerHTML = `
         <a class="skip-link" href="#mainContent">${isEn ? 'Skip to main content' : 'الانتقال مباشرة للمحتوى الرئيسي'}</a>
         <div class="container ptt-nav-inner">
           <a class="ptt-brand" href="/" aria-label="P2Tech by Power To Tech">
-            <span class="ptt-brand-mark">${LOGO_MARK}</span>
             <span>
-              <span class="ptt-brand-name">P2<span style="color:var(--ptt-primary);">Tech</span></span>
-              <span class="ptt-brand-sub">${isEn ? 'by Power To Tech • AI SaaS' : 'من Power To Tech • تسويق وأتمتة ذكية'}</span>
+              <span class="ptt-brand-name">P2<span>Tech</span></span>
             </span>
           </a>
           <nav aria-label="${isEn ? 'Primary Navigation' : 'القائمة الرئيسية'}">
             <ul class="ptt-nav-links">${linksHtml}</ul>
           </nav>
           <div class="ptt-nav-actions">
-            ${referenceHome ? '' : localeControls}
-            <a href="/#free-audit" class="btn btn-primary ptt-nav-cta-desktop">${isEn ? 'Analyze Free' : 'حلّل مشروعك مجانًا'}</a>
+            ${localeControls()}
+            <a href="/free-tools/audit/" class="btn btn-primary ptt-nav-cta-desktop">${isEn ? 'Analyze Free' : 'حلّل مشروعك مجانًا'}</a>
             <button id="pttMenuBtn" class="icon-btn ptt-mobile-toggle" type="button" aria-label="${isEn ? 'Open navigation menu' : 'فتح القائمة'}" aria-expanded="false" aria-controls="pttMobileDrawer">${referenceHome ? '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h10"/></svg>' : icon('menu', 20)}</button>
           </div>
         </div>
@@ -233,22 +234,26 @@
             <button id="pttDrawerClose" class="icon-btn" type="button" aria-label="${isEn ? 'Close menu' : 'إغلاق القائمة'}">${icon('x', 18)}</button>
           </div>
           <div class="ptt-drawer-links">${drawerHtml}</div>
-          ${referenceHome ? `<div style="display:flex;gap:8px;">${localeControls}</div>` : ''}
+          <div style="display:flex;gap:8px;">${localeControls('Drawer')}</div>
           <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1px solid var(--ptt-border);">
-            <a href="/#free-audit" class="btn btn-primary">${isEn ? 'Analyze Your Business Free' : 'حلّل مشروعك مجانًا'}</a>
+            <a href="/free-tools/audit/" class="btn btn-primary">${isEn ? 'Analyze Your Business Free' : 'حلّل مشروعك مجانًا'}</a>
             <a href="/contact/" class="btn btn-secondary">${isEn ? 'Contact Sales' : 'تواصل مع المبيعات'}</a>
           </div>
         </aside>
       `;
 
-      document.getElementById('pttLangBtn')?.addEventListener('click', () => {
-        toggleLang();
-        if (referenceHome) document.getElementById('pttMenuBtn')?.focus();
-      });
-      document.getElementById('pttThemeBtn')?.addEventListener('click', () => {
-        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-        applyTheme(next, 'ptt_theme_public');
-      });
+      for (const suffix of ['', 'Drawer']) {
+        document.getElementById('pttLangBtn'+suffix)?.addEventListener('click', () => {
+          toggleLang();
+          document.getElementById(suffix ? 'pttMenuBtn' : 'pttLangBtn')?.focus();
+        });
+        document.getElementById('pttThemeBtn'+suffix)?.addEventListener('click', () => {
+          const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          applyTheme(next, 'ptt_theme_public_v8');
+          const drawerTheme = document.getElementById('pttThemeBtnDrawer');
+          if (drawerTheme) drawerTheme.innerHTML = next === 'dark' ? icon('sun',17) : icon('moon',17);
+        });
+      }
 
       const menuBtn = document.getElementById('pttMenuBtn');
       const drawer = document.getElementById('pttMobileDrawer');
@@ -285,60 +290,16 @@
     const footer = document.getElementById('pttFooter');
     if (footer) {
       footer.className = 'ptt-footer';
+      const links = [...MORE_ITEMS, {href:'/privacy/',ar:'الخصوصية',en:'Privacy'},{href:'/terms/',ar:'الشروط',en:'Terms'}];
       footer.innerHTML = `
-        <div class="container">
-          <div class="footer-grid">
-            <div>
-              <a class="ptt-brand" href="/">
-                <span class="ptt-brand-mark">${LOGO_MARK}</span>
-                <span>
-                  <span class="ptt-brand-name">P2<span style="color:var(--ptt-primary);">Tech</span></span>
-                  <span class="ptt-brand-sub">${isEn ? 'by Power To Tech • Marketing & Automation' : 'من Power To Tech • شريك نمو مشروعك'}</span>
-                </span>
-              </a>
-              <p class="small" style="margin-top:14px;max-width:340px;">
-                ${isEn
-                  ? 'P2Tech (by Power To Tech) — AI-powered business marketing, automation, and structured customer communication tailored for Egyptian SMBs with transparent EGP pricing.'
-                  : 'P2Tech (من شركة Power To Tech) — منصة تسويق وأتمتة وتواصل عملاء ذكي للمشاريع في مصر بأسعار واضحة بالجنيه المصري وشفافية كاملة في حالة كل قناة قبل الاشتراك.'}
-              </p>
-            </div>
-            <div class="footer-col">
-              <h4>${isEn ? 'Platform' : 'المنصة'}</h4>
-              <ul>
-                <li><a href="/services/">${isEn ? 'Solutions' : 'الحلول والخدمات'}</a></li>
-                <li><a href="/industries/">${isEn ? 'Industry Solutions' : 'حلول القطاعات'}</a></li>
-                <li><a href="/demonstrations/">${isEn ? 'Product Demonstrations' : 'التجارب والنماذج الحية'}</a></li>
-                <li><a href="/how-it-works/">${isEn ? 'How It Works' : 'كيف يعمل النظام؟'}</a></li>
-                <li><a href="/free-tools/">${isEn ? 'Free Tools Hub' : 'مركز الأدوات المجانية'}</a></li>
-              </ul>
-            </div>
-            <div class="footer-col">
-              <h4>${isEn ? 'Plans & Access' : 'الباقات والحسابات'}</h4>
-              <ul>
-                <li><a href="/pricing/">${isEn ? 'Pricing & Comparison' : 'الأسعار ومقارنة الباقات'}</a></li>
-                <li><a href="/portal/">${isEn ? 'Customer Workspace' : 'مساحة العملاء'}</a></li>
-                <li><a href="/contact/">${isEn ? 'Request Demo / Contact' : 'طلب ديمو والتواصل'}</a></li>
-                <li><a href="https://www.facebook.com/profile.php?id=100071362991372" target="_blank" rel="noopener">${isEn ? 'Power2Tech Facebook Page' : 'صفحة Power2Tech على فيسبوك'}</a></li>
-              </ul>
-            </div>
-            <div class="footer-col">
-              <h4>${isEn ? 'Trust & Legal' : 'الثقة والسياسات'}</h4>
-              <ul>
-                <li><a href="/privacy/">${isEn ? 'Privacy Policy' : 'سياسة الخصوصية'}</a></li>
-                <li><a href="/terms/">${isEn ? 'Terms of Service' : 'شروط الاستخدام'}</a></li>
-                <li><a href="/pricing/#integration-status">${isEn ? 'Integration Availability' : 'حالة التكاملات والقنوات'}</a></li>
-              </ul>
-            </div>
-          </div>
-          <div class="footer-bottom">
-            <span>© 2026 P2Tech (Power To Tech Egypt) — ${isEn ? 'All prices in EGP. No hidden fees.' : 'جميع الأسعار بالجنيه المصري بدون مصاريف خفية.'}</span>
-            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-              <span class="badge badge-success"><span class="status-dot dot-success"></span>${isEn ? 'Web & Facebook Live' : 'الموقع وفيسبوك يعملان'}</span>
-              <a href="/app/" style="color:var(--ptt-text-muted);text-decoration:none;font-size:12px;">${isEn ? 'Internal Operations' : 'دخول الإدارة'}</a>
-            </div>
-          </div>
+        <div class="container p2-footer-inner">
+          <a href="/" class="ptt-brand" aria-label="P2Tech"><span class="ptt-brand-name">P2<span>Tech</span></span></a>
+          <nav class="p2-footer-links" aria-label="${isEn?'Site information':'معلومات الموقع'}">
+            ${links.map((n)=>`<a href="${n.href}">${isEn ? n.en : n.ar}</a>`).join('')}
+          </nav>
         </div>
       `;
+
     }
   }
 
@@ -347,7 +308,7 @@
     if (!el) return;
     const isEn = getLang() === 'en';
     el.innerHTML = `
-      <div class="alert-banner alert-warning" id="integration-status">
+      <div class="alert-banner alert-warning">
         <span style="flex-shrink:0;margin-top:2px;">${icon('alert', 19)}</span>
         <div>
           <strong style="display:block;margin-bottom:4px;">${isEn ? 'Channel Transparency Before You Subscribe' : 'شفافية حالة القنوات والتكاملات قبل الاشتراك'}</strong>
@@ -411,10 +372,13 @@
             <span>${isEn ? 'AI Reply Quota' : 'سقف الردود الذكية'}</span>
             <strong class="num">${aiLim > 0 ? `${aiLim.toLocaleString('en-US')} / ${isEn ? 'mo' : 'شهر'}` : (isEn ? 'Not included' : 'غير مشمولة')}</strong>
           </div>
-          <ul class="feature-list" style="flex:1;">
+          <details class="p2-price-details">
+          <summary>${isEn ? 'What’s included and excluded' : 'المشمول وغير المشمول'}</summary>
+          <ul class="feature-list">
             ${inc.map((x) => `<li>${icon('check', 16)}<span>${x}</span></li>`).join('')}
           </ul>
           ${exc.length ? `<div class="small" style="padding-top:10px;border-top:1px solid var(--ptt-border);margin-bottom:14px;"><strong>${isEn ? 'Not included:' : 'غير مشمول:'}</strong> ${exc.slice(0, 2).join(' • ')}</div>` : ''}
+          </details>
           <a href="/contact/?plan=${encodeURIComponent(p.id)}" class="btn ${p.featured ? 'btn-primary' : 'btn-secondary'}" style="width:100%;">
             ${isEn ? 'Select Plan & Start' : 'اختر الباقة وابدأ'} ${icon('arrowRight', 16)}
           </a>
@@ -516,9 +480,11 @@
     });
   }
 
-  function initPage(activeKey, defaultTheme = 'light') {
+  function initPage(activeKey) {
     document.body.dataset.pttPublicPage = activeKey;
-    applyTheme(getTheme(defaultTheme), defaultTheme === 'dark' ? 'ptt_theme_app' : 'ptt_theme_public');
+    let theme = 'dark';
+    try { theme = localStorage.getItem('ptt_theme_public_v8') || theme; } catch (_) {}
+    applyTheme(theme, 'ptt_theme_public_v8');
     currentActiveKey = activeKey;
     applyLang(getLang());
   }

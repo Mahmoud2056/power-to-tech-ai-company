@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="p2tech-release" content="liquid-glass-v8-approved" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>تحليل مشروعك مجانًا — P2Tech</title>
+  <meta name="description" content="خلّي مشروعك يشتغل بذكاء وسوّق لعملائك بسهولة: إدارة محتوى، أتمتة تسويق، ردود عملاء بأسعار كتالوجك، ومساحة عملاء مستقلة بباقات واضحة بالجنيه المصري." />
+  <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/ptt-design-system.css?v=8" />
+</head>
+<body data-ptt-public-page="audit">
+<header id="pttHeader"></header>
+<main id="mainContent" tabindex="-1"><section class="section"><div class="container">
+        <div class="card" id="free-audit" style="border-color:rgba(49,94,245,0.32);">
+          <div class="grid-2" style="align-items:start;gap:32px;">
+            <div>
+              <span class="badge badge-primary" data-i18n-ar="تحليل مجاني بدون بطاقة بنكية" data-i18n-en="Free Analysis • No Credit Card">تحليل مجاني بدون بطاقة بنكية</span>
+              <h1 style="margin-top:12px;" data-i18n-ar="حلّل جاهزية مشروعك في دقيقة واحدة" data-i18n-en="Get your free 1-minute business readiness score">حلّل جاهزية مشروعك في دقيقة واحدة</h1>
+              <p class="muted" style="margin-top:10px;" data-i18n-ar="أدخل بيانات صفحتك أو موقعك لنفحص انتظام المحتوى، وضوح الأسعار، وسرعة الرد، وتظهر لك النتيجة والباقة الأنسب فوراً مع إمكانية إنشاء مساحة عمل تجريبية." data-i18n-en="Enter your business details to receive an instant readiness score out of 100, prioritized gaps, and an honest plan recommendation.">أدخل بيانات صفحتك أو موقعك لنفحص انتظام المحتوى، وضوح الأسعار، وسرعة الرد، وتظهر لك النتيجة والباقة الأنسب فوراً مع إمكانية إنشاء مساحة عمل تجريبية.</p>
+              <ul class="feature-list" style="margin-top:18px;">
+                <li><span class="status-dot dot-success" style="margin-top:7px;"></span><span data-i18n-ar="تقييم فوري من 100 نقطة بناءً على مدخلاتك الفعلية" data-i18n-en="Instant score out of 100 based on your actual inputs">تقييم فوري من 100 نقطة بناءً على مدخلاتك الفعلية</span></li>
+                <li><span class="status-dot dot-primary" style="margin-top:7px;"></span><span data-i18n-ar="تحديد أهم الفجوات التي تؤثر على تحويل الاستفسارات لمبيعات" data-i18n-en="Actionable breakdown of conversion gaps">تحديد أهم الفجوات التي تؤثر على تحويل الاستفسارات لمبيعات</span></li>
+                <li><span class="status-dot dot-success" style="margin-top:7px;"></span><span data-i18n-ar="إمكانية الانتقال المباشر لطلب ديمو أو إنشاء حساب عميل" data-i18n-en="Direct handoff to custom demo or isolated Customer Workspace">إمكانية الانتقال المباشر لطلب ديمو أو إنشاء حساب عميل</span></li>
+              </ul>
+            </div>
+
+            <form id="homeAnalyzerForm" novalidate>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="haBiz" data-i18n-ar="اسم المشروع" data-i18n-en="Business Name">اسم المشروع</label>
+                  <input id="haBiz" name="business_name" required data-placeholder-ar="مثال: صيدلية الشفاء أو مطعم النيل" data-placeholder-en="e.g., Nile Bistro or Al-Shifa Pharmacy" placeholder="مثال: صيدلية الشفاء أو مطعم النيل" />
+                </div>
+                <div class="field">
+                  <label for="haInd" data-i18n-ar="القطاع" data-i18n-en="Industry">القطاع</label>
+                  <select id="haInd" name="industry">
+                    <option value="supermarkets" data-i18n-ar="سوبر ماركت" data-i18n-en="Supermarket">سوبر ماركت</option>
+                    <option value="pharmacies" data-i18n-ar="صيدلية" data-i18n-en="Pharmacy">صيدلية</option>
+                    <option value="restaurants" data-i18n-ar="مطعم أو كافيه" data-i18n-en="Restaurant / Cafe">مطعم أو كافيه</option>
+                    <option value="clothing" selected data-i18n-ar="ملابس وأزياء" data-i18n-en="Clothing Store">ملابس وأزياء</option>
+                    <option value="ecommerce" data-i18n-ar="متجر إلكتروني" data-i18n-en="E-commerce">متجر إلكتروني</option>
+                    <option value="services" data-i18n-ar="خدمات محلية / عيادة" data-i18n-en="Local Services">خدمات محلية / عيادة</option>
+                    <option value="agency" data-i18n-ar="وكالة تسويق" data-i18n-en="Marketing Agency">وكالة تسويق</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="haUrl" data-i18n-ar="رابط الصفحة أو الموقع" data-i18n-en="Facebook Page or Website URL">رابط الصفحة أو الموقع</label>
+                  <input id="haUrl" name="page_url" type="url" dir="ltr" placeholder="https://facebook.com/yourpage" />
+                </div>
+                <div class="field">
+                  <label for="haContact" data-i18n-ar="رقم الموبايل أو البريد الإلكتروني" data-i18n-en="Phone or Email">رقم الموبايل أو البريد الإلكتروني</label>
+                  <input id="haContact" name="contact_value" dir="ltr" required placeholder="010xxxxxxxx / name@company.com" />
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="haCity" data-i18n-ar="المدينة / المحافظة" data-i18n-en="City">المدينة / المحافظة</label>
+                  <input id="haCity" name="city" data-placeholder-ar="القاهرة، الجيزة، الإسكندرية..." data-placeholder-en="Cairo, Giza, Alexandria..." placeholder="القاهرة، الجيزة، الإسكندرية..." />
+                </div>
+                <div class="field">
+                  <label for="haPosts" data-i18n-ar="متوسط منشوراتك شهرياً" data-i18n-en="Monthly Posts Count">متوسط منشوراتك شهرياً</label>
+                  <input id="haPosts" name="posts_per_month" type="number" min="0" max="120" value="4" />
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:16px;">
+                <label class="check-row"><input type="checkbox" name="has_catalog" /><span data-i18n-ar="لدي كتالوج منتجات أو منيو رقمي واضح بالأسعار" data-i18n-en="I already have an online catalog or menu with prices">لدي كتالوج منتجات أو منيو رقمي واضح بالأسعار</span></label>
+                <label class="check-row"><input type="checkbox" name="has_auto" /><span data-i18n-ar="لدي نظام رد منظم على استفسارات العملاء" data-i18n-en="I already use structured automated replies">لدي نظام رد منظم على استفسارات العملاء</span></label>
+              </div>
+              <button type="submit" class="btn btn-primary btn-lg" style="width:100%;" data-i18n-ar="احصل على التحليل المجاني الآن" data-i18n-en="Run Free Business Analysis">احصل على التحليل المجاني الآن</button>
+              <div id="homeAnalyzerOut" class="result-panel" hidden aria-live="polite"></div>
+            </form>
+          </div>
+        </div>
+</div></section></main>
+<footer id="pttFooter"></footer>
+<script src="/assets/ptt-ui.js?v=8"></script>
+<script>PTT.initPage('audit'); PTT.bindAnalyzerForm('homeAnalyzerForm','homeAnalyzerOut');</script>
+</body>
+</html>

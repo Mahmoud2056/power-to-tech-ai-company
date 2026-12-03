@@ -68,7 +68,7 @@
     const prePlan = params.get('plan') || 'pkg_power_growth';
 
     root.innerHTML = `
-      <div style="min-height:100vh;display:flex;flex-direction:column;background:var(--ptt-bg);">
+      <div class="p2-auth-shell" style="display:flex;flex-direction:column;">
         <header style="padding:14px 24px;border-bottom:1px solid var(--ptt-border);background:var(--ptt-surface);display:flex;align-items:center;justify-content:space-between;gap:12px;">
           <a href="/" class="ptt-brand">
             <span class="ptt-brand-mark">${PTT.LOGO_MARK}</span>
@@ -87,10 +87,6 @@
         <main style="flex:1;display:grid;place-items:center;padding:32px 16px;">
           <div style="width:min(480px,100%);">
             <div class="card" style="padding:28px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px;">
-                <span class="badge badge-primary">${en ? 'Isolated Customer Environment' : 'مساحة عملاء معزولة وآمنة'}</span>
-                <span class="badge badge-success">${PTT.icon('lock', 13)} SSL</span>
-              </div>
               <h1 style="font-size:24px;margin-bottom:6px;">${authTab === 'register' ? (en ? 'Create Your Customer Workspace' : 'أنشئ مساحة عمل لمشروعك') : (en ? 'Sign in to Customer Workspace' : 'دخول مساحة العملاء')}</h1>
               <p class="small" style="margin-bottom:18px;">${en ? 'Manage your business catalog, content approvals, authorized inbox, leads, and billing.' : 'أدِر كتالوج مشروعك، موافقات المحتوى، صندوق المحادثات المتصلة، العملاء المحتملين، والفوترة.'}</p>
 
@@ -105,11 +101,11 @@
                 <form id="loginForm">
                   <div class="field">
                     <label for="lEmail">${en ? 'Work Email' : 'البريد الإلكتروني'}</label>
-                    <input id="lEmail" type="email" dir="ltr" required placeholder="owner@business.eg" />
+                    <input id="lEmail" type="email" dir="ltr" autocomplete="username" required placeholder="owner@business.eg" />
                   </div>
                   <div class="field">
                     <label for="lPass">${en ? 'Password' : 'كلمة المرور'}</label>
-                    <input id="lPass" type="password" dir="ltr" required placeholder="••••••••" />
+                    <input id="lPass" type="password" dir="ltr" autocomplete="current-password" required placeholder="••••••••" />
                   </div>
                   <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">${en ? 'Sign In to Workspace' : 'دخول مساحة العمل'}</button>
                 </form>
@@ -151,7 +147,7 @@
                     <div class="field"><label for="rEmail">${en ? 'Email' : 'البريد الإلكتروني'}</label><input id="rEmail" type="email" dir="ltr" required placeholder="owner@business.eg" /></div>
                     <div class="field"><label for="rPhone">${en ? 'Phone' : 'رقم الموبايل'}</label><input id="rPhone" dir="ltr" placeholder="010xxxxxxxx" /></div>
                   </div>
-                  <div class="field"><label for="rPass">${en ? 'Password (6+ chars)' : 'كلمة المرور (6 أحرف على الأقل)'}</label><input id="rPass" type="password" dir="ltr" minlength="6" required placeholder="••••••••" /></div>
+                  <div class="field"><label for="rPass">${en ? 'Password (6+ chars)' : 'كلمة المرور (6 أحرف على الأقل)'}</label><input id="rPass" type="password" dir="ltr" autocomplete="new-password" minlength="6" required placeholder="••••••••" /></div>
                   <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">${en ? 'Create Isolated Workspace' : 'إنشاء مساحة العمل الآن'}</button>
                 </form>
               `}
@@ -244,30 +240,16 @@
 
     if (activeView === 'overview') {
       return `
-        ${account.is_demo ? `<div class="alert-banner alert-info" style="margin-bottom:20px;">${PTT.icon('alert', 18)}<div><strong>${en ? 'DEMO SANDBOX MODE' : 'وضع التجربة (DEMO)'}</strong> — ${en ? 'Sample workspace items are labeled DEMO. You can approve content, test AI/human handoff, and add leads freely.' : 'العناصر التجريبية موسومة بوضوح DEMO ويمكنك اختبار الموافقات وصندوق المحادثات والعملاء بحرية.'}</div></div>` : ''}
-        <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Connected Channels' : 'القنوات المتصلة'} ${PTT.icon('plug', 16)}</div><div class="kpi-value">${connectedCh.length} / ${(ws.channels || []).length}</div><div class="kpi-sub">${en ? 'Web Chat operational' : 'شات الموقع يعمل الآن'}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Pending Approvals' : 'موافقات بانتظارك'} ${PTT.icon('listChecks', 16)}</div><div class="kpi-value">${pendingApprovals.length}</div><div class="kpi-sub">${en ? 'Review before publishing' : 'راجع قبل الجدولة والنشر'}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Open Conversations' : 'محادثات مفتوحة'} ${PTT.icon('inbox', 16)}</div><div class="kpi-value">${openInbox.length}</div><div class="kpi-sub">${en ? 'Authorized channels only' : 'القنوات المعتمدة فقط'}</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'AI Quota Used' : 'استهلاك الردود الذكية'} ${PTT.icon('sparkles', 16)}</div><div class="kpi-value">${ws.billing?.ai_replies_used || 0} / ${ws.billing?.ai_replies_limit || 0}</div><div class="kpi-sub">${esc(ws.billing?.plan_name_en || '')}</div></div>
+        <div class="p2-workhome-intro">
+          <div><h1>${en?'Your workspace':'مساحة شغلك'}</h1><p>${en?'Review the items that need you first.':'ابدأ بالحاجات اللي مستنية منك خطوة.'}</p></div>
+          <button type="button" class="btn btn-primary" data-goto="approvals">${en?'Review content':'راجع المحتوى'}</button>
         </div>
-        <div class="grid-2">
-          <div class="card">
-            <h3 style="margin-bottom:12px;">${en ? 'Quick Actions' : 'إجراءات سريعة'}</h3>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <button class="btn btn-primary btn-sm" data-goto="approvals">${en ? 'Review Content Approvals' : 'مراجعة موافقات المحتوى'}</button>
-              <button class="btn btn-secondary btn-sm" data-goto="inbox">${en ? 'Open Customer Inbox' : 'فتح صندوق المحادثات'}</button>
-              <button class="btn btn-secondary btn-sm" data-goto="business">${en ? 'Update Catalog Prices' : 'تحديث أسعار الكتالوج'}</button>
-              <button class="btn btn-secondary btn-sm" data-goto="leads">${en ? 'Manage Leads' : 'متابعة العملاء'}</button>
-            </div>
-          </div>
-          <div class="card">
-            <h3 style="margin-bottom:12px;">${en ? 'Channel Readiness Summary' : 'ملخص جاهزية القنوات'}</h3>
-            <div style="display:flex;flex-direction:column;gap:10px;">
-              ${(ws.channels || []).map((c) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>${esc(en ? c.name_en : c.name_ar)}</span>${statusBadge(c.status)}</div>`).join('')}
-            </div>
-          </div>
+        ${account.is_demo ? `<p class="small" style="margin-bottom:12px;">${en?'Demo workspace · sample data only':'مساحة تجريبية · بيانات نموذجية فقط'}</p>` : ''}
+        <div class="p2-workhome-panels">
+          <section><h2>${en?'Needs your attention':'محتاج متابعتك'}</h2><ul class="p2-timeline"><li><span>${en?'Content approvals':'موافقات المحتوى'}</span><strong>${pendingApprovals.length}</strong></li><li><span>${en?'Open conversations':'محادثات مفتوحة'}</span><strong>${openInbox.length}</strong></li></ul><button type="button" class="btn btn-ghost btn-sm" data-goto="inbox">${en?'Open inbox':'افتح صندوق المحادثات'}</button></section>
+          <section><h2>${en?'Manage your workspace':'إدارة مساحة العمل'}</h2><ul class="p2-timeline"><li><button type="button" class="btn btn-ghost btn-sm" data-goto="business">${en?'Catalog & prices':'الكتالوج والأسعار'}</button></li><li><button type="button" class="btn btn-ghost btn-sm" data-goto="leads">${en?'Follow up leads':'تابع العملاء'}</button></li></ul></section>
         </div>
+        <details class="p2-record-details" style="margin-top:16px;"><summary>${en?'Channels and AI quota':'القنوات ورصيد الردود الذكية'}</summary><p>${en?'Connected channels':'القنوات المتصلة'}: ${connectedCh.length} / ${(ws.channels || []).length}</p><p>${en?'AI replies used':'الردود الذكية المستخدمة'}: ${ws.billing?.ai_replies_used ?? '—'} / ${ws.billing?.ai_replies_limit ?? '—'}</p><button type="button" class="btn btn-ghost btn-sm" data-goto="channels">${en?'Open channel settings':'إعدادات القنوات'}</button></details>
       `;
     }
 
