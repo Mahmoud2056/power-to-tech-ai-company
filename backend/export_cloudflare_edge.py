@@ -43,8 +43,8 @@ if EDGE.exists():
 (FUNCS / "api").mkdir(parents=True, exist_ok=True)
 (FUNCS / "demos/live").mkdir(parents=True, exist_ok=True)
 
-# 1. Copy compiled Flutter Web Control Center (/app/), Demos (/demos/), Brand Kit, B-roll, Reels Audio, Standup Audio
-shutil.copytree(BASE / "web_dashboard", EDGE / "app")
+# 1. Preserve legacy Flutter Web Control Center at /app-legacy/ while V7.0 native Control Center deploys from public_site/app/
+shutil.copytree(BASE / "web_dashboard", EDGE / "app-legacy")
 shutil.copytree(BASE / "demos", EDGE / "demos")
 for img in (BASE / "brand").glob("*"):
     if img.is_file() and img.stat().st_size < 10 * 1024 * 1024:

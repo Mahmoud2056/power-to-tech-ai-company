@@ -1,84 +1,81 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>تواصل معنا وطلب الديمو — Power To Tech</title>
-  <meta name="description" content="اطلب تحليلاً مجانياً أو ديمو خاص باسم مشروعك وتواصل مباشرة عبر القنوات الرسمية لـ Power To Tech." />
+  <title>تواصل معنا وطلب ديمو — Power To Tech</title>
+  <meta name="description" content="اطلب ديمو مخصص لمشروعك أو تواصل مع فريق المبيعات لتفعيل باقتك في Power To Tech." />
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/ptt-design-system.css" />
 </head>
 <body>
   <header id="pttHeader"></header>
   <main id="mainContent">
-    <section class="section">
+    <section class="section-tight">
       <div class="container">
-        <div class="grid-2" style="align-items:start;gap:28px;">
+        <div class="grid-2" style="align-items:start;gap:32px;">
           <div>
-            <span class="eyebrow">طلب ديمو مخصص أو استشارة</span>
-            <h1>ابدأ بخطوة واضحة بدون أي التزام مالي</h1>
-            <p class="lead">أرسل بيانات مشروعك الآن لنُقيّم جاهزية الصفحة والمبيعات، وسيتواصل معك فريق المبيعات الاستشاري لتسليم نموذج عملي مجاني باسم براندك.</p>
+            <span class="eyebrow" data-i18n-ar="تواصل مباشر وطلب تفعيل" data-i18n-en="Sales & Onboarding">تواصل مباشر وطلب تفعيل</span>
+            <h1 data-i18n-ar="اطلب ديمو باسم مشروعك أو ابدأ تفعيل باقتك" data-i18n-en="Request a personalized demo or start your plan">اطلب ديمو باسم مشروعك أو ابدأ تفعيل باقتك</h1>
+            <p class="lead" style="margin-top:12px;" data-i18n-ar="سجّل بيانات نشاطك وسيتم تسجيل طلبك مباشرة في نظام المبيعات مع تجهيز عرض واضح يناسب قطاعك وأسعارك." data-i18n-en="Submit your business details to log your request directly in our CRM and receive a tailored walkthrough.">سجّل بيانات نشاطك وسيتم تسجيل طلبك مباشرة في نظام المبيعات مع تجهيز عرض واضح يناسب قطاعك وأسعارك.</p>
+            <div id="contactNotice" style="margin-top:20px;"></div>
             <div class="card" style="margin-top:20px;">
-              <h3>خطوات البدء بعد الإرسال</h3>
-              <ul class="check-list">
-                <li><strong>1) التحليل الفوري:</strong> فحص معدل النشر وتنظيم الأسعار تلقائياً بعد إرسال النموذج.</li>
-                <li><strong>2) تجهيز الديمو (24 ساعة):</strong> صفحة تجربة خاصة بمشروعك قبل دفع أي مبلغ.</li>
-                <li><strong>3) التسليم المرن (3–5 أيام):</strong> تفعيل القنوات المتاحة واعتمادك الكامل للمحتوى.</li>
-              </ul>
+              <h3 style="font-size:16px;" data-i18n-ar="أو افتح مساحة عملاء مباشرة الآن" data-i18n-en="Or create your Customer Workspace immediately">أو افتح مساحة عملاء مباشرة الآن</h3>
+              <p class="small" style="margin:6px 0 14px;" data-i18n-ar="تقدر تسجّل حساب عميل مجاني الآن لاستكشاف تقويم المحتوى والموافقات وصندوق المحادثات بنفسك." data-i18n-en="Create a customer account right now to explore content approvals, inbox, and billing in your own workspace.">تقدر تسجّل حساب عميل مجاني الآن لاستكشاف تقويم المحتوى والموافقات وصندوق المحادثات بنفسك.</p>
+              <a href="/portal/?register=1" class="btn btn-secondary btn-sm" data-i18n-ar="إنشاء حساب عميل جديد" data-i18n-en="Register Customer Account">إنشاء حساب عميل جديد</a>
             </div>
-            <div style="margin-top:16px;" id="contactHonesty"></div>
           </div>
 
-          <div class="card" style="border-color:rgba(59,130,246,0.35);">
-            <h2 style="font-size:22px;margin-bottom:14px;">نموذج طلب التحليل والديمو المجاني</h2>
-            <form id="contactAnalyzerForm">
+          <div class="card">
+            <form id="contactForm" novalidate>
               <div class="field">
-                <label for="cBiz">اسم المشروع / البراند</label>
-                <input id="cBiz" name="business_name" required minlength="2" placeholder="مثال: مطعم ومخبز النيل" />
+                <label for="cBiz" data-i18n-ar="اسم المشروع أو البراند" data-i18n-en="Business / Brand Name">اسم المشروع أو البراند</label>
+                <input id="cBiz" name="business_name" required data-placeholder-ar="مثال: صيدلية الأمل" data-placeholder-en="e.g., Al-Amal Pharmacy" placeholder="مثال: صيدلية الأمل" />
               </div>
               <div class="form-grid">
                 <div class="field">
-                  <label for="cInd">القطاع</label>
+                  <label for="cInd" data-i18n-ar="القطاع" data-i18n-en="Industry">القطاع</label>
                   <select id="cInd" name="industry">
-                    <option value="Clothing & Streetwear">ملابس وأزياء</option>
-                    <option value="Restaurant & Cafe">مطاعم وكافيهات</option>
-                    <option value="Beauty & Skincare">تجميل وعناية بالبشرة</option>
-                    <option value="Supermarket & Retail">سوبر ماركت وتجزئة</option>
-                    <option value="Pharmacy">صيدليات ومستلزمات طبية</option>
-                    <option value="Marketing Agency">وكالة تسويق (White-Label)</option>
-                    <option value="Small Business">نشاط تجاري آخر</option>
+                    <option value="supermarkets" data-i18n-ar="سوبر ماركت" data-i18n-en="Supermarket">سوبر ماركت</option>
+                    <option value="pharmacies" data-i18n-ar="صيدلية" data-i18n-en="Pharmacy">صيدلية</option>
+                    <option value="restaurants" data-i18n-ar="مطعم أو كافيه" data-i18n-en="Restaurant / Cafe">مطعم أو كافيه</option>
+                    <option value="clothing" data-i18n-ar="ملابس وأزياء" data-i18n-en="Clothing Store">ملابس وأزياء</option>
+                    <option value="ecommerce" data-i18n-ar="متجر إلكتروني" data-i18n-en="E-commerce">متجر إلكتروني</option>
+                    <option value="services" data-i18n-ar="خدمات محلية" data-i18n-en="Local Services">خدمات محلية</option>
+                    <option value="agency" data-i18n-ar="وكالة تسويق" data-i18n-en="Marketing Agency">وكالة تسويق</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="cCity">المدينة / المحافظة</label>
-                  <input id="cCity" name="city" value="Cairo" placeholder="القاهرة، الجيزة، الإسكندرية..." />
+                  <label for="cPlan" data-i18n-ar="الباقة المهتم بها" data-i18n-en="Selected Plan">الباقة المهتم بها</label>
+                  <select id="cPlan" name="plan_id">
+                    <option value="pkg_power_start">POWER START — 999 EGP</option>
+                    <option value="pkg_power_growth" selected>POWER GROWTH — 1,999 EGP</option>
+                    <option value="pkg_power_sales">POWER SALES — 2,999 EGP</option>
+                    <option value="pkg_power_autopilot">POWER AUTOPILOT — 4,499 EGP</option>
+                    <option value="express">Express One-Time Pack</option>
+                  </select>
                 </div>
-              </div>
-              <div class="field">
-                <label for="cUrl">رابط صفحتك على فيسبوك أو موقعك</label>
-                <input id="cUrl" name="url" placeholder="https://facebook.com/yourpage" />
-              </div>
-              <div class="field">
-                <label for="cContact">رقم هاتفك / واتساب أو بريدك الإلكتروني</label>
-                <input id="cContact" name="contact_value" required placeholder="010xxxxxxxx أو name@domain.com" />
               </div>
               <div class="form-grid">
                 <div class="field">
-                  <label for="cPosts">منشوراتك الحالية بالشهر</label>
-                  <input id="cPosts" name="posts_per_month" type="number" value="4" min="0" max="200" />
+                  <label for="cContact" data-i18n-ar="رقم الموبايل أو البريد" data-i18n-en="Phone or Email">رقم الموبايل أو البريد</label>
+                  <input id="cContact" name="contact_value" dir="ltr" required placeholder="010xxxxxxxx / email@domain.com" />
                 </div>
-                <div class="field" style="justify-content:center;">
-                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                    <input type="checkbox" name="has_catalog" style="width:auto;" />
-                    <span>لدينا كتالوج أو منيو رقمي جاهز</span>
-                  </label>
+                <div class="field">
+                  <label for="cCity" data-i18n-ar="المحافظة" data-i18n-en="City">المحافظة</label>
+                  <input id="cCity" name="city" data-placeholder-ar="القاهرة / الإسكندرية..." data-placeholder-en="Cairo / Alexandria..." placeholder="القاهرة / الإسكندرية..." />
                 </div>
               </div>
-              <p id="pkgSelectedHint" class="small" style="color:var(--accent);"></p>
-              <button type="submit" class="btn btn-primary btn-lg btn-block">إرسال الطلب والحصول على التقييم فوراً ←</button>
-              <div id="contactAnalyzerOut" hidden></div>
+              <div class="field">
+                <label for="cUrl" data-i18n-ar="رابط صفحتك على فيسبوك أو موقعك" data-i18n-en="Facebook Page or Website URL">رابط صفحتك على فيسبوك أو موقعك</label>
+                <input id="cUrl" name="page_url" type="url" dir="ltr" placeholder="https://facebook.com/yourpage" />
+              </div>
+              <input type="hidden" name="posts_per_month" value="4" />
+              <button type="submit" class="btn btn-primary btn-lg" style="width:100%;" data-i18n-ar="إرسال الطلب وتأكيد التواصل" data-i18n-en="Submit Request & Confirm Inquiry">إرسال الطلب وتأكيد التواصل</button>
+              <div id="contactOut" class="result-panel" hidden aria-live="polite"></div>
             </form>
           </div>
         </div>
@@ -89,17 +86,18 @@
   <script src="/assets/ptt-ui.js"></script>
   <script>
     (function () {
-      window.PTT_UI.init('contact');
-      document.getElementById('contactHonesty').innerHTML = window.PTT_UI.integrationHonestyHtml();
-      const params = new URLSearchParams(window.location.search);
-      const pkg = params.get('pkg');
-      if (pkg) {
-        document.getElementById('pkgSelectedHint').textContent = 'الباقة المختارة مبدئياً: ' + pkg;
+      const params = new URLSearchParams(location.search);
+      if (params.get('business')) document.getElementById('cBiz').value = params.get('business');
+      if (params.get('industry')) document.getElementById('cInd').value = params.get('industry');
+      if (params.get('plan')) {
+        const sel = document.getElementById('cPlan');
+        const val = params.get('plan');
+        if ([...sel.options].some((o) => o.value === val)) sel.value = val;
       }
-      window.PTT_UI.submitAnalyzerForm(
-        document.getElementById('contactAnalyzerForm'),
-        document.getElementById('contactAnalyzerOut')
-      );
+      PTT.onLangChange(() => PTT.renderIntegrationNotice('contactNotice'));
+      PTT.initPage('contact', 'light');
+      PTT.renderIntegrationNotice('contactNotice');
+      PTT.bindAnalyzerForm('contactForm', 'contactOut');
     })();
   </script>
 </body>

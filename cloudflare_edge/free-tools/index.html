@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مركز الأدوات المجانية لأصحاب المشاريع — Power To Tech</title>
-  <meta name="description" content="6 أدوات تسويق ومبيعات مجانية لأصحاب المشاريع في مصر: حاسبة ربحية، أفكار بوستات 7 أيام، كاتب أوصاف منتجات، نصوص إعلانات، شات ذكي، وخطة محتوى 30 يوم CSV." />
+  <title>مركز الأدوات المجانية — Power To Tech</title>
+  <meta name="description" content="دليل قابل للبحث يضم 6 أدوات تسويق ومبيعات مجانية تعمل فوراً بدون تسجيل دخول لأصحاب المشاريع في مصر." />
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/ptt-design-system.css" />
 </head>
 <body>
@@ -15,135 +16,45 @@
   <main id="mainContent">
     <section class="section-tight">
       <div class="container">
-        <div class="section-header">
-          <span class="eyebrow">أدوات عملية مجانية 100%</span>
-          <h1>مركز الأدوات المجانية لأصحاب المشاريع في مصر</h1>
-          <p class="lead">استخدم أي أداة فوراً لمشروعك بدون تسجيل دخول — ولما تكون جاهز تطبقها يومياً بشكل منظم، اطلب تحليل جاهزية أو ديمو مخصص.</p>
+        <div class="section-head">
+          <span class="eyebrow" data-i18n-ar="مركز الأدوات المجانية (بدون تسجيل)" data-i18n-en="Free Business Tools Directory">مركز الأدوات المجانية (بدون تسجيل)</span>
+          <h1 data-i18n-ar="6 أدوات عملية لمشروعك — شغالة فوراً ومجانًا" data-i18n-en="6 working tools to grow your SMB — zero login required">6 أدوات عملية لمشروعك — شغالة فوراً ومجانًا</h1>
+          <p class="lead" data-i18n-ar="ابحث عن الأداة المناسبة أو اختر الفئة لتفتح واجهة تشغيل مركزة وواضحة لكل أداة." data-i18n-en="Search or filter by category, then launch a clean focused workspace for any tool below.">ابحث عن الأداة المناسبة أو اختر الفئة لتفتح واجهة تشغيل مركزة وواضحة لكل أداة.</p>
         </div>
 
-        <!-- Quick tool filter pills -->
-        <div class="tab-row" role="navigation" aria-label="القفز السريع لأداة">
-          <a href="#ideas" class="tab-btn active" style="text-decoration:none;">1. أفكار بوستات 7 أيام</a>
-          <a href="#profit" class="tab-btn" style="text-decoration:none;">2. حاسبة الربحية</a>
-          <a href="#caption" class="tab-btn" style="text-decoration:none;">3. وصف منتج مصري</a>
-          <a href="#ads" class="tab-btn" style="text-decoration:none;">4. نصوص إعلانات</a>
-          <a href="#support" class="tab-btn" style="text-decoration:none;">5. ديمو شات AI</a>
-          <a href="#calendar" class="tab-btn" style="text-decoration:none;">6. خطة 30 يوم CSV</a>
+        <!-- Search & Category Filter Bar (SaaSFrame + Refero Inspired) -->
+        <div class="card" style="padding:16px;margin-bottom:24px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div style="position:relative;flex:1;min-width:240px;">
+              <span style="position:absolute;top:50%;transform:translateY(-50%);inset-inline-start:14px;color:var(--ptt-text-muted);pointer-events:none;" id="searchIco"></span>
+              <input id="toolSearch" class="input" style="padding-inline-start:42px;" data-placeholder-ar="ابحث عن أداة (ربحية، بوستات، إعلانات، شات، CSV...)" data-placeholder-en="Search tools (profit, posts, ads, chat, CSV...)" placeholder="ابحث عن أداة (ربحية، بوستات، إعلانات، شات، CSV...)" aria-label="Search tools" />
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;" role="tablist" aria-label="Tool categories">
+              <button class="tab-pill active" type="button" data-cat="all" data-i18n-ar="الكل (6)" data-i18n-en="All (6)">الكل (6)</button>
+              <button class="tab-pill" type="button" data-cat="content" data-i18n-ar="المحتوى" data-i18n-en="Content">المحتوى</button>
+              <button class="tab-pill" type="button" data-cat="sales" data-i18n-ar="المبيعات والربحية" data-i18n-en="Sales & Profit">المبيعات والربحية</button>
+              <button class="tab-pill" type="button" data-cat="ai" data-i18n-ar="الذكاء الاصطناعي" data-i18n-en="AI Chat">الذكاء الاصطناعي</button>
+            </div>
+          </div>
         </div>
 
-        <div class="grid-2">
-          <!-- Tool 1 -->
-          <article class="card" id="ideas">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-              <span class="badge badge-cobalt">أداة 01</span>
-              <h3 style="margin:0;">مولّد أفكار بوستات فيسبوك (7 أيام)</h3>
-            </div>
-            <p class="small">أفكار سلاسل محتوى مصري جاهزة لكل يوم من أيام الأسبوع تناسب مجال مشروعك.</p>
-            <div class="form-grid">
-              <div class="field"><label for="tIdeaBiz">اسم المشروع</label><input id="tIdeaBiz" placeholder="مثال: براند كايرو" /></div>
-              <div class="field"><label for="tIdeaInd">المجال</label><input id="tIdeaInd" placeholder="ملابس، مطعم، تجميل..." /></div>
-            </div>
-            <button id="btnIdeas" class="btn btn-primary" type="button">توليد 7 أفكار مصرية</button>
-            <div id="tIdeaOut" class="result-panel" hidden></div>
-          </article>
+        <!-- Directory Grid -->
+        <div class="grid-3" id="toolsDirectory" style="margin-bottom:32px;"></div>
 
-          <!-- Tool 2 -->
-          <article class="card" id="profit">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-              <span class="badge badge-cobalt">أداة 02</span>
-              <h3 style="margin:0;">حاسبة ربحية المشروع والفرص الضائعة</h3>
-            </div>
-            <p class="small">احسب الإيراد، هامش الربح الإجمالي، والأرباح القابلة للاسترداد عند تسريع الرد على الرسائل.</p>
-            <div class="form-grid">
-              <div class="field"><label for="tOrders">عدد الأوردرات شهرياً</label><input id="tOrders" type="number" value="80" min="1" /></div>
-              <div class="field"><label for="tAov">متوسط قيمة الأوردر (ج.م)</label><input id="tAov" type="number" value="450" min="1" /></div>
-            </div>
-            <div class="field"><label for="tCost">تكلفة المنتج للوحدة (ج.م)</label><input id="tCost" type="number" value="220" min="0" /></div>
-            <button id="btnProfit" class="btn btn-primary" type="button">احسب الربحية الآن</button>
-            <div id="tProfitOut" class="result-panel" hidden></div>
-          </article>
-
-          <!-- Tool 3 -->
-          <article class="card" id="caption">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-              <span class="badge badge-cobalt">أداة 03</span>
-              <h3 style="margin:0;">كاتب وصف منتج باللهجة المصرية</h3>
-            </div>
-            <p class="small">صياغة وصف منتج واضح بالأسعار لفيسبوك ورسائل العملاء في ثوانٍ.</p>
-            <div class="form-grid">
-              <div class="field"><label for="tProdBiz">اسم البراند</label><input id="tProdBiz" placeholder="اسم براندك" /></div>
-              <div class="field"><label for="tProdName">اسم المنتج</label><input id="tProdName" placeholder="هودي قطن أوفر سايز" /></div>
-            </div>
-            <div class="field"><label for="tProdPrice">السعر بالجنيه المصري</label><input id="tProdPrice" type="number" value="750" min="1" /></div>
-            <button id="btnDesc" class="btn btn-primary" type="button">اكتب وصف المنتج</button>
-            <div id="tDescOut" class="result-panel" hidden style="white-space:pre-line;"></div>
-          </article>
-
-          <!-- Tool 4 -->
-          <article class="card" id="ads">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-              <span class="badge badge-cobalt">أداة 04</span>
-              <h3 style="margin:0;">مولّد نصوص إعلانات (3 صيغ مصرية)</h3>
-            </div>
-            <p class="small">نصوص جاهزة بأسلوب PAS وقبل/بعد والعرض المباشر بوضوح مصري.</p>
-            <div class="form-grid">
-              <div class="field"><label for="tAdBiz">اسم المشروع</label><input id="tAdBiz" placeholder="اسم مشروعك" /></div>
-              <div class="field"><label for="tAdInd">المجال</label><input id="tAdInd" placeholder="ملابس، مطاعم..." /></div>
-            </div>
-            <div class="field"><label for="tAdOffer">الميزة أو العرض</label><input id="tAdOffer" placeholder="توصيل خلال 24 ساعة ومعاينة" /></div>
-            <button id="btnAds" class="btn btn-primary" type="button">توليد 3 صيغ إعلانات</button>
-            <div id="tAdOut" class="result-panel" hidden style="white-space:pre-line;"></div>
-          </article>
-
-          <!-- Tool 5 -->
-          <article class="card" id="support">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-              <span class="badge badge-cobalt">أداة 05</span>
-              <h3 style="margin:0;">ديمو شات خدمة عملاء بالذكاء الاصطناعي</h3>
-            </div>
-            <p class="small">جرّب التزام الردود بجدول الأسعار وقفل الأمان الطبي الصارم للصيدليات.</p>
-            <div class="field">
-              <label for="tSupSec">القطاع</label>
-              <select id="tSupSec">
-                <option value="clothing">متجر ملابس (أسعار ومقاسات)</option>
-                <option value="restaurant">مطعم / كافيه (منيو وتوصيل)</option>
-                <option value="pharmacy">صيدلية (بقفل الأمان الطبي)</option>
-              </select>
-            </div>
-            <div class="field"><label for="tSupMsg">رسالة العميل</label><input id="tSupMsg" value="بكام الهودي وهل فيه توصيل؟" /></div>
-            <button id="btnSupport" class="btn btn-primary" type="button">جرّب الرد الذكي</button>
-            <div id="tSupOut" class="result-panel" hidden></div>
-          </article>
-
-          <!-- Tool 6 -->
-          <article class="card" id="calendar" style="display:flex;flex-direction:column;justify-content:space-between;">
-            <div>
-              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                <span class="badge badge-success">أداة 06</span>
-                <h3 style="margin:0;">خطة محتوى 30 يوم كاملة (Excel / CSV)</h3>
-              </div>
-              <p class="muted">جدول جاهز باللهجة المصرية يحتوي 30 فكرة بوست وفيديو مقسمة على الأيام والقنوات والقطاعات لتطبيقها في مشروعك فوراً.</p>
-              <ul class="check-list">
-                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>متوافق مع Excel بالعربي (<span class="bidi-ltr">UTF-8 BOM</span>)</span></li>
-                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>تحميل مباشر بدون أي إيميل أو تسجيل مسبق</span></li>
-              </ul>
-            </div>
-            <a class="btn btn-primary btn-block" href="/api/tools/calendar_csv" download="power_to_tech_30day_calendar.csv">تحميل ملف الخطة الشهرية (CSV) ↓</a>
-          </article>
-        </div>
+        <!-- Focused Interactive Tool Workspace -->
+        <section class="card" id="toolWorkspace" style="border-color:rgba(49,94,245,0.32);">
+          <div id="toolWorkspaceInner"></div>
+        </section>
 
         <!-- Conversion Bridge -->
-        <div class="card" style="margin-top:32px;border-color:rgba(59,130,246,0.35);">
-          <div class="grid-2" style="align-items:center;">
-            <div>
-              <span class="badge badge-cobalt">الخطوة التالية بعد تجربة الأدوات</span>
-              <h2 style="margin-top:10px;">عايز تطبيق العملي للأدوات دي يتعمل أوتوماتيك باسم مشروعك؟</h2>
-              <p class="muted" style="margin:0;">ابعتلنا رابط صفحتك ونجهزلك تحليل جاهزية مجاني + نموذج عرض خاص بمشروعك خلال 24 ساعة.</p>
-            </div>
-            <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;">
-              <a href="/contact/" class="btn btn-primary btn-lg">اطلب ديمو مخصص لمشروعك ←</a>
-              <a href="/pricing/" class="btn btn-secondary btn-lg">مراجعة الباقات الشهرية</a>
-            </div>
+        <div class="card card-navy" style="margin-top:32px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;">
+          <div>
+            <h3 style="font-size:20px;" data-i18n-ar="عايز نطبّق الأدوات دي يومياً لمشروعك بشكل منظم؟" data-i18n-en="Want these workflows running automatically for your business?">عايز نطبّق الأدوات دي يومياً لمشروعك بشكل منظم؟</h3>
+            <p class="small" style="margin-top:6px;" data-i18n-ar="أنشئ مساحة عملاء معزولة أو اطلب ديمو مخصص باسم نشاطك وأسعارك الحقيقية." data-i18n-en="Open an isolated Customer Workspace or request a personalized business demo.">أنشئ مساحة عملاء معزولة أو اطلب ديمو مخصص باسم نشاطك وأسعارك الحقيقية.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a href="/contact/" class="btn btn-primary" data-i18n-ar="اطلب ديمو لمشروعك" data-i18n-en="Request Custom Demo">اطلب ديمو لمشروعك</a>
+            <a href="/portal/?register=1" class="btn btn-secondary" data-i18n-ar="افتح مساحة العملاء" data-i18n-en="Open Customer Workspace">افتح مساحة العملاء</a>
           </div>
         </div>
       </div>
@@ -153,68 +64,213 @@
   <script src="/assets/ptt-ui.js"></script>
   <script>
     (function () {
-      window.PTT_UI.init('tools');
-      document.getElementById('btnIdeas').addEventListener('click', async () => {
-        const out = document.getElementById('tIdeaOut');
-        const r = await fetch('/api/tools/content_ideas', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ business_name: document.getElementById('tIdeaBiz').value || 'مشروعك', industry: document.getElementById('tIdeaInd').value || 'تجارة' })
+      const TOOLS = [
+        { id: 'ideas', cat: 'content', ico: 'sparkles', arName: 'مولّد أفكار بوستات 7 أيام', enName: '7-Day Facebook Post Ideas', arPurpose: 'خطة أسبوعية باللهجة المصرية', enPurpose: 'Weekly localized hooks', arDesc: 'يولّد 7 أفكار منشورات مخصصة لاسم ومجال مشروعك تناسب السوق المصري.', enDesc: 'Generates 7 tailored post hooks adapted to your business name and industry.' },
+        { id: 'profit', cat: 'sales', ico: 'barChart', arName: 'حاسبة ربحية المشروع', enName: 'Business Profitability Calculator', arPurpose: 'تحليل الهامش والفرص الضائعة', enPurpose: 'Margin & revenue recovery', arDesc: 'احسب الإيراد الشهري وهامش الربح الإجمالي وصافي الربح والأرباح القابلة للاسترداد.', enDesc: 'Calculate monthly revenue, gross margin, net profit, and recoverable sales.' },
+        { id: 'caption', cat: 'content', ico: 'layers', arName: 'كاتب وصف منتج مصري', enName: 'Product Description Writer', arPurpose: 'وصف جاهز لفيسبوك والشات', enPurpose: 'Ready social & chat copy', arDesc: 'يكتب لك وصف منتج مقنع بالسعر الواضح مع نسخة قصيرة للرد على العملاء.', enDesc: 'Produces a clear Facebook caption plus a quick customer reply snippet.' },
+        { id: 'ads', cat: 'sales', ico: 'send', arName: 'مولّد نصوص إعلانات (3 صيغ)', enName: 'Ad Copy Generator (3 Frameworks)', arPurpose: 'PAS + قبل/بعد + عرض مباشر', enPurpose: 'PAS, Before/After & Direct', arDesc: 'يجهز لك 3 صيغ إعلانات مجربة ومضبوطة لقطاعك وميزتك التنافسية.', enDesc: 'Creates 3 structured direct-response ad variations tailored to your offer.' },
+        { id: 'support', cat: 'ai', ico: 'message', arName: 'محاكي مساعد خدمة العملاء الذكي', enName: 'AI Customer Support Simulator', arPurpose: 'رد منضبط + قفل أمان صيدلي', enPurpose: 'Grounded replies & safety lock', arDesc: 'جرّب رد المساعد الذكي على الملابس والمطاعم والصيدليات مع حماية Prompt Injection.', enDesc: 'Test catalog-grounded AI responses and safety locks across key retail sectors.' },
+        { id: 'calendar', cat: 'content', ico: 'calendar', arName: 'ملف خطة محتوى 30 يوم CSV', enName: '30-Day Content Calendar CSV', arPurpose: 'تحميل جدول شهري جاهز', enPurpose: 'Downloadable Excel/CSV plan', arDesc: 'حمّل جدول محتوى 30 يوم منظم بالأيام والقنوات جاهز للفتح في Excel أو Google Sheets.', enDesc: 'Download a structured 30-day Arabic content calendar ready for Excel or Sheets.' },
+      ];
+
+      let activeCat = 'all';
+      let activeTool = (location.hash || '#ideas').replace('#', '');
+      if (!TOOLS.some((t) => t.id === activeTool)) activeTool = 'ideas';
+
+      function renderDirectory() {
+        const isEn = PTT.getLang() === 'en';
+        document.getElementById('searchIco').innerHTML = PTT.icon('search', 17);
+        const q = (document.getElementById('toolSearch').value || '').trim().toLowerCase();
+        const filtered = TOOLS.filter((t) => {
+          const catOk = activeCat === 'all' || t.cat === activeCat;
+          const hay = `${t.arName} ${t.enName} ${t.arDesc} ${t.enDesc} ${t.arPurpose} ${t.enPurpose}`.toLowerCase();
+          return catOk && (!q || hay.includes(q));
         });
-        const d = await r.json();
-        out.hidden = false;
-        out.innerHTML = (d.ideas_ar || []).map((x) => `<div style="margin-bottom:6px;"><strong>• ${x.day}</strong> (${x.series}): ${x.hook_ar}</div>`).join('');
+        const dir = document.getElementById('toolsDirectory');
+        if (!filtered.length) {
+          dir.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${isEn ? 'No matching tools found. Try clearing the search filter.' : 'لا توجد أدوات مطابقة للبحث — جرب مسح كلمة البحث.'}</div>`;
+          return;
+        }
+        dir.innerHTML = filtered.map((t) => {
+          const sel = t.id === activeTool;
+          return `
+            <article class="card ${sel ? 'card-featured' : 'card-interactive'}" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+                  <div class="icon-box">${PTT.icon(t.ico, 20)}</div>
+                  <span class="badge ${sel ? 'badge-primary' : ''}">${isEn ? t.enPurpose : t.arPurpose}</span>
+                </div>
+                <h3 style="font-size:17px;">${isEn ? t.enName : t.arName}</h3>
+                <p class="small" style="margin-top:6px;">${isEn ? t.enDesc : t.arDesc}</p>
+              </div>
+              <button type="button" class="btn ${sel ? 'btn-primary' : 'btn-secondary'} btn-sm" data-open-tool="${t.id}">
+                ${sel ? (isEn ? 'Active Below' : 'مفتوحة بالأسفل') : (isEn ? 'Open Tool' : 'تشغيل الأداة')}
+              </button>
+            </article>
+          `;
+        }).join('');
+        dir.querySelectorAll('[data-open-tool]').forEach((b) => {
+          b.addEventListener('click', () => {
+            activeTool = b.getAttribute('data-open-tool');
+            history.replaceState(null, '', `#${activeTool}`);
+            renderDirectory();
+            renderWorkspace();
+            document.getElementById('toolWorkspace').scrollIntoView({ behavior: 'instant', block: 'nearest' });
+          });
+        });
+      }
+
+      function renderWorkspace() {
+        const isEn = PTT.getLang() === 'en';
+        const t = TOOLS.find((x) => x.id === activeTool) || TOOLS[0];
+        const host = document.getElementById('toolWorkspaceInner');
+        let formHtml = '';
+        if (t.id === 'ideas') {
+          formHtml = `
+            <div class="form-grid">
+              <div class="field"><label for="twBiz">${isEn ? 'Business Name' : 'اسم المشروع'}</label><input id="twBiz" placeholder="${isEn ? 'Cairo Wear' : 'مثال: براند كايرو'}" /></div>
+              <div class="field"><label for="twInd">${isEn ? 'Industry' : 'القطاع'}</label><input id="twInd" placeholder="${isEn ? 'Clothing, Restaurant, Pharmacy...' : 'ملابس، مطعم، صيدلية...'}" /></div>
+            </div>
+            <button id="twRun" class="btn btn-primary" type="button">${isEn ? 'Generate 7 Ideas' : 'توليد 7 أفكار مصرية'}</button>
+          `;
+        } else if (t.id === 'profit') {
+          formHtml = `
+            <div class="form-grid">
+              <div class="field"><label for="twOrd">${isEn ? 'Monthly Orders' : 'عدد الأوردرات شهرياً'}</label><input id="twOrd" type="number" value="80" min="1" /></div>
+              <div class="field"><label for="twAov">${isEn ? 'Avg Order Value (EGP)' : 'متوسط الأوردر (ج.م)'}</label><input id="twAov" type="number" value="450" min="1" /></div>
+              <div class="field"><label for="twUnit">${isEn ? 'Unit Product Cost (EGP)' : 'تكلفة المنتج للوحدة (ج.م)'}</label><input id="twUnit" type="number" value="220" min="0" /></div>
+              <div class="field"><label for="twAds">${isEn ? 'Monthly Ads + Fixed Costs (EGP)' : 'إعلانات + مصاريف ثابتة (ج.م)'}</label><input id="twAds" type="number" value="4000" min="0" /></div>
+            </div>
+            <button id="twRun" class="btn btn-primary" type="button">${isEn ? 'Calculate Profitability' : 'احسب الربحية الآن'}</button>
+          `;
+        } else if (t.id === 'caption') {
+          formHtml = `
+            <div class="form-grid">
+              <div class="field"><label for="twBiz">${isEn ? 'Brand Name' : 'اسم البراند'}</label><input id="twBiz" placeholder="${isEn ? 'Nile Store' : 'متجر النيل'}" /></div>
+              <div class="field"><label for="twProd">${isEn ? 'Product Name' : 'اسم المنتج'}</label><input id="twProd" placeholder="${isEn ? 'Oversized Cotton Hoodie' : 'هودي قطن أوفر سايز'}" /></div>
+              <div class="field"><label for="twPrice">${isEn ? 'Price (EGP)' : 'السعر (ج.م)'}</label><input id="twPrice" type="number" value="750" min="1" /></div>
+              <div class="field"><label for="twBen">${isEn ? 'Key Benefit' : 'الميزة الرئيسية'}</label><input id="twBen" placeholder="${isEn ? 'Fast 48h delivery & exchange' : 'خامة قطن 100% وشحن 48 ساعة'}" /></div>
+            </div>
+            <button id="twRun" class="btn btn-primary" type="button">${isEn ? 'Generate Product Copy' : 'اكتب وصف المنتج'}</button>
+          `;
+        } else if (t.id === 'ads') {
+          formHtml = `
+            <div class="form-grid">
+              <div class="field"><label for="twBiz">${isEn ? 'Business Name' : 'اسم المشروع'}</label><input id="twBiz" placeholder="${isEn ? 'Al-Noor Supermarket' : 'سوبر ماركت النور'}" /></div>
+              <div class="field"><label for="twInd">${isEn ? 'Industry' : 'المجال'}</label><input id="twInd" placeholder="${isEn ? 'Supermarket, Pharmacy...' : 'سوبر ماركت، مطاعم...'}" /></div>
+            </div>
+            <div class="field"><label for="twOffer">${isEn ? 'Main Offer / Advantage' : 'العرض أو الميزة'}</label><input id="twOffer" placeholder="${isEn ? 'Same-day delivery + verified EGP prices' : 'توصيل في نفس اليوم وأسعار واضحة'}" /></div>
+            <button id="twRun" class="btn btn-primary" type="button">${isEn ? 'Generate 3 Ad Copy Variants' : 'توليد 3 صيغ إعلانات'}</button>
+          `;
+        } else if (t.id === 'support') {
+          formHtml = `
+            <div class="form-grid">
+              <div class="field">
+                <label for="twSec">${isEn ? 'Sector' : 'القطاع'}</label>
+                <select id="twSec">
+                  <option value="clothing">${isEn ? 'Clothing Store' : 'ملابس وأزياء'}</option>
+                  <option value="restaurant">${isEn ? 'Restaurant' : 'مطعم'}</option>
+                  <option value="pharmacy">${isEn ? 'Pharmacy (Safety Lock)' : 'صيدلية (قفل الأمان الطبي)'}</option>
+                </select>
+              </div>
+              <div class="field"><label for="twMsg">${isEn ? 'Test Customer Message' : 'رسالة عميل للتجربة'}</label><input id="twMsg" value="${isEn ? 'بكام الهودي ومواعيد التوصيل؟' : 'بكام الهودي ومواعيد التوصيل؟'}" /></div>
+            </div>
+            <button id="twRun" class="btn btn-primary" type="button">${isEn ? 'Test AI Reply' : 'اختبر رد المساعد الذكي'}</button>
+          `;
+        } else {
+          formHtml = `
+            <p class="muted" style="margin-bottom:16px;">${isEn ? 'Click below to download the verified 30-day Egyptian SMB content calendar directly as a UTF-8 CSV file.' : 'اضغط بالأسفل لتحميل جدول محتوى 30 يوم منظم بصيغة CSV متوافق مع Excel وGoogle Sheets.'}</p>
+            <a href="/api/tools/calendar_csv" class="btn btn-primary" download="power_to_tech_30day_calendar.csv">${isEn ? 'Download 30-Day CSV' : 'تحميل ملف خطة 30 يوم (CSV)'}</a>
+          `;
+        }
+
+        host.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--ptt-border);">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="icon-box">${PTT.icon(t.ico, 22)}</div>
+              <div>
+                <h2 style="font-size:22px;">${isEn ? t.enName : t.arName}</h2>
+                <p class="small">${isEn ? t.enDesc : t.arDesc}</p>
+              </div>
+            </div>
+            <span class="badge badge-success">${isEn ? 'Live API Connected' : 'متصل بالخادم الفعلي'}</span>
+          </div>
+          ${formHtml}
+          <div id="twOut" class="result-panel" hidden aria-live="polite"></div>
+        `;
+
+        document.getElementById('twRun')?.addEventListener('click', async () => {
+          const btn = document.getElementById('twRun');
+          const out = document.getElementById('twOut');
+          const orig = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = isEn ? 'Running...' : 'جارٍ التوليد...';
+          try {
+            let endpoint = '';
+            let body = {};
+            if (t.id === 'ideas') {
+              endpoint = '/api/tools/content_ideas';
+              body = { business_name: document.getElementById('twBiz').value || 'مشروعك', industry: document.getElementById('twInd').value || 'ملابس' };
+            } else if (t.id === 'profit') {
+              endpoint = '/api/tools/profit_calculator';
+              body = { monthly_orders: Number(document.getElementById('twOrd').value), avg_order_value_egp: Number(document.getElementById('twAov').value), unit_cost_egp: Number(document.getElementById('twUnit').value), monthly_ad_spend_egp: Number(document.getElementById('twAds').value), fixed_overhead_egp: 0 };
+            } else if (t.id === 'caption') {
+              endpoint = '/api/tools/product_description';
+              body = { business_name: document.getElementById('twBiz').value || 'براندك', product_name: document.getElementById('twProd').value || 'هودي قطن', price_egp: Number(document.getElementById('twPrice').value || 750), key_benefit: document.getElementById('twBen').value || 'خامة ممتازة وشحن سريع' };
+            } else if (t.id === 'ads') {
+              endpoint = '/api/tools/ad_copy_examples';
+              body = { business_name: document.getElementById('twBiz').value || 'مشروعك', industry: document.getElementById('twInd').value || 'تجزئة', offer: document.getElementById('twOffer').value || 'توصيل سريع وأسعار واضحة' };
+            } else if (t.id === 'support') {
+              endpoint = '/api/tools/support_demo';
+              body = { sector: document.getElementById('twSec').value, message_ar: document.getElementById('twMsg').value };
+            }
+            const r = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+            const d = await r.json();
+            out.hidden = false;
+            if (d.ideas_ar) {
+              out.innerHTML = d.ideas_ar.map((x) => `<div style="padding:8px 0;border-bottom:1px solid var(--ptt-border);"><strong>${x.day} (${x.series}):</strong> ${x.hook_ar}</div>`).join('');
+            } else if (d.monthly_revenue_egp !== undefined) {
+              out.innerHTML = `
+                <div class="kpi-grid" style="margin-bottom:10px;">
+                  <div class="kpi-card"><div class="kpi-label">${isEn ? 'Monthly Revenue' : 'الإيراد الشهري'}</div><div class="kpi-value">${Number(d.monthly_revenue_egp).toLocaleString('en-US')} EGP</div></div>
+                  <div class="kpi-card"><div class="kpi-label">${isEn ? 'Gross Margin' : 'هامش الربح'}</div><div class="kpi-value">${d.gross_margin_pct}%</div></div>
+                  <div class="kpi-card"><div class="kpi-label">${isEn ? 'Net Profit' : 'صافي الربح'}</div><div class="kpi-value">${Number(d.net_profit_egp).toLocaleString('en-US')} EGP</div></div>
+                  <div class="kpi-card"><div class="kpi-label">${isEn ? 'Recoverable Profit' : 'أرباح قابلة للاسترداد'}</div><div class="kpi-value bidi-ltr">+${Number(d.estimated_recoverable_profit_with_fast_replies_egp).toLocaleString('en-US')} EGP</div></div>
+                </div>
+                <p class="small">${d.recommendation_ar || ''}</p>
+              `;
+            } else if (d.facebook_caption_ar) {
+              out.innerHTML = `<strong>${isEn ? 'Facebook Caption:' : 'وصف بوست فيسبوك:'}</strong><div style="white-space:pre-line;margin:8px 0 14px;">${d.facebook_caption_ar}</div><strong>${isEn ? 'Chat Reply:' : 'رد سريع للرسائل:'}</strong><div style="margin-top:6px;">${d.whatsapp_reply_ar}</div>`;
+            } else if (d.examples_ar) {
+              out.innerHTML = d.examples_ar.map((ex) => `<div style="margin-bottom:14px;"><strong>${ex.framework}</strong><div style="white-space:pre-line;margin-top:4px;">${ex.copy_ar}</div></div>`).join('');
+            } else if (d.reply_ar) {
+              out.innerHTML = `<div class="badge ${d.blocked ? 'badge-warning' : 'badge-success'}" style="margin-bottom:8px;">${d.blocked ? d.reason : 'AI Disclosed Reply'}</div><div>${d.reply_ar}</div>`;
+            } else {
+              out.textContent = JSON.stringify(d);
+            }
+          } catch (_) {
+            out.hidden = false;
+            out.innerHTML = `<div class="alert-banner alert-danger">${isEn ? 'Request failed. Please try again.' : 'تعذر تنفيذ الطلب حالياً — حاول مرة أخرى.'}</div>`;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = orig;
+          }
+        });
+      }
+
+      document.getElementById('toolSearch').addEventListener('input', renderDirectory);
+      document.querySelectorAll('[data-cat]').forEach((b) => {
+        b.addEventListener('click', () => {
+          activeCat = b.getAttribute('data-cat');
+          document.querySelectorAll('[data-cat]').forEach((x) => x.classList.toggle('active', x === b));
+          renderDirectory();
+        });
       });
 
-      document.getElementById('btnProfit').addEventListener('click', async () => {
-        const out = document.getElementById('tProfitOut');
-        const r = await fetch('/api/tools/profit_calculator', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            monthly_orders: +document.getElementById('tOrders').value,
-            avg_order_value_egp: +document.getElementById('tAov').value,
-            unit_cost_egp: +document.getElementById('tCost').value
-          })
-        });
-        const d = await r.json();
-        out.hidden = false;
-        out.innerHTML = `<strong>الإيراد الشهري:</strong> ${Number(d.monthly_revenue_egp || 0).toLocaleString()} ج.م • <strong>هامش الربح الإجمالي:</strong> ${d.gross_margin_pct}%<div style="margin-top:6px;">${d.recommendation_ar || ''}</div><div style="margin-top:4px;color:var(--accent);">أرباح قابلة للاسترداد عند تسريع الرد: ~${Number(d.estimated_recoverable_profit_with_fast_replies_egp || 0).toLocaleString()} ج.م/شهر</div>`;
-      });
-
-      document.getElementById('btnDesc').addEventListener('click', async () => {
-        const out = document.getElementById('tDescOut');
-        const r = await fetch('/api/tools/product_description', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            business_name: document.getElementById('tProdBiz').value || 'براندك',
-            product_name: document.getElementById('tProdName').value || 'منتجك',
-            price_egp: +document.getElementById('tProdPrice').value
-          })
-        });
-        const d = await r.json();
-        out.hidden = false;
-        out.textContent = d.facebook_caption_ar || '';
-      });
-
-      document.getElementById('btnAds').addEventListener('click', async () => {
-        const out = document.getElementById('tAdOut');
-        const r = await fetch('/api/tools/ad_copy_examples', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            business_name: document.getElementById('tAdBiz').value || 'مشروعك',
-            industry: document.getElementById('tAdInd').value || 'تجارة',
-            offer: document.getElementById('tAdOffer').value || 'توصيل سريع ومعاينة'
-          })
-        });
-        const d = await r.json();
-        out.hidden = false;
-        out.textContent = (d.examples_ar || []).map((x) => '[' + x.framework + ']\n' + x.copy_ar).join('\n\n');
-      });
-
-      document.getElementById('btnSupport').addEventListener('click', async () => {
-        const out = document.getElementById('tSupOut');
-        out.hidden = false;
-        window.PTT_UI.runSupportSandbox(document.getElementById('tSupSec').value, document.getElementById('tSupMsg').value, out);
-      });
+      PTT.onLangChange(() => { renderDirectory(); renderWorkspace(); });
+      PTT.initPage('tools', 'light');
+      renderDirectory();
+      renderWorkspace();
     })();
   </script>
 </body>

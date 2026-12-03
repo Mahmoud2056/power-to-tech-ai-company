@@ -34,7 +34,7 @@ function jsonRes(data, status = 200) {
       'content-type': 'application/json; charset=utf-8',
       'access-control-allow-origin': '*',
       'access-control-allow-methods': 'GET, POST, PATCH, PUT, OPTIONS',
-      'access-control-allow-headers': 'content-type, x-tenant-id, authorization, x-founder-token, x-hub-signature-256, x-telegram-bot-api-secret-token',
+      'access-control-allow-headers': 'content-type, x-tenant-id, authorization, x-founder-token, x-customer-token, x-hub-signature-256, x-telegram-bot-api-secret-token',
     },
   });
 }
@@ -242,6 +242,8 @@ async function ensureD1(db) {
     `CREATE TABLE IF NOT EXISTS idempotency_keys (idem_key TEXT PRIMARY KEY, action_type TEXT NOT NULL, result_json TEXT NOT NULL, created_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS contingency_plans (id TEXT PRIMARY KEY, owner_employee_id TEXT NOT NULL, blocker_summary TEXT NOT NULL, alternative_ar TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS daily_quotas (date_cairo TEXT PRIMARY KEY, tasks_count INTEGER NOT NULL DEFAULT 0, gemini_calls INTEGER NOT NULL DEFAULT 0, recovered_errors INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS customer_accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL, business_name TEXT NOT NULL, industry TEXT NOT NULL, phone TEXT DEFAULT '', plan_id TEXT DEFAULT 'pkg_power_growth', is_demo INTEGER NOT NULL DEFAULT 0, session_token TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS customer_workspace_state (account_id TEXT PRIMARY KEY, profile_json TEXT NOT NULL, channels_json TEXT NOT NULL, content_json TEXT NOT NULL, inbox_json TEXT NOT NULL, leads_json TEXT NOT NULL, billing_json TEXT NOT NULL, support_tickets_json TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   ];
   for (const sql of ddls) {
     await db.prepare(sql).run();
@@ -1267,6 +1269,166 @@ async function fetchMeetingFull(env, meetingId) {
   return getFallback().meetings.find((m) => m.id === meetingId) || null;
 }
 
+async function sha256Hex(input) {
+  const bytes = new TextEncoder().encode(String(input || ''));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function makeCustomerToken() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return 'PTTC-' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function buildDefaultCustomerState(account) {
+  const now = nowCairo();
+  const biz = account.business_name || 'مشروعك';
+  const ind = account.industry || 'retail';
+  const pkg = (SEED_DATA.packages || []).find((p) => p.id === account.plan_id) || (SEED_DATA.packages || []).find((p) => p.id === 'pkg_power_growth') || { id: 'pkg_power_growth', name_en: 'POWER GROWTH', name_ar: 'باقة النمو الذكي', monthly_price_egp: 1999, setup_fee_egp: 750, ai_replies_limit: 500 };
+  const demoTag = account.is_demo ? 'DEMO' : 'SAMPLE_TEMPLATE';
+  return {
+    profile: {
+      business_name: biz,
+      industry: ind,
+      city: 'Cairo, Egypt',
+      working_hours: '10:00 AM - 11:00 PM (Africa/Cairo)',
+      tone_ar: 'ودود، عملي، باللهجة المصرية المحترمة، وبأسعار الكتالوج المعتمدة فقط.',
+      website_or_page: '',
+      catalog_items: [
+        { sku: 'ITEM-01', name_ar: 'المنتج / العرض الأساسي (قابل للتعديل)', name_en: 'Primary Offer (Editable)', price_egp: 450, notes: 'أضف منتجاتك وأسعارك الحقيقية هنا ليعتمد عليها المساعد الذكي.' },
+      ],
+      faqs: [
+        { q_ar: 'مواعيد التوصيل إيه؟', a_ar: 'التوصيل داخل القاهرة والجيزة خلال 24-48 ساعة.' },
+      ],
+    },
+    channels: [
+      { id: 'web_chat', name_ar: 'مساعد الموقع الذكي (Web Chat)', name_en: 'Website AI Chat Widget', status: 'connected', eligible: true, last_sync: now, note_ar: 'شغال ومفعل 100% — متصل بكتالوج مشروعك فقط.', note_en: 'Operational — grounded strictly in your verified catalog.' },
+      { id: 'facebook_page', name_ar: 'صفحة فيسبوك (النشر والجدولة)', name_en: 'Facebook Page Publishing', status: 'ready_to_connect', eligible: true, last_sync: null, note_ar: 'جاهز للربط الرسمي عبر Meta Graph API للنشر المعتمد.', note_en: 'Ready for official Meta Graph API scheduled publishing.' },
+      { id: 'instagram_dm', name_ar: 'رسائل إنستجرام (Instagram DM)', name_en: 'Instagram Direct Messaging', status: 'unavailable_pending_meta', eligible: false, last_sync: null, note_ar: 'غير مفعل حالياً — يتطلب ربط حساب Instagram Business وموافقة Meta pages_messaging.', note_en: 'Unavailable — requires Instagram Business linking and Meta pages_messaging approval.' },
+      { id: 'whatsapp_cloud', name_ar: 'واتساب بزنس السحابي (WhatsApp Cloud API)', name_en: 'WhatsApp Business Cloud API', status: 'unavailable_pending_meta', eligible: false, last_sync: null, note_ar: 'غير مفعل حالياً — يتطلب تفعيل الدفع والتوثيق الرسمي في Meta Business Portfolio.', note_en: 'Unavailable — requires official Meta Business verification and billing activation.' },
+    ],
+    content: [
+      { id: 'CNT-001', label: demoTag, title_ar: `بوست تعريفي: ليه عملاء ${biz} بيثقوا فينا؟`, title_en: `Intro Post: Why customers trust ${biz}`, channel: 'facebook_page', scheduled_date: todayCairo(), status: 'pending_approval', copy_ar: `أهلاً بكم في ${biz}! جهزنا لكم تجربة أسرع للرد على كل استفساراتكم بأسعار واضحة وتوصيل منظم. ابعتولنا رسالتكم وهنرد فوراً.`, copy_en: `Welcome to ${biz}! Faster customer responses, transparent EGP pricing, and organized delivery.`, revision_note: '' },
+      { id: 'CNT-002', label: demoTag, title_ar: `منشور عرض أسبوعي لقطاع ${ind}`, title_en: `Weekly Offer Showcase (${ind})`, channel: 'facebook_page', scheduled_date: todayCairo(), status: 'draft', copy_ar: `عرض الأسبوع من ${biz}: اطلب دلوقتي من الكتالوج المعتمد وتأكد من السعر والمقاس/التفاصيل قبل التأكيد.`, copy_en: `This week at ${biz}: browse our verified catalog with transparent pricing before checkout.`, revision_note: '' },
+      { id: 'CNT-003', label: demoTag, title_ar: 'توضيح خدمة الرد السريع وحفظ الطلبات', title_en: 'Instant Response & Order Tracking Highlight', channel: 'facebook_page', scheduled_date: todayCairo(), status: 'approved_scheduled', copy_ar: `علشان وقتك يهمنا في ${biz}، تقدر تستفسر في أي وقت وهنوضحلك المتاح والسعر ومدة التوصيل بدقة.`, copy_en: `Because your time matters at ${biz}, inquire anytime for verified availability, pricing, and delivery SLA.`, revision_note: '' },
+    ],
+    inbox: [
+      {
+        id: 'INB-001',
+        label: demoTag,
+        channel: 'web_chat',
+        channel_label_ar: 'شات الموقع (متصل)',
+        customer_name: 'أحمد سامي (DEMO)',
+        status: 'ai_active',
+        ai_handled: true,
+        handoff_reason: '',
+        updated_at: now,
+        messages: [
+          { id: 'M1', sender: 'customer', text: 'مساء الخير، عايز أعرف تفاصيل المنتج الأساسي ومواعيد التوصيل للقاهرة؟', at: now },
+          { id: 'M2', sender: 'ai', ai_disclosed: true, text: `أهلاً يا أستاذ أحمد! أنا المساعد الذكي الخاص بـ ${biz}. السعر المعتمد في الكتالوج 450 ج.م، والتوصيل داخل القاهرة والجيزة خلال 24-48 ساعة. تحب أسجل طلبك أو أحولك لفريق المبيعات البشري؟`, at: now },
+        ],
+      },
+      {
+        id: 'INB-002',
+        label: demoTag,
+        channel: 'web_chat',
+        channel_label_ar: 'شات الموقع (متصل)',
+        customer_name: 'منى طارق (DEMO)',
+        status: 'escalated',
+        ai_handled: false,
+        handoff_reason: 'طلب خصم جملة يتطلب موافقة بشرية',
+        updated_at: now,
+        messages: [
+          { id: 'M3', sender: 'customer', text: 'محتاجين عرض سعر خاص لطلبية 30 قطعة لشركة.', at: now },
+          { id: 'M4', sender: 'system_handoff', text: 'تم تصعيد المحادثة لفريق الدعم البشري • السبب: طلب تسعير جملة خاص خارج الكتالوج الثابت.', at: now },
+        ],
+      },
+    ],
+    leads: [
+      { id: 'CLD-001', label: demoTag, name: 'أحمد سامي (DEMO)', phone: '01000000000', channel: 'web_chat', stage: 'Interested', next_action: 'تأكيد العنوان وتفاصيل التوصيل', notes: 'عميل تجريبي لاختبار متابعة الـ CRM في مساحتك.', created_at: now },
+    ],
+    billing: {
+      plan_id: pkg.id,
+      plan_name_en: pkg.name_en,
+      plan_name_ar: pkg.name_ar,
+      monthly_price_egp: pkg.monthly_price_egp,
+      setup_fee_egp: pkg.setup_fee_egp || 0,
+      ai_replies_limit: pkg.ai_replies_limit || 0,
+      ai_replies_used: 0,
+      subscription_status: account.is_demo ? 'demo_sandbox' : 'pending_activation',
+      payment_status: 'unpaid_pending_onboarding',
+      invoices: [],
+    },
+    support_tickets: [],
+  };
+}
+
+async function getCustomerWorkspaceByToken(env, request) {
+  const db = env && env.DB;
+  const tok = request.headers.get('x-customer-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!tok || !tok.startsWith('PTTC-')) return null;
+  if (db) {
+    const acc = await db.prepare('SELECT id, email, full_name, business_name, industry, phone, plan_id, is_demo, created_at FROM customer_accounts WHERE session_token = ?').bind(tok).first().catch(() => null);
+    if (!acc) return null;
+    const stRow = await db.prepare('SELECT * FROM customer_workspace_state WHERE account_id = ?').bind(acc.id).first().catch(() => null);
+    let state = null;
+    if (stRow) {
+      state = {
+        profile: JSON.parse(stRow.profile_json),
+        channels: JSON.parse(stRow.channels_json),
+        content: JSON.parse(stRow.content_json),
+        inbox: JSON.parse(stRow.inbox_json),
+        leads: JSON.parse(stRow.leads_json),
+        billing: JSON.parse(stRow.billing_json),
+        support_tickets: JSON.parse(stRow.support_tickets_json),
+        updated_at: stRow.updated_at,
+      };
+    } else {
+      state = buildDefaultCustomerState(acc);
+    }
+    return { account: acc, state, token: tok };
+  }
+  const fb = getFallback();
+  fb.customers = fb.customers || {};
+  const entry = Object.values(fb.customers).find((c) => c.token === tok);
+  return entry || null;
+}
+
+async function saveCustomerWorkspaceState(env, accountId, state) {
+  const db = env && env.DB;
+  const now = nowCairo();
+  if (db) {
+    await db.prepare(
+      `INSERT INTO customer_workspace_state (account_id, profile_json, channels_json, content_json, inbox_json, leads_json, billing_json, support_tickets_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(account_id) DO UPDATE SET
+         profile_json = excluded.profile_json,
+         channels_json = excluded.channels_json,
+         content_json = excluded.content_json,
+         inbox_json = excluded.inbox_json,
+         leads_json = excluded.leads_json,
+         billing_json = excluded.billing_json,
+         support_tickets_json = excluded.support_tickets_json,
+         updated_at = excluded.updated_at`
+    ).bind(
+      accountId,
+      JSON.stringify(state.profile),
+      JSON.stringify(state.channels),
+      JSON.stringify(state.content),
+      JSON.stringify(state.inbox),
+      JSON.stringify(state.leads),
+      JSON.stringify(state.billing),
+      JSON.stringify(state.support_tickets || []),
+      now
+    ).run();
+  } else {
+    const fb = getFallback();
+    fb.customers = fb.customers || {};
+    if (fb.customers[accountId]) fb.customers[accountId].state = state;
+  }
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   if (request.method === 'OPTIONS') return jsonRes({ ok: true });
@@ -1279,7 +1441,7 @@ export async function onRequest(context) {
 
   // Founder Auth Protection (Section 23 & 29):
   // When env.FOUNDER_AUTH_TOKEN is configured in Cloudflare Secrets, protect ALL non-public GET & mutation endpoints!
-  const PUBLIC_PREFIXES = ['auth/', 'analyzer', 'packages', 'webhooks/', 'tools/'];
+  const PUBLIC_PREFIXES = ['auth/', 'analyzer', 'packages', 'webhooks/', 'tools/', 'customer/'];
   const isPublicReelAudio = method === 'GET' && /^reels\/[^/]+\/audio$/.test(path);
   const isPublicPath = isPublicReelAudio || PUBLIC_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
   const suppliedToken = request.headers.get('x-founder-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
@@ -1301,6 +1463,230 @@ export async function onRequest(context) {
   }
 
   try {
+    // ------------------------------------------------------------------
+    // 0. ISOLATED CUSTOMER WORKSPACE API (/api/customer/* — ZERO FOUNDER DATA)
+    // ------------------------------------------------------------------
+    if (path.startsWith('customer/')) {
+      const now = nowCairo();
+      if (path === 'customer/register' && method === 'POST') {
+        const b = await request.json().catch(() => ({}));
+        const email = String(b.email || '').trim().toLowerCase();
+        const password = String(b.password || '');
+        const fullName = String(b.full_name || '').trim();
+        const businessName = String(b.business_name || '').trim();
+        const industry = String(b.industry || 'retail').trim();
+        const phone = String(b.phone || '').trim();
+        const planId = String(b.plan_id || 'pkg_power_growth').trim();
+        if (!email || !email.includes('@') || password.length < 6 || !businessName) {
+          return jsonRes({ detail: 'يرجى إدخال بريد إلكتروني صحيح واسم المشروع وكلمة مرور (6 أحرف على الأقل).' }, 400);
+        }
+        const passHash = await sha256Hex(`ptt-v7:${email}:${password}`);
+        const accId = uid('CUST');
+        const tok = makeCustomerToken();
+        const account = { id: accId, email, full_name: fullName || businessName, business_name: businessName, industry, phone, plan_id: planId, is_demo: 0, created_at: now };
+        const state = buildDefaultCustomerState(account);
+        if (db) {
+          const exists = await db.prepare('SELECT id FROM customer_accounts WHERE email = ?').bind(email).first().catch(() => null);
+          if (exists) return jsonRes({ detail: 'هذا البريد الإلكتروني مسجل بالفعل — يمكنك تسجيل الدخول مباشرة.' }, 409);
+          await db.prepare(
+            'INSERT INTO customer_accounts (id, email, password_hash, full_name, business_name, industry, phone, plan_id, is_demo, session_token, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)'
+          ).bind(accId, email, passHash, account.full_name, businessName, industry, phone, planId, tok, now, now).run();
+          await saveCustomerWorkspaceState(env, accId, state);
+          // Also log an inbound qualified lead in Founder CRM
+          const leadId = uid('LEAD');
+          await db.prepare('INSERT INTO leads_runtime (id, data_json, created_at) VALUES (?, ?, ?)').bind(
+            leadId,
+            JSON.stringify({ id: leadId, business_name: businessName, industry, city: 'Egypt', source_engine: 'Customer Workspace Registration', source_url: 'https://power-to-tech-ai-company.pages.dev/portal/', contact_channel: 'customer_portal', contact_value: phone || email, consent_status: 'opted_in', qualification_score: 90, stage: 'Qualified', assigned_closer_id: 'EMP-016', created_at: now }),
+            now
+          ).run().catch(() => {});
+        } else {
+          const fb = getFallback();
+          fb.customers = fb.customers || {};
+          fb.customers[accId] = { account, password_hash: passHash, token: tok, state };
+        }
+        await logEvent(env, 'customer.registered', 'EMP-023', 'F', { account_id: accId, business_name: businessName, industry, plan_id: planId });
+        return jsonRes({ authenticated: true, token: tok, account, workspace: state }, 201);
+      }
+
+      if (path === 'customer/login' && method === 'POST') {
+        const b = await request.json().catch(() => ({}));
+        const email = String(b.email || '').trim().toLowerCase();
+        const password = String(b.password || '');
+        const isDemoCred = email === 'demo@business.eg' && password === 'Demo@2026';
+        const passHash = await sha256Hex(`ptt-v7:${email}:${password}`);
+        if (db) {
+          let row = await db.prepare('SELECT * FROM customer_accounts WHERE email = ?').bind(email).first().catch(() => null);
+          if (!row && isDemoCred) {
+            const demoId = 'CUST-DEMO-01';
+            const demoTok = makeCustomerToken();
+            const demoAcc = { id: demoId, email: 'demo@business.eg', full_name: 'عميل تجريبي (DEMO)', business_name: 'متجر النيل للأزياء — DEMO', industry: 'clothing', phone: '01000000000', plan_id: 'pkg_power_growth', is_demo: 1, created_at: now };
+            await db.prepare(
+              'INSERT OR IGNORE INTO customer_accounts (id, email, password_hash, full_name, business_name, industry, phone, plan_id, is_demo, session_token, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)'
+            ).bind(demoId, demoAcc.email, passHash, demoAcc.full_name, demoAcc.business_name, demoAcc.industry, demoAcc.phone, demoAcc.plan_id, demoTok, now, now).run();
+            await saveCustomerWorkspaceState(env, demoId, buildDefaultCustomerState(demoAcc));
+            row = await db.prepare('SELECT * FROM customer_accounts WHERE id = ?').bind(demoId).first();
+          }
+          if (!row || !timingSafeEqualStr(row.password_hash, passHash)) {
+            return jsonRes({ detail: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' }, 401);
+          }
+          const newTok = makeCustomerToken();
+          await db.prepare('UPDATE customer_accounts SET session_token = ?, updated_at = ? WHERE id = ?').bind(newTok, now, row.id).run();
+          const stRow = await db.prepare('SELECT * FROM customer_workspace_state WHERE account_id = ?').bind(row.id).first().catch(() => null);
+          const account = { id: row.id, email: row.email, full_name: row.full_name, business_name: row.business_name, industry: row.industry, phone: row.phone, plan_id: row.plan_id, is_demo: Boolean(row.is_demo), created_at: row.created_at };
+          const state = stRow ? {
+            profile: JSON.parse(stRow.profile_json),
+            channels: JSON.parse(stRow.channels_json),
+            content: JSON.parse(stRow.content_json),
+            inbox: JSON.parse(stRow.inbox_json),
+            leads: JSON.parse(stRow.leads_json),
+            billing: JSON.parse(stRow.billing_json),
+            support_tickets: JSON.parse(stRow.support_tickets_json),
+            updated_at: stRow.updated_at,
+          } : buildDefaultCustomerState(account);
+          return jsonRes({ authenticated: true, token: newTok, account, workspace: state });
+        }
+        return jsonRes({ detail: 'قاعدة البيانات غير متاحة مؤقتاً.' }, 503);
+      }
+
+      const authCtx = await getCustomerWorkspaceByToken(env, request);
+      if (!authCtx) return jsonRes({ detail: 'CUSTOMER_UNAUTHORIZED: يرجى تسجيل الدخول إلى مساحة العملاء.' }, 401);
+      const { account, state } = authCtx;
+
+      if (path === 'customer/me' && method === 'GET') {
+        return jsonRes({ authenticated: true, account: { ...account, is_demo: Boolean(account.is_demo) }, workspace: state });
+      }
+      if (path === 'customer/logout' && method === 'POST') {
+        if (db) await db.prepare('UPDATE customer_accounts SET session_token = ?, updated_at = ? WHERE id = ?').bind(makeCustomerToken(), now, account.id).run();
+        return jsonRes({ logged_out: true });
+      }
+      if (path === 'customer/business' && (method === 'PATCH' || method === 'POST')) {
+        const b = await request.json().catch(() => ({}));
+        state.profile = { ...state.profile, ...b };
+        if (b.business_name && db) {
+          await db.prepare('UPDATE customer_accounts SET business_name = ?, industry = ?, updated_at = ? WHERE id = ?')
+            .bind(String(b.business_name), String(b.industry || account.industry), now, account.id).run();
+        }
+        await saveCustomerWorkspaceState(env, account.id, state);
+        return jsonRes({ saved: true, profile: state.profile });
+      }
+      if (path === 'customer/channels/toggle' && method === 'POST') {
+        const b = await request.json().catch(() => ({}));
+        const ch = (state.channels || []).find((c) => c.id === b.channel_id);
+        if (!ch) return jsonRes({ detail: 'القناة غير موجودة.' }, 404);
+        if (!ch.eligible) {
+          return jsonRes({ detail: 'PENDING_META_APPROVAL: هذه القناة غير متاحة للتفعيل الآلي حالياً حتى اكتمال موافقة Meta الرسمية.', channel: ch }, 400);
+        }
+        ch.status = ch.status === 'connected' ? 'ready_to_connect' : 'connected';
+        ch.last_sync = ch.status === 'connected' ? now : null;
+        await saveCustomerWorkspaceState(env, account.id, state);
+        return jsonRes({ updated: true, channel: ch, channels: state.channels });
+      }
+      if (path === 'customer/content' && method === 'POST') {
+        const b = await request.json().catch(() => ({}));
+        const item = {
+          id: uid('CNT'),
+          label: account.is_demo ? 'DEMO' : 'CUSTOMER',
+          title_ar: String(b.title_ar || 'منشور جديد'),
+          title_en: String(b.title_en || b.title_ar || 'New Post'),
+          channel: String(b.channel || 'facebook_page'),
+          scheduled_date: String(b.scheduled_date || todayCairo()),
+          status: 'pending_approval',
+          copy_ar: String(b.copy_ar || ''),
+          copy_en: String(b.copy_en || ''),
+          revision_note: '',
+        };
+        state.content.unshift(item);
+        await saveCustomerWorkspaceState(env, account.id, state);
+        return jsonRes({ created: true, item, content: state.content }, 201);
+      }
+      if (path.startsWith('customer/content/') && path.endsWith('/decision') && method === 'POST') {
+        const cid = path.split('/')[2];
+        const b = await request.json().catch(() => ({}));
+        const item = (state.content || []).find((c) => c.id === cid);
+        if (!item) return jsonRes({ detail: 'العنصر غير موجود.' }, 404);
+        const action = String(b.action || 'approve');
+        item.status = action === 'approve' ? 'approved_scheduled' : 'revision_requested';
+        item.revision_note = String(b.note || '');
+        await saveCustomerWorkspaceState(env, account.id, state);
+        return jsonRes({ updated: true, item, content: state.content });
+      }
+      if (path.startsWith('customer/inbox/') && path.endsWith('/reply') && method === 'POST') {
+        const tid = path.split('/')[2];
+        const b = await request.json().catch(() => ({}));
+        const thread = (state.inbox || []).find((t) => t.id === tid);
+        if (!thread) return jsonRes({ detail: 'المحادثة غير موجودة.' }, 404);
+        const mode = String(b.mode || 'human');
+        if (mode === 'escalate') {
+          const reason = String(b.reason || 'طلب متابعة بشرية مباشرة من العميل');
+          thread.status = 'escalated';
+          thread.ai_handled = false;
+          thread.handoff_reason = reason;
+          thread.messages.push({ id: uid('MSG'), sender: 'system_handoff', text: `تم تصعيد المحادثة لفريق الدعم البشري • السبب: ${reason}`, at: now });
+        } else if (mode === 'resolve') {
+          thread.status = 'resolved';
+          thread.messages.push({ id: uid('MSG'), sender: 'system_handoff', text: 'تم إغلاق المحادثة بنجاح (Resolved).', at: now });
+        } else if (mode === 'ai_suggest') {
+          const catSummary = (state.profile?.catalog_items || []).map((x) => `${x.name_ar}: ${x.price_egp} ج.م`).join(' | ');
+          const lastMsg = [...thread.messages].reverse().find((m) => m.sender === 'customer')?.text || 'استفسار عميل';
+          const aiReply = `أهلاً بحضرتك! (رد بالمساعد الذكي لـ ${state.profile?.business_name || account.business_name}) — بخصوص استفسارك: الأسعار المعتمدة حالياً (${catSummary || 'حسب الكتالوج المعتمد'}) ومواعيد العمل ${state.profile?.working_hours || '10 ص - 11 م'}. لو محتاج مساعدة بشرية مباشرة أبلغنا فوراً.`;
+          thread.messages.push({ id: uid('MSG'), sender: 'ai', ai_disclosed: true, text: aiReply, at: now });
+          thread.status = 'ai_active';
+          state.billing.ai_replies_used = Number(state.billing.ai_replies_used || 0) + 1;
+        } else {
+          const txt = String(b.text || '').trim();
+          if (!txt) return jsonRes({ detail: 'اكتب نص الرد أولاً.' }, 400);
+          thread.messages.push({ id: uid('MSG'), sender: 'human', text: txt, at: now });
+          thread.status = 'human_replied';
+          thread.ai_handled = false;
+        }
+        thread.updated_at = now;
+        await saveCustomerWorkspaceState(env, account.id, state);
+        return jsonRes({ updated: true, thread, inbox: state.inbox, billing: state.billing });
+      }
+      if (path === 'customer/leads' && method === 'POST') {
+        const b = await request.json().catch(() => ({}));
+        if (b.id) {
+          const ex = (state.leads || []).find((l) => l.id === b.id);
+          if (ex) {
+            if (b.stage) ex.stage = String(b.stage);
+            if (b.notes !== undefined) ex.notes = String(b.notes);
+            if (b.next_action !== undefined) ex.next_action = String(b.next_action);
+          }
+        } else {
+          state.leads.unshift({
+            id: uid('CLD'),
+            label: account.is_demo ? 'DEMO' : 'LIVE',
+            name: String(b.name || 'عميل جديد'),
+            phone: String(b.phone || ''),
+            channel: String(b.channel || 'web_chat'),
+            stage: String(b.stage || 'Qualified'),
+            next_action: String(b.next_action || 'متابعة أولية'),
+            notes: String(b.notes || ''),
+            created_at: now,
+          });
+        }
+        await saveCustomerWorkspaceState(env, account.id, state);
+        return jsonRes({ saved: true, leads: state.leads });
+      }
+      if (path === 'customer/support' && method === 'POST') {
+        const b = await request.json().catch(() => ({}));
+        const ticket = {
+          id: uid('SUP'),
+          subject: String(b.subject || 'استفسار دعم فني'),
+          message: String(b.message || ''),
+          priority: String(b.priority || 'normal'),
+          status: 'open',
+          created_at: now,
+        };
+        state.support_tickets = state.support_tickets || [];
+        state.support_tickets.unshift(ticket);
+        await saveCustomerWorkspaceState(env, account.id, state);
+        await logEvent(env, 'customer.support_ticket', 'EMP-023', 'F', { account_id: account.id, ticket_id: ticket.id, subject: ticket.subject });
+        return jsonRes({ created: true, ticket, support_tickets: state.support_tickets }, 201);
+      }
+      return jsonRes({ detail: 'Customer endpoint not found' }, 404);
+    }
+
     const controls = await getControls(env);
 
     // ------------------------------------------------------------------
@@ -1454,6 +1840,27 @@ export async function onRequest(context) {
       const lead = leads.find((l) => l.id === leadId);
       if (!lead) return jsonRes({ detail: 'Lead not found' }, 404);
       return jsonRes(await executePrivateDemoFactory(env, lead));
+    }
+    if (path.startsWith('leads/') && path.endsWith('/stage') && (method === 'PATCH' || method === 'POST')) {
+      const leadId = path.split('/')[1];
+      const b = await request.json().catch(() => ({}));
+      const allowedStages = ['Discovered', 'Qualified', 'Contact Eligible', 'Contacted', 'Interested', 'Demo', 'Proposal', 'Won', 'Lost'];
+      const stage = allowedStages.includes(b.stage) ? b.stage : 'Qualified';
+      const leads = await getAllLeads(env);
+      const lead = leads.find((l) => l.id === leadId);
+      if (!lead) return jsonRes({ detail: 'Lead not found' }, 404);
+      lead.stage = stage;
+      lead.updated_at = nowCairo();
+      if (db) {
+        await db.prepare('INSERT INTO leads_runtime (id, data_json, created_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json').bind(lead.id, JSON.stringify(lead), lead.created_at || nowCairo()).run();
+      }
+      await logEvent(env, 'crm.lead_stage_updated', 'EMP-013', 'D', { lead_id: lead.id, stage });
+      return jsonRes({ updated: true, lead });
+    }
+    if (path === 'inbox' && method === 'GET') {
+      const convs = db ? ((await db.prepare('SELECT * FROM whatsapp_conversations ORDER BY created_at DESC LIMIT 40').all().catch(() => ({ results: [] }))).results || []) : [];
+      const custCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM customer_accounts').first().catch(() => ({ cnt: 0 })))?.cnt || 0) : 0;
+      return jsonRes({ conversations: convs, registered_customers: custCnt, channels: { web_chat: 'operational', facebook_page: env?.META_PAGE_ACCESS_TOKEN ? 'operational' : 'requires_token', whatsapp_cloud: 'blocked_meta_payment_disabled', instagram_dm: 'pending_ig_business_link' } });
     }
 
     if (path === 'outreach' && method === 'GET') return jsonRes(SEED_DATA.outreach);

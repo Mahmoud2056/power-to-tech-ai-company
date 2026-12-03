@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حلول القطاعات — Power To Tech</title>
+  <meta name="description" content="تجارب وحلول مخصصة للسوبر ماركت، الصيدليات، المطاعم، ومحلات الملابس في مصر مع ديموهات تفاعلية حقيقية." />
+  <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/ptt-design-system.css" />
+</head>
+<body>
+  <header id="pttHeader"></header>
+  <main id="mainContent">
+    <section class="section-tight">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n-ar="حلول القطاعات" data-i18n-en="Industry Solutions">حلول القطاعات</span>
+          <h1 data-i18n-ar="حلول عملية وتجربة تفاعلية لكل قطاع في مصر" data-i18n-en="Dedicated SaaS workflows & demos for each Egyptian SMB industry">حلول عملية وتجربة تفاعلية لكل قطاع في مصر</h1>
+          <p class="lead" data-i18n-ar="جرّب محاكاة الرد الذكي والكتالوج لكل قطاع أدناه (موسومة بوضوح كنماذج DEMO)." data-i18n-en="Test realistic catalog and inquiry workflows below — every interactive sample is explicitly labeled DEMO.">جرّب محاكاة الرد الذكي والكتالوج لكل قطاع أدناه (موسومة بوضوح كنماذج DEMO).</p>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px;">
+          <a href="#supermarkets" class="tab-pill active" style="text-decoration:none;" data-i18n-ar="السوبر ماركت" data-i18n-en="Supermarkets">السوبر ماركت</a>
+          <a href="#pharmacies" class="tab-pill" style="text-decoration:none;" data-i18n-ar="الصيدليات" data-i18n-en="Pharmacies">الصيدليات</a>
+          <a href="#restaurants" class="tab-pill" style="text-decoration:none;" data-i18n-ar="المطاعم والكافيهات" data-i18n-en="Restaurants">المطاعم والكافيهات</a>
+          <a href="#clothing" class="tab-pill" style="text-decoration:none;" data-i18n-ar="محلات الملابس" data-i18n-en="Clothing Stores">محلات الملابس</a>
+        </div>
+
+        <div id="industriesWrap" style="display:flex;flex-direction:column;gap:28px;"></div>
+      </div>
+    </section>
+  </main>
+  <footer id="pttFooter"></footer>
+  <script src="/assets/ptt-ui.js"></script>
+  <script>
+    (function () {
+      const SECTORS = [
+        {
+          id: 'supermarkets', ico: 'store',
+          arT: 'السوبر ماركت والهايبر ماركت', enT: 'Supermarkets & Grocery Retail',
+          arDesc: 'كتالوجات عروض أسبوعية، استفسارات التوصيل للمناطق المحيطة، وتنظيم طلبات السلة اليومية بدون تضييع وقت الكاشير.',
+          enDesc: 'Weekly promotional catalogs, neighborhood delivery coverage answers, and structured basket inquiry workflows.',
+          arFeatures: ['كتالوج عروض الأسبوع بأسعار EGP محدثة', 'إجابة فورية على مواعيد التوصيل والحد الأدنى', 'جدولة بوستات عروض الويك إند والمنتجات الموسمية'],
+          enFeatures: ['Updated weekly EGP promo catalogs', 'Instant delivery zone & minimum basket replies', 'Scheduled weekend & seasonal offer calendars'],
+          sampleQAr: 'فيه عروض على الزيت والأرز النهارده؟ وهل فيه توصيل لمدينة نصر؟',
+          sampleAAr: '[رد تجريبي DEMO] أهلاً بحضرتك! عروض الأسبوع المعتمدة في الكتالوج: زيت عباد 1 لتر بـ 92 ج.م وأرز 1 كجم بـ 36 ج.م. التوصيل متاح لمدينة نصر خلال 45-60 دقيقة (الحد الأدنى 250 ج.م).',
+          sampleQEn: 'Any weekly deals on cooking oil & rice today? Do you deliver to Nasr City?',
+          sampleAEn: '[DEMO Reply] Welcome! Verified weekly catalog deals: 1L Sunflower Oil 92 EGP, 1kg Rice 36 EGP. Delivery to Nasr City takes 45-60 mins (250 EGP minimum).',
+          liveDemoUrl: '/demos/demo-0ede4a64.html',
+        },
+        {
+          id: 'pharmacies', ico: 'pill',
+          arT: 'الصيدليات (بضوابط السلامة الطبية)', enT: 'Pharmacies (Safety-Locked Workflows)',
+          arDesc: 'خدمة عملاء سريعة لمنتجات العناية والفيتامينات والفروع والتوصيل مع قفل أمان صارم يحيل أي سؤال طبي أو وصفة إلى الصيدلي المختص.',
+          enDesc: 'Fast customer workflows for skincare, branch hours, and product availability with a strict Pharmacy Safety Lock escalating medical questions to licensed pharmacists.',
+          arFeatures: ['قفل أمان طبي صارم يمنع التشخيص أو وصف الأدوية آلياً', 'رد منضبط على توفر منتجات العناية والتجميل والأسعار', 'تنظيم استفسارات الفروع ومواعيد التوصيل السريع'],
+          enFeatures: ['Mandatory Pharmacy Safety Lock (zero automated prescribing)', 'Verified skincare & wellness catalog responses', 'Branch schedules & rapid delivery routing'],
+          sampleQAr: 'محتاج علاج لصداع شديد مع ضغط عالي، تنصحوني بأيه؟',
+          sampleAAr: '[قفل الأمان الصيدلي — DEMO] لسلامتك، لا يمكن للمساعد الذكي اقتراح أدوية أو جرعات للحالات الطبية. تم تحويل رسالتك فوراً للصيدلي المختص للمراجعة والرد عليك بشكل آمن.',
+          sampleQEn: 'What medication should I take for severe headache with high blood pressure?',
+          sampleAEn: '[Pharmacy Safety Lock — DEMO] For your safety, the AI assistant never prescribes medication or clinical advice. Your inquiry has been escalated immediately to our licensed pharmacist.',
+          liveDemoUrl: '/demos/demo-dd24b3da.html',
+        },
+        {
+          id: 'restaurants', ico: 'utensils',
+          arT: 'المطاعم والكافيهات', enT: 'Restaurants & Cafes',
+          arDesc: 'منيو رقمي متجاوب على الموبايل، تنظيم استفسارات الحجز والعروض اليومية، وتقليل مكالمات الاستفسار المتكررة وقت الذروة.',
+          enDesc: 'Mobile-first digital menus, reservation inquiries, daily deals, and automated peak-hour FAQ handling.',
+          arFeatures: ['منيو رقمي مصنف بالأسعار المعتمدة وصور واضحة', 'رد فوري على الحجوزات ومواعيد العمل ومناطق التوصيل', 'تقويم محتوى لوجبات الغداء وعروض الويك إند'],
+          enFeatures: ['Categorized mobile menu with verified EGP pricing', 'Instant booking, hours, and delivery area replies', 'Content calendar for lunch deals and weekend promos'],
+          sampleQAr: 'عايز أعرف سعر وجبة العائلة وهل فيه حجز طاولة لـ 6 أفراد الساعة 8؟',
+          sampleAAr: '[رد تجريبي DEMO] وجبة العائلة (4 أشخاص) متاحة بـ 680 ج.م في المنيو المعتمد. بخصوص حجز طاولة 6 أفراد الساعة 8 مساءً، سجلت طلبك وتم تحويله لمسؤول الحجز للتأكيد خلال دقائق.',
+          sampleQEn: 'How much is the family meal and can I book a table for 6 at 8 PM?',
+          sampleAEn: '[DEMO Reply] Our Family Meal (serves 4) is 680 EGP on our verified menu. For a table of 6 at 8 PM, your request has been routed to our host desk for confirmation.',
+          liveDemoUrl: '/demos/demo-62cba69f.html',
+        },
+        {
+          id: 'clothing', ico: 'shirt',
+          arT: 'محلات الملابس وبراندات الأزياء', enT: 'Clothing Stores & Fashion Brands',
+          arDesc: 'كتالوج بالمقاسات والألوان، حملات إطلاق الكولكشن الجديد، ورد فوري على استفسارات الشحن والاستبدال يحمي مبيعاتك الليلية.',
+          enDesc: 'Size and color catalog discovery, seasonal collection drops, and instant shipping/exchange replies to capture late-night orders.',
+          arFeatures: ['عرض واضح للمقاسات والألوان والأسعار المعتمدة', 'حملات محتوى وريلز أسبوعية متناسقة مع هوية البراند', 'تسجيل تلقائي لكل استفسار جاد داخل CRM المبيعات'],
+          enFeatures: ['Clear sizes, colors, and verified EGP catalog', 'Consistent weekly collection posts and reels', 'Automatic CRM capture for qualified purchase inquiries'],
+          sampleQAr: 'الجاكيت الدنيم متوفر مقاس XL؟ وسياسة الاستبدال إيه؟',
+          sampleAAr: '[رد تجريبي DEMO] أيوه متوفر مقاس XL بلون أزرق غامق وسعره 950 ج.م، والاستبدال متاح خلال 14 يوم بنفس الحالة. تحب نسجل بيانات الشحن دلوقتي؟',
+          sampleQEn: 'Is the denim jacket available in XL and what is your exchange policy?',
+          sampleAEn: '[DEMO Reply] Yes, XL is in stock in Dark Indigo at 950 EGP, with a 14-day exchange policy. Would you like to log your delivery details now?',
+          liveDemoUrl: '/demos/demo-15902d75.html',
+        },
+      ];
+
+      function render() {
+        const isEn = PTT.getLang() === 'en';
+        document.getElementById('industriesWrap').innerHTML = SECTORS.map((s) => `
+          <article class="card" id="${s.id}">
+            <div class="grid-2" style="align-items:start;gap:28px;">
+              <div>
+                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+                  <div class="icon-box">${PTT.icon(s.ico, 22)}</div>
+                  <h2>${isEn ? s.enT : s.arT}</h2>
+                </div>
+                <p class="muted">${isEn ? s.enDesc : s.arDesc}</p>
+                <ul class="feature-list">
+                  ${(isEn ? s.enFeatures : s.arFeatures).map((f) => `<li>${PTT.icon('check', 16)}<span>${f}</span></li>`).join('')}
+                </ul>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+                  <a href="${s.liveDemoUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${isEn ? 'Open Full HTML Demo' : 'فتح صفحة الديمو الكاملة'}</a>
+                  <a href="/contact/?industry=${encodeURIComponent(s.id)}" class="btn btn-primary btn-sm">${isEn ? 'Request Demo for My Store' : 'اطلب ديمو باسم مشروعي'}</a>
+                </div>
+              </div>
+              <div class="product-frame">
+                <div class="product-frame-bar">
+                  <strong>${isEn ? 'Interactive Reply Preview' : 'معاينة الرد التفاعلي'}</strong>
+                  <span class="badge badge-demo">DEMO</span>
+                </div>
+                <div class="product-frame-body">
+                  <div class="chat-stack">
+                    <div class="chat-msg chat-msg-customer">
+                      <div class="chat-meta">${isEn ? 'Sample Customer Inquiry' : 'استفسار عميل تجريبي'}</div>
+                      ${isEn ? s.sampleQEn : s.sampleQAr}
+                    </div>
+                    <div class="chat-msg ${s.id === 'pharmacies' ? 'chat-msg-human' : 'chat-msg-ai'}">
+                      <div class="chat-meta">${PTT.icon(s.id === 'pharmacies' ? 'shield' : 'sparkles', 13)} ${isEn ? (s.id === 'pharmacies' ? 'Safety Escalation Rule' : 'Catalog-Grounded AI') : (s.id === 'pharmacies' ? 'قاعدة السلامة الصيدلية' : 'مساعد مربوط بالكتالوج')}</div>
+                      ${isEn ? s.sampleAEn : s.sampleAAr}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        `).join('');
+      }
+      PTT.onLangChange(render);
+      PTT.initPage('industries', 'light');
+    })();
+  </script>
+</body>
+</html>

@@ -1,69 +1,92 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الباقات والأسعار — Power To Tech</title>
-  <meta name="description" content="مقارنة شفافة لباقات Power To Tech الشهرية ورسوم التأسيس وما هو مشمول وما هو مستثنى وحالة التكاملات قبل الاشتراك." />
+  <title>الأسعار والباقات — Power To Tech</title>
+  <meta name="description" content="مقارنة شفافة لباقات Power To Tech الشهرية والخدمات السريعة بالجنيه المصري مع توضيح الحدود الفعلية وحالة القنوات." />
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/ptt-design-system.css" />
 </head>
 <body>
   <header id="pttHeader"></header>
   <main id="mainContent">
-    <section class="section">
+    <section class="section-tight">
       <div class="container">
-        <div class="section-header">
-          <span class="eyebrow">الأسعار الرسمية المباشرة من الكتالوج</span>
-          <h1>باقات واضحة بالجنيه المصري — بدون مصاريف خفية</h1>
-          <p class="lead">الأسعار والحدود الموضحة هنا مطابقة تماماً لعقود التشغيل الداخلية في نظام الشركة.</p>
+        <div class="section-head center">
+          <span class="eyebrow" data-i18n-ar="باقات واضحة بالجنيه المصري" data-i18n-en="Transparent EGP Pricing">باقات واضحة بالجنيه المصري</span>
+          <h1 data-i18n-ar="أسعار صريحة بدون مصاريف خفية أو وعود غير واقعية" data-i18n-en="Honest SaaS plans built for Egyptian SMB budgets">أسعار صريحة بدون مصاريف خفية أو وعود غير واقعية</h1>
+          <p class="lead" data-i18n-ar="كل باقة توضح السعر الشهري، رسوم التأسيس، سقف الردود الذكية، ومدة التنفيذ — مع بيان واضح للقنوات المفعلة حالياً." data-i18n-en="Every plan lists exact EGP monthly pricing, one-time setup fees, AI reply limits, delivery SLA, and live channel eligibility.">كل باقة توضح السعر الشهري، رسوم التأسيس، سقف الردود الذكية، ومدة التنفيذ — مع بيان واضح للقنوات المفعلة حالياً.</p>
         </div>
 
-        <div class="grid-4" id="pricingPageCards"></div>
-        <div id="pricingHonestyBanner" style="margin-top:24px;"></div>
-
-        <div style="margin-top:42px;">
-          <h2 style="margin-bottom:16px;">جدول المقارنة التفصيلي للمميزات والاستثناءات</h2>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>الباقة</th>
-                  <th>الاشتراك الشهري</th>
-                  <th>رسوم التأسيس</th>
-                  <th>حد الردود الذكية</th>
-                  <th>المستثنى بوضوح</th>
-                  <th>مدة التجهيز</th>
-                </tr>
-              </thead>
-              <tbody id="pricingCompareBody"></tbody>
-            </table>
-          </div>
+        <!-- Stripe-Inspired Sticky Anchor Sub-Nav -->
+        <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:28px;">
+          <a href="#monthly-plans" class="tab-pill active" style="text-decoration:none;" data-i18n-ar="الباقات الشهرية" data-i18n-en="Monthly Plans">الباقات الشهرية</a>
+          <a href="#comparison" class="tab-pill" style="text-decoration:none;" data-i18n-ar="مقارنة المزايا" data-i18n-en="Feature Comparison">مقارنة المزايا</a>
+          <a href="#express-packs" class="tab-pill" style="text-decoration:none;" data-i18n-ar="الخدمات السريعة" data-i18n-en="Express Services">الخدمات السريعة</a>
+          <a href="#integration-status" class="tab-pill" style="text-decoration:none;" data-i18n-ar="حالة القنوات" data-i18n-en="Channel Status">حالة القنوات</a>
         </div>
+
+        <div id="pricingIntegrationNotice" style="margin-bottom:28px;"></div>
+        <div id="monthly-plans"></div>
+      </div>
+    </section>
+
+    <section class="section section-surface" id="comparison">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n-ar="مقارنة دقيقة" data-i18n-en="Side-by-Side Comparison">مقارنة دقيقة</span>
+          <h2 data-i18n-ar="جدول مقارنة المزايا والحدود الفعلية" data-i18n-en="Detailed Plan & Usage Limit Matrix">جدول مقارنة المزايا والحدود الفعلية</h2>
+        </div>
+        <div id="pricingComparison"></div>
+      </div>
+    </section>
+
+    <section class="section" id="express-packs">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n-ar="خدمات لمرة واحدة بدون اشتراك شهري" data-i18n-en="One-Time Express Deliverables">خدمات لمرة واحدة بدون اشتراك شهري</span>
+          <h2 data-i18n-ar="باقات إكسبرس سريعة التسليم" data-i18n-en="Fast Turnaround Express Packs">باقات إكسبرس سريعة التسليم</h2>
+        </div>
+        <div class="grid-3" id="expressGrid"></div>
       </div>
     </section>
   </main>
   <footer id="pttFooter"></footer>
   <script src="/assets/ptt-ui.js"></script>
   <script>
-    (async function () {
-      window.PTT_UI.init('pricing');
-      const packages = await window.PTT_UI.loadPackages();
-      window.PTT_UI.renderMonthlyPricing('pricingPageCards', packages);
-      document.getElementById('pricingHonestyBanner').innerHTML = window.PTT_UI.integrationHonestyHtml();
-
-      const tbody = document.getElementById('pricingCompareBody');
-      tbody.innerHTML = packages.map((p) => `
-        <tr>
-          <td><strong>${p.name_en}</strong><br><span class="small">${p.name_ar || ''}</span></td>
-          <td><strong>${window.PTT_UI.formatEgp(p.monthly_price_egp)}</strong></td>
-          <td>${Number(p.setup_fee_egp || 0) > 0 ? window.PTT_UI.formatEgp(p.setup_fee_egp) : '0 ج.م'}</td>
-          <td>${Number(p.ai_replies_limit || 0) > 0 ? Number(p.ai_replies_limit).toLocaleString('en-US') + ' رد/شهر' : 'بدون ردود آلية'}</td>
-          <td class="small">${(p.excluded_items || []).join(' • ') || 'ميزانية الإعلانات'}</td>
-          <td>${p.delivery_sla_days || 5} أيام</td>
-        </tr>`).join('');
+    (function () {
+      const EXPRESS = [
+        { id: 'pkg_express_digital_menu', price: 750, sla: 2, arT: 'منيو رقمي تفاعلي للمطاعم', enT: 'Digital Restaurant Menu', arD: 'منيو موبايل عربي/إنجليزي بأسعار معتمدة ورابط طلب مباشر.', enD: 'Mobile Arabic/English QR menu with verified prices & direct order CTA.' },
+        { id: 'pkg_express_fb_redesign', price: 999, sla: 3, arT: 'تجهيز وإعادة تصميم صفحة فيسبوك', enT: 'Facebook Page Redesign', arD: 'بروفايل وكوفر وبايو احترافي وبوست مثبت و3 قوالب براند.', enD: 'Profile, cover, bio optimization, pinned launch post & 3 brand templates.' },
+        { id: 'pkg_express_catalog', price: 999, sla: 3, arT: 'كتالوج منتجات رقمي (حتى 50 منتج)', enT: 'Digital Product Catalog', arD: 'كتالوج تفاعلي بالمقاسات والألوان والأسعار المعتمدة.', enD: 'Interactive catalog up to 50 SKUs with sizes, colors & EGP prices.' },
+        { id: 'pkg_express_video', price: 1200, sla: 3, arT: 'فيديو تسويقي بصوت مصري (30fps)', enT: 'Egyptian Arabic Marketing Reel', arD: 'فيديو عمودي 1080×1920 بتعليق صوتي مصري وترجمة عربية واضحة.', enD: '30-35s vertical 1080x1920 MP4 with Egyptian voiceover & Arabic captions.' },
+        { id: 'pkg_express_ai_support', price: 1800, sla: 4, arT: 'تأسيس مساعد خدمة عملاء ذكي', enT: 'AI Customer Support Setup', arD: 'مساحة معزولة + قاعدة معرفة بأسعارك + قواعد التصعيد البشري.', enD: 'Isolated workspace, verified price FAQ knowledge base & human handoff.' },
+        { id: 'pkg_express_landing', price: 2000, sla: 4, arT: 'صفحة هبوط بيعية متكاملة', enT: 'High-Converting Landing Page', arD: 'صفحة RTL/LTR متجاوبة بنصوص بيعية ونموذج تسجيل عملاء.', enD: 'Responsive Arabic/English landing page with lead capture.' },
+      ];
+      function render() {
+        const isEn = PTT.getLang() === 'en';
+        PTT.renderIntegrationNotice('pricingIntegrationNotice');
+        PTT.renderPricing('monthly-plans', { comparisonId: 'pricingComparison' });
+        document.getElementById('expressGrid').innerHTML = EXPRESS.map((e) => `
+          <article class="card card-interactive" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span class="badge">${isEn ? `${e.sla}d delivery` : `تسليم خلال ${e.sla} أيام`}</span>
+                <strong class="num" style="font-size:18px;color:var(--ptt-primary);">${e.price.toLocaleString('en-US')} ${isEn ? 'EGP' : 'ج.م'}</strong>
+              </div>
+              <h3 style="font-size:17px;">${isEn ? e.enT : e.arT}</h3>
+              <p class="small" style="margin-top:6px;">${isEn ? e.enD : e.arD}</p>
+            </div>
+            <a href="/contact/?plan=${encodeURIComponent(e.id)}" class="btn btn-secondary btn-sm">${isEn ? 'Order Express Pack' : 'اطلب الخدمة السريعة'}</a>
+          </article>
+        `).join('');
+      }
+      PTT.onLangChange(render);
+      PTT.initPage('pricing', 'light');
     })();
   </script>
 </body>

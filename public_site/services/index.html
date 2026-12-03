@@ -1,91 +1,89 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخدمات — Power To Tech</title>
-  <meta name="description" content="تعرف على باقات التشغيل الشهري والخدمات السريعة لمرة واحدة وإدارة المحتوى والردود الذكية للمشاريع في مصر." />
+  <title>الحلول والخدمات — Power To Tech</title>
+  <meta name="description" content="تعرف على حلول Power To Tech لإدارة السوشيال ميديا، صناعة المحتوى، أتمتة التسويق، تواصل العملاء، والـ CRM بشفافية كاملة لحالة كل تكامل." />
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/ptt-design-system.css" />
 </head>
 <body>
   <header id="pttHeader"></header>
   <main id="mainContent">
-    <section class="section">
+    <section class="section-tight">
       <div class="container">
-        <span class="eyebrow">الخدمات والحلول التشغيلية</span>
-        <h1>منظومة خدمات مصممة لمبيعات ومحتوى السوق المصري</h1>
-        <p class="lead" style="max-width:740px;">اختر بين التشغيل الشهري المستمر لصفحتك ومبيعاتك، أو خدمات التنفيذ السريع (Express) لمرة واحدة خلال 3 إلى 5 أيام.</p>
-
-        <div class="bento-grid" style="margin-top:28px;">
-          <article class="card col-6">
-            <span class="badge badge-cobalt">التشغيل الشهري المتكامل</span>
-            <h3 style="margin-top:12px;">إدارة المحتوى والتصاميم باللهجة المصرية</h3>
-            <p class="muted">خطة شهرية منظمة (8 إلى 30 منشوراً وتصميماً)، صياغة مصرية موجهة للمشتري، وجدولة معتمدة مسبقاً من صاحب المشروع.</p>
-          </article>
-          <article class="card col-6">
-            <span class="badge badge-cobalt">فيديو وريلز 9:16</span>
-            <h3 style="margin-top:12px;">استوديو الريلز السحابي بصوت مصري</h3>
-            <p class="muted">إنتاج 2 إلى 6 فيديوهات قصيرة شهرياً (1080×1920 @ 30fps) بصوت مصري طبيعي وترجمة متزامنة لرفع الوصول العضوي بدون إعلانات.</p>
-          </article>
-          <article class="card col-6">
-            <span class="badge badge-cobalt">مساعد المبيعات المعزول</span>
-            <h3 style="margin-top:12px;">ردود منضبطة على الاستفسارات وتنظيم الطلبات</h3>
-            <p class="muted">تجهيز مساحة معزولة بجدول أسعارك وسياسات التوصيل فقط، مع قفل أمان طبي خاص بالصيدليات وإفصاح واضح عن المساعد الذكي.</p>
-          </article>
-          <article class="card col-6">
-            <span class="badge badge-cobalt">شراكات الوكالات</span>
-            <h3 style="margin-top:12px;">باقة White-Label لوكالات التسويق</h3>
-            <p class="muted">3 مساحات عملاء فرعية معزولة + 36 تصميماً + 6 ريلز شهرياً باسم وكالتك وتحت اتفاقية سرية كاملة.</p>
-          </article>
+        <div class="section-head">
+          <span class="eyebrow" data-i18n-ar="الحلول والخدمات" data-i18n-en="Solutions">الحلول والخدمات</span>
+          <h1 data-i18n-ar="منظومة تسويق وأتمتة عملية مصممة لنتائج حقيقية" data-i18n-en="Practical marketing & automation solutions built for SMB growth">منظومة تسويق وأتمتة عملية مصممة لنتائج حقيقية</h1>
+          <p class="lead" data-i18n-ar="كل خدمة مرتبطة بمساحة عملاء معزولة، موافقات مسبقة، وتقارير واقعية بدون مبالغة أو قنوات غير مفعلة." data-i18n-en="Every capability runs inside your isolated Customer Workspace with pre-publish approvals and honest integration statuses.">كل خدمة مرتبطة بمساحة عملاء معزولة، موافقات مسبقة، وتقارير واقعية بدون مبالغة أو قنوات غير مفعلة.</p>
         </div>
+        <div id="srvIntegrationNotice" style="margin-bottom:28px;"></div>
+        <div class="grid-3" id="srvCards"></div>
       </div>
     </section>
 
-    <section class="section section-border">
+    <section class="section section-surface">
       <div class="container">
-        <div class="section-header">
-          <span class="eyebrow">خدمات سريعة لمرة واحدة (بدون اشتراك شهري)</span>
-          <h2>حزم Express جاهزة للتسليم خلال 3 إلى 5 أيام</h2>
+        <div class="section-head">
+          <span class="eyebrow" data-i18n-ar="حالة القنوات والتكاملات" data-i18n-en="Live Channel Availability">حالة القنوات والتكاملات</span>
+          <h2 data-i18n-ar="جدول شفافية التكاملات الحالية" data-i18n-en="Honest Channel Availability Matrix">جدول شفافية التكاملات الحالية</h2>
         </div>
-        <div class="grid-3" id="expressGrid"></div>
-        <div id="servicesNotice" style="margin-top:24px;"></div>
+        <div class="table-wrap" id="srvMatrix"></div>
+        <div style="margin-top:28px;display:flex;flex-wrap:wrap;gap:12px;">
+          <a href="/pricing/" class="btn btn-primary" data-i18n-ar="استعرض الأسعار والباقات" data-i18n-en="Compare Pricing Plans">استعرض الأسعار والباقات</a>
+          <a href="/industries/" class="btn btn-secondary" data-i18n-ar="شاهد حلول القطاعات" data-i18n-en="Explore Industry Solutions">شاهد حلول القطاعات</a>
+        </div>
       </div>
     </section>
   </main>
   <footer id="pttFooter"></footer>
   <script src="/assets/ptt-ui.js"></script>
   <script>
-    (async function () {
-      window.PTT_UI.init('services');
-      const packages = await window.PTT_UI.loadPackages();
-      const express = packages.filter((p) => p.category !== 'monthly_saas');
-      const el = document.getElementById('expressGrid');
-      const AR_TITLES = {
-        pkg_express_fb_redesign: 'إعادة تصميم وتجهيز صفحة فيسبوك',
-        pkg_express_digital_menu: 'منيو رقمي تفاعلي للمطاعم والكافيهات',
-        pkg_express_catalog: 'كتالوج منتجات رقمي بالأسعار والمقاسات',
-        pkg_express_video: 'فيديو تسويقي مصري احترافي (MP4 + صوت)',
-        pkg_express_ai_support: 'تأسيس مساعد خدمة عملاء ذكي معزول',
-        pkg_express_landing: 'صفحة هبوط بيعية متكاملة بالعربية',
-        pkg_white_label_agency: 'باقة الوكالات بالعلامة الخاصة (White-Label)',
-      };
-      el.innerHTML = express.map((p) => `
-        <article class="card pricing-card">
-          <div>
-            <span class="badge">${p.category === 'white_label' ? 'White-Label' : 'Express • مرة واحدة'}</span>
-            <h3 style="margin-top:10px;">${AR_TITLES[p.id] || p.name_ar || p.name_en}</h3>
-            <div class="price-tag">${window.PTT_UI.formatEgp(p.monthly_price_egp)}</div>
-            <p class="small">مدة التسليم: ${p.delivery_sla_days || 4} أيام عمل • ${p.revision_limit || 2} تعديلات</p>
-            <ul class="check-list">
-              ${(p.included_items || []).map((x) => `<li>${window.PTT_UI.CHECK_SVG}<span>${x}</span></li>`).join('')}
-            </ul>
-          </div>
-          <a href="/contact/?pkg=${encodeURIComponent(p.id)}" class="btn btn-secondary btn-block">اطلب هذه الخدمة الآن</a>
-        </article>`).join('');
-      document.getElementById('servicesNotice').innerHTML = window.PTT_UI.integrationHonestyHtml();
+    (function () {
+      function render() {
+        const isEn = PTT.getLang() === 'en';
+        PTT.renderIntegrationNotice('srvIntegrationNotice');
+        const list = [
+          { ico: 'calendar', st: 'live', arT: 'إدارة السوشيال ميديا والنشر المجدول', enT: 'Social Media Management', arD: 'بناء خطة شهرية منظمة، مراجعتها داخل مساحة العملاء، ونشرها تلقائياً على صفحة فيسبوك عبر Meta Graph API الرسمي.', enD: 'Monthly calendar planning, one-click portal approvals, and official Meta Graph API Facebook Page publishing.' },
+          { ico: 'sparkles', st: 'live', arT: 'صناعة المحتوى والريلز العمودية', enT: 'Content & Short Video Creation', arD: 'نصوص بيعية باللهجة المصرية والإنجليزية وتصميمات متناسقة وفيديوهات 1080×1920 30fps.', enD: 'Localized Egyptian Arabic & English copy, cohesive brand visuals, and vertical 1080x1920 30fps videos.' },
+          { ico: 'activity', st: 'live', arT: 'أتمتة مسار التسويق والـ Lead Capture', enT: 'Marketing Automation Workflows', arD: 'تحويل زوار أدواتك المجانية وموقعك تلقائياً إلى فرص مؤهلة داخل CRM مع تقييم واضح.', enD: 'Turn free tool visitors and website traffic into structured, qualified CRM opportunities.' },
+          { ico: 'message', st: 'partial', arT: 'صندوق تواصل العملاء (Web + Handoff)', enT: 'Omnichannel Customer Communication', arD: 'مساعد موقع ذكي مربوط بكتالوجك المعتمد مع تصعيد بشري فوري. قنوات WhatsApp Cloud وIG DM متاحة فور موافقة Meta.', enD: 'Catalog-grounded Website AI chat with instant human handoff. WhatsApp Cloud & IG DM activate only after Meta approval.' },
+          { ico: 'briefcase', st: 'live', arT: 'إدارة العملاء والمبيعات CRM', enT: 'Sales CRM & Lead Management', arD: 'تتبع واضح لمراحل العميل المحتمل وحالة موافقته على التواصل والخطوة التالية لكل فرصة.', enD: 'Track every lead stage, consent eligibility, notes, and follow-up tasks cleanly.' },
+          { ico: 'barChart', st: 'live', arT: 'التقارير وتحليلات الأداء الحقيقية', enT: 'Factual Business Analytics', arD: 'عرض الأرقام المتاحة فعلياً من منشوراتك واستفساراتك وعملائك بدون أي بيانات مصطنعة.', enD: 'Clear metrics derived exclusively from real operational activity and verified sources.' },
+        ];
+        document.getElementById('srvCards').innerHTML = list.map((s) => `
+          <article class="card card-interactive">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+              <div class="icon-box">${PTT.icon(s.ico, 20)}</div>
+              <span class="badge ${s.st === 'live' ? 'badge-success' : 'badge-warning'}">${s.st === 'live' ? (isEn ? 'Operational' : 'مفعل') : (isEn ? 'Web Live • Meta Pending' : 'الويب مفعل • Meta معلق')}</span>
+            </div>
+            <h3>${isEn ? s.enT : s.arT}</h3>
+            <p class="small" style="margin-top:8px;">${isEn ? s.enD : s.arD}</p>
+          </article>
+        `).join('');
+
+        const rows = [
+          [isEn ? 'Website AI Chat & Lead Analyzer' : 'مساعد الموقع الذكي وتحليل الجاهزية', 'live', isEn ? 'Operational today for all eligible plans' : 'يعمل بالكامل فور التأسيس'],
+          [isEn ? 'Customer Workspace & Content Approvals' : 'مساحة العملاء وموافقات المحتوى', 'live', isEn ? 'Operational today (/portal/)' : 'متاحة ومفعلة الآن (/portal/)'],
+          [isEn ? 'Facebook Page Scheduled Publishing' : 'النشر المجدول على صفحة فيسبوك', 'live', isEn ? 'Operational via official Meta Graph API' : 'مفعل عبر Meta Graph API الرسمي'],
+          [isEn ? 'WhatsApp Business Cloud API' : 'واتساب بزنس السحابي (Cloud API)', 'pending', isEn ? 'Requires Meta Business Portfolio billing & official verification' : 'بانتظار تفعيل الدفع والتوثيق الرسمي في Meta Business'],
+          [isEn ? 'Instagram Direct Messaging' : 'أتمتة رسائل إنستجرام (IG DM)', 'pending', isEn ? 'Requires IG Business Account linking & pages_messaging approval' : 'بانتظار ربط حساب IG Business وموافقة pages_messaging'],
+        ];
+        document.getElementById('srvMatrix').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>${isEn ? 'Channel / Capability' : 'القناة / التكامل'}</th><th>${isEn ? 'Status' : 'الحالة الفعلية'}</th><th>${isEn ? 'Requirement & Notes' : 'المتطلبات والتوضيح'}</th></tr></thead>
+            <tbody>
+              ${rows.map((r) => `<tr><td><strong>${r[0]}</strong></td><td><span class="badge ${r[1] === 'live' ? 'badge-success' : 'badge-warning'}">${r[1] === 'live' ? (isEn ? 'Operational' : 'مفعل الآن') : (isEn ? 'Pending External Approval' : 'بانتظار اعتماد Meta')}</span></td><td class="small">${r[2]}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+      PTT.onLangChange(render);
+      PTT.initPage('services', 'light');
     })();
   </script>
 </body>
