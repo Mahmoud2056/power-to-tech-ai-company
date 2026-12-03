@@ -79,6 +79,7 @@
     monitoring: {},
     metaHealth: {},
     contingencies: [],
+    evaluations: { evaluations: [], dimensions: [], penalties: [] },
     inbox: { conversations: [], registered_customers: 0, channels: {} },
     controls: {},
     // Meeting room real state
@@ -135,7 +136,7 @@
       overview, empRes, tasks, events, leads, outreach, demos,
       calendar, finance, partners, schedule, standup, audience,
       integrations, meetings, cronRuns, reels, socialPubs, osmOpps,
-      monitoring, metaHealth, contingencies, inbox, controls
+      monitoring, metaHealth, contingencies, evaluations, inbox, controls
     ] = await Promise.all([
       safeApi('overview', {}),
       safeApi('employees', { employees: [], workers: [] }),
@@ -159,6 +160,7 @@
       safeApi('monitoring/live', {}),
       safeApi('integrations/meta/token-health', {}),
       safeApi('contingencies', []),
+      safeApi('evaluations', { evaluations: [] }),
       safeApi('inbox', { conversations: [], registered_customers: 0, channels: {} }),
       safeApi('settings/controls', {}),
     ]);
@@ -186,6 +188,7 @@
     state.monitoring = monitoring || {};
     state.metaHealth = metaHealth || {};
     state.contingencies = Array.isArray(contingencies) ? contingencies : [];
+    state.evaluations = evaluations || { evaluations: [] };
     state.inbox = inbox || { conversations: [], registered_customers: 0, channels: {} };
     state.controls = controls || {};
     if (!state.activeMeeting && state.meetings.length) {
@@ -204,8 +207,8 @@
           <a href="/" class="ptt-brand">
             <span class="ptt-brand-mark">${PTT.LOGO_MARK}</span>
             <span>
-              <span class="ptt-brand-name">Power To Tech V7.0</span>
-              <span class="ptt-brand-sub">${en ? 'Private Founder Command Center' : 'مركز قيادة المؤسس (خاص)'}</span>
+              <span class="ptt-brand-name">P2<span style="color:var(--ptt-primary);">Tech</span> Command</span>
+              <span class="ptt-brand-sub">${en ? 'Private Founder Center • Power To Tech' : 'مركز قيادة المؤسس • Power To Tech'}</span>
             </span>
           </a>
           <div style="display:flex;gap:8px;">
@@ -930,6 +933,18 @@
             <input id="drawerTaskObj" class="input" placeholder="${en ? `Assign task directly to ${emp.name_en}...` : `اسند مهمة مباشرة إلى ${emp.name_ar}...`}" required />
             <button type="submit" class="btn btn-primary btn-sm">${en ? 'Run' : 'تنفيذ'}</button>
           </form>
+          <div class="card" style="padding:12px;box-shadow:none;background:var(--ptt-surface-subtle);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:13px;">${en ? 'Genius Professionalism Layer Score' : 'تقييم طبقة الاحترافية الاستباقية'}</strong>
+              <span class="badge badge-primary">0-100</span>
+            </div>
+            <form id="drawerEvalForm" style="display:flex;flex-wrap:wrap;gap:6px;">
+              <input id="evalScoreInp" type="number" min="0" max="100" value="92" class="input" style="width:76px;min-height:36px;padding:4px 8px;" aria-label="Score" />
+              <input id="evalNoteInp" class="input" style="flex:1;min-width:160px;min-height:36px;padding:4px 8px;" placeholder="${en ? 'Verification / initiative note...' : 'ملاحظة التقييم أو الدليل أو الجزاء...'}" required />
+              <button type="submit" class="btn btn-secondary btn-sm">${en ? 'Log Score' : 'حفظ التقييم'}</button>
+            </form>
+            ${(state.evaluations?.evaluations || []).filter((ev) => ev.employee_id === emp.id).slice(0, 3).map((ev) => `<div class="small" style="margin-top:6px;">• <strong class="num">${ev.score}/100</strong> (${esc(ev.evaluator_id)}): ${esc(ev.notes_ar)}</div>`).join('')}
+          </div>
           <div>
             <strong style="font-size:13.5px;">${en ? `Actual Execution Logs & Deliverables (${empTasks.length})` : `سجل التنفيذ والمخرجات الفعلية (${empTasks.length})`}</strong>
             <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
@@ -958,8 +973,8 @@
             <div class="ptt-brand">
               <span class="ptt-brand-mark">${PTT.LOGO_MARK}</span>
               <span>
-                <span class="ptt-brand-name" style="font-size:14.5px;">Power To Tech</span>
-                <span class="ptt-brand-sub">${en ? 'Founder Command V7.0' : 'مركز القيادة V7.0'}</span>
+                <span class="ptt-brand-name" style="font-size:15px;">P2<span style="color:var(--ptt-primary);">Tech</span></span>
+                <span class="ptt-brand-sub">${en ? 'Proactive Command • Power To Tech' : 'قيادة استباقية • Power To Tech'}</span>
               </span>
             </div>
             <button type="button" id="closeFSide" class="icon-btn app-mobile-menu" aria-label="Close">${PTT.icon('x', 18)}</button>
@@ -1079,7 +1094,7 @@
     document.getElementById('empSearchInp')?.addEventListener('input', (e) => { state.empSearch = e.target.value; render(); });
     root.querySelectorAll('[data-dept]').forEach((b) => { b.addEventListener('click', () => { state.empDept = b.getAttribute('data-dept'); render(); }); });
 
-    // Drawer quick task
+    // Drawer quick task & professionalism evaluation
     document.getElementById('drawerAssignForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const obj = document.getElementById('drawerTaskObj').value.trim();
@@ -1087,6 +1102,16 @@
       const t = await api('tasks', { method: 'POST', body: JSON.stringify({ assigned_employee_id: state.selectedEmpId, objective: obj }) });
       state.tasks.unshift(t);
       PTT.toast(isEn() ? `Task ${t.id} completed` : `تم تنفيذ المهمة ${t.id}`);
+      render();
+    });
+    document.getElementById('drawerEvalForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const score = Number(document.getElementById('evalScoreInp').value || 90);
+      const notes = document.getElementById('evalNoteInp').value.trim();
+      if (!notes) return;
+      const ev = await api('evaluations', { method: 'POST', body: JSON.stringify({ employee_id: state.selectedEmpId, evaluator_id: 'FOUNDER', score, notes_ar: notes }) });
+      state.evaluations.evaluations = [ev, ...(state.evaluations.evaluations || [])];
+      PTT.toast(isEn() ? `Evaluation ${ev.score}/100 saved to D1` : `تم حفظ تقييم الاحترافية ${ev.score}/100 في D1`);
       render();
     });
 

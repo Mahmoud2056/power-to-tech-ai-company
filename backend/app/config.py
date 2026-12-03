@@ -42,7 +42,9 @@ except Exception:
 
 COMPANY_PROFILE = {
     "name": "Power To Tech",
-    "version": "5.0.0",
+    "brand_name": "P2Tech",
+    "brand_ar": "P2Tech | بي تو تيك",
+    "version": "7.0.0",
     "name_ar": "باور تو تيك",
     "existing_fb_page_name": "Power2Tech",
     "existing_fb_page_url": "https://www.facebook.com/profile.php?id=100071362991372",

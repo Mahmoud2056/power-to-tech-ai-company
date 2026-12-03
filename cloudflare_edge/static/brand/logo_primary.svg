@@ -1,23 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090D1A"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <linearGradient id="cobaltGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#1D4ED8"/>
-      <stop offset="100%" stop-color="#3B82F6"/>
-    </linearGradient>
-    <linearGradient id="emeraldGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#10B981"/>
-      <stop offset="100%" stop-color="#06B6D4"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
-  <g transform="translate(110, 96)">
-    <!-- Architectural ascending P ribbon -->
-    <path d="M 16 276 L 146 28 L 222 28 C 282 28 314 64 314 118 C 314 174 278 208 218 208 L 164 208 L 164 156 L 210 156 C 242 156 260 140 260 118 C 260 94 242 80 210 80 L 176 80 L 76 276 Z" fill="url(#cobaltGrad)"/>
-    <!-- Interlocking emerald growth prism -->
-    <path d="M 16 276 L 154 276 L 194 236 L 194 94 L 146 154 L 146 232 L 58 232 Z" fill="url(#emeraldGrad)"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="64" height="64">
+  <rect width="128" height="128" rx="30" fill="#101828"/>
+  
+  <!-- Geometric P Pillar & Architectural Loop -->
+  <path d="M26 24 H66 C83.5 24 94 34.2 94 49.5 C94 64.8 83.5 75 66 75 H43 V104 H26 V24 Z M43 39 V60 H64 C72.2 60 77 56 77 49.5 C77 43 72.2 39 64 39 H43 Z" fill="#FFFFFF"/>
+  <!-- Interlocking Geometric 2 / Forward Momentum Step -->
+  <path d="M62 81 H89 C97.5 81 103 85.8 103 92.5 C103 97.4 99.8 100.8 93.8 103 L82.5 107 H104 V117 H59 V106.5 L83.5 97.2 C86.5 96.1 87.8 94.9 87.8 93 C87.8 90.8 86 89.5 83 89.5 H62 V81 Z" fill="#4E78FF"/>
+  <!-- Precision Signal Accent Dot -->
+  <rect x="94" y="24" width="12" height="12" rx="3.5" fill="#7BA0FF"/>
+
 </svg>

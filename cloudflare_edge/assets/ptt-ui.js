@@ -53,7 +53,7 @@
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${cls ? `class="${cls}"` : ''}>${body}</svg>`;
   }
 
-  const LOGO_MARK = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 18V6h7.5a4.5 4.5 0 0 1 0 9H9v3H5Z" fill="#FFFFFF"/><circle cx="17.5" cy="16.5" r="2.5" fill="#5B8CFF"/></svg>`;
+  const LOGO_MARK = `<svg width="24" height="24" viewBox="0 0 128 128" fill="none" aria-hidden="true"><path d="M26 24 H66 C83.5 24 94 34.2 94 49.5 C94 64.8 83.5 75 66 75 H43 V104 H26 V24 Z M43 39 V60 H64 C72.2 60 77 56 77 49.5 C77 43 72.2 39 64 39 H43 Z" fill="#FFFFFF"/><path d="M62 81 H89 C97.5 81 103 85.8 103 92.5 C103 97.4 99.8 100.8 93.8 103 L82.5 107 H104 V117 H59 V106.5 L83.5 97.2 C86.5 96.1 87.8 94.9 87.8 93 C87.8 90.8 86 89.5 83 89.5 H62 V81 Z" fill="#4E78FF"/><rect x="94" y="24" width="12" height="12" rx="3.5" fill="#7BA0FF"/></svg>`;
 
   const NAV_ITEMS = [
     { href: '/', key: 'home', ar: 'الرئيسية', en: 'Home' },
@@ -197,11 +197,11 @@
       header.innerHTML = `
         <a class="skip-link" href="#mainContent">${isEn ? 'Skip to main content' : 'الانتقال مباشرة للمحتوى الرئيسي'}</a>
         <div class="container ptt-nav-inner">
-          <a class="ptt-brand" href="/" aria-label="Power To Tech">
+          <a class="ptt-brand" href="/" aria-label="P2Tech by Power To Tech">
             <span class="ptt-brand-mark">${LOGO_MARK}</span>
             <span>
-              <span class="ptt-brand-name">Power To Tech</span>
-              <span class="ptt-brand-sub">${isEn ? 'AI Marketing & Sales Platform' : 'منصة التسويق والمبيعات الذكية'}</span>
+              <span class="ptt-brand-name">P2<span style="color:var(--ptt-primary);">Tech</span></span>
+              <span class="ptt-brand-sub">${isEn ? 'by Power To Tech • AI SaaS' : 'من Power To Tech • تسويق وأتمتة ذكية'}</span>
             </span>
           </a>
           <nav aria-label="${isEn ? 'Primary Navigation' : 'القائمة الرئيسية'}">
@@ -219,7 +219,7 @@
         <div id="pttDrawerBackdrop" class="ptt-drawer-backdrop"></div>
         <aside id="pttMobileDrawer" class="ptt-mobile-drawer" aria-label="${isEn ? 'Mobile navigation' : 'قائمة الجوال'}">
           <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--ptt-border);">
-            <strong style="font-family:var(--font-en);">Power To Tech</strong>
+            <strong style="font-family:var(--font-en);">P2<span style="color:var(--ptt-primary);">Tech</span></strong>
             <button id="pttDrawerClose" class="icon-btn" type="button" aria-label="${isEn ? 'Close menu' : 'إغلاق القائمة'}">${icon('x', 18)}</button>
           </div>
           <div class="ptt-drawer-links">${drawerHtml}</div>
@@ -262,14 +262,14 @@
               <a class="ptt-brand" href="/">
                 <span class="ptt-brand-mark">${LOGO_MARK}</span>
                 <span>
-                  <span class="ptt-brand-name">Power To Tech</span>
-                  <span class="ptt-brand-sub">${isEn ? 'Your Intelligent Business Partner' : 'شريكك الذكي لنمو مشروعك في مصر'}</span>
+                  <span class="ptt-brand-name">P2<span style="color:var(--ptt-primary);">Tech</span></span>
+                  <span class="ptt-brand-sub">${isEn ? 'by Power To Tech • Marketing & Automation' : 'من Power To Tech • شريك نمو مشروعك'}</span>
                 </span>
               </a>
               <p class="small" style="margin-top:14px;max-width:340px;">
                 ${isEn
-                  ? 'AI-powered business marketing, content operations, and structured customer communication tailored for Egyptian SMBs — with transparent EGP pricing and honest channel status.'
-                  : 'منصة تسويق ومبيعات وأتمتة تواصل عملاء مصممة للمشاريع الصغيرة والمتوسطة في مصر بأسعار واضحة بالجنيه المصري وشفافية كاملة في حالة القنوات قبل الاشتراك.'}
+                  ? 'P2Tech (by Power To Tech) — AI-powered business marketing, automation, and structured customer communication tailored for Egyptian SMBs with transparent EGP pricing.'
+                  : 'P2Tech (من شركة Power To Tech) — منصة تسويق وأتمتة وتواصل عملاء ذكي للمشاريع في مصر بأسعار واضحة بالجنيه المصري وشفافية كاملة في حالة كل قناة قبل الاشتراك.'}
               </p>
             </div>
             <div class="footer-col">
@@ -301,7 +301,7 @@
             </div>
           </div>
           <div class="footer-bottom">
-            <span>© 2026 Power To Tech Egypt — ${isEn ? 'All prices in EGP. No hidden fees.' : 'جميع الأسعار بالجنيه المصري بدون مصاريف خفية.'}</span>
+            <span>© 2026 P2Tech (Power To Tech Egypt) — ${isEn ? 'All prices in EGP. No hidden fees.' : 'جميع الأسعار بالجنيه المصري بدون مصاريف خفية.'}</span>
             <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
               <span class="badge badge-success"><span class="status-dot dot-success"></span>${isEn ? 'Web & Facebook Live' : 'الموقع وفيسبوك يعملان'}</span>
               <a href="/app/" style="color:var(--ptt-text-muted);text-decoration:none;font-size:12px;">${isEn ? 'Internal Operations' : 'دخول الإدارة'}</a>

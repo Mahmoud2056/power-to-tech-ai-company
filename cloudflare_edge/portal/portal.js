@@ -73,8 +73,8 @@
           <a href="/" class="ptt-brand">
             <span class="ptt-brand-mark">${PTT.LOGO_MARK}</span>
             <span>
-              <span class="ptt-brand-name">Power To Tech</span>
-              <span class="ptt-brand-sub">${en ? 'Customer Workspace Portal' : 'بوابة مساحة العملاء'}</span>
+              <span class="ptt-brand-name">P2<span style="color:var(--ptt-primary);">Tech</span></span>
+              <span class="ptt-brand-sub">${en ? 'Customer Workspace • by Power To Tech' : 'بوابة مساحة العملاء • من Power To Tech'}</span>
             </span>
           </a>
           <div style="display:flex;align-items:center;gap:8px;">

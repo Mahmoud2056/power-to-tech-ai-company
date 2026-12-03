@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 624" width="1640" height="624">
+  <defs>
+    <linearGradient id="covBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1221"/>
+      <stop offset="55%" stop-color="#101828"/>
+      <stop offset="100%" stop-color="#13213D"/>
+    </linearGradient>
+    <radialGradient id="covGlow" cx="50%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="rgba(49,94,245,0.24)"/>
+      <stop offset="100%" stop-color="rgba(49,94,245,0)"/>
+    </radialGradient>
+  </defs>
+  <rect width="1640" height="624" fill="url(#covBg)"/>
+  <rect width="1640" height="624" fill="url(#covGlow)"/>
+  <!-- Subtle architectural framing lines -->
+  <line x1="0" y1="96" x2="1640" y2="96" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+  <line x1="0" y1="528" x2="1640" y2="528" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+  <line x1="220" y1="0" x2="220" y2="624" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+  <line x1="1420" y1="0" x2="1420" y2="624" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+
+  <!-- Center Mobile+Desktop Safe Composition -->
+  <g transform="translate(555, 136)">
+    <rect x="0" y="0" width="112" height="112" rx="26" fill="#162138" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+    <g transform="scale(0.875)">
+      
+  <!-- Geometric P Pillar & Architectural Loop -->
+  <path d="M26 24 H66 C83.5 24 94 34.2 94 49.5 C94 64.8 83.5 75 66 75 H43 V104 H26 V24 Z M43 39 V60 H64 C72.2 60 77 56 77 49.5 C77 43 72.2 39 64 39 H43 Z" fill="#FFFFFF"/>
+  <!-- Interlocking Geometric 2 / Forward Momentum Step -->
+  <path d="M62 81 H89 C97.5 81 103 85.8 103 92.5 C103 97.4 99.8 100.8 93.8 103 L82.5 107 H104 V117 H59 V106.5 L83.5 97.2 C86.5 96.1 87.8 94.9 87.8 93 C87.8 90.8 86 89.5 83 89.5 H62 V81 Z" fill="#315EF5"/>
+  <!-- Precision Signal Accent Dot -->
+  <rect x="94" y="24" width="12" height="12" rx="3.5" fill="#5B8CFF"/>
+
+    </g>
+    <text x="136" y="76" font-family="Inter, -apple-system, 'Helvetica Neue', sans-serif" font-size="82" font-weight="800" letter-spacing="-2.4" fill="#FFFFFF">P2<tspan fill="#5B8CFF">Tech</tspan></text>
+    <text x="140" y="106" font-family="Inter, -apple-system, 'Helvetica Neue', sans-serif" font-size="18" font-weight="600" letter-spacing="1.6" fill="#94A3B8">BY POWER TO TECH</text>
+  </g>
+
+  <!-- Core Positioning Pill & Subtitles -->
+  <text x="820" y="330" text-anchor="middle" font-family="Inter, -apple-system, 'Helvetica Neue', sans-serif" font-size="30" font-weight="600" letter-spacing="0.4" fill="#F8FAFC">Marketing  •  Automation  •  Customer Communication</text>
+  <text x="820" y="394" text-anchor="middle" font-family="'IBM Plex Sans Arabic', 'Geeza Pro', sans-serif" font-size="32" font-weight="700" fill="#CBD5E1">التسويق الذكي  •  الأتمتة  •  تواصل العملاء للمشاريع في مصر</text>
+
+  <!-- Clean Bottom Domain Badge -->
+  <rect x="615" y="446" width="410" height="48" rx="24" fill="rgba(49,94,245,0.16)" stroke="rgba(91,140,255,0.42)" stroke-width="1.5"/>
+  <text x="820" y="476" text-anchor="middle" font-family="Inter, -apple-system, 'Helvetica Neue', sans-serif" font-size="18" font-weight="600" fill="#E2E8F0">power-to-tech-ai-company.pages.dev</text>
+</svg>

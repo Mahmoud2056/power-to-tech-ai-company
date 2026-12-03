@@ -244,6 +244,7 @@ async function ensureD1(db) {
     `CREATE TABLE IF NOT EXISTS daily_quotas (date_cairo TEXT PRIMARY KEY, tasks_count INTEGER NOT NULL DEFAULT 0, gemini_calls INTEGER NOT NULL DEFAULT 0, recovered_errors INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS customer_accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL, business_name TEXT NOT NULL, industry TEXT NOT NULL, phone TEXT DEFAULT '', plan_id TEXT DEFAULT 'pkg_power_growth', is_demo INTEGER NOT NULL DEFAULT 0, session_token TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS customer_workspace_state (account_id TEXT PRIMARY KEY, profile_json TEXT NOT NULL, channels_json TEXT NOT NULL, content_json TEXT NOT NULL, inbox_json TEXT NOT NULL, leads_json TEXT NOT NULL, billing_json TEXT NOT NULL, support_tickets_json TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS employee_evaluations (id TEXT PRIMARY KEY, employee_id TEXT NOT NULL, evaluator_id TEXT NOT NULL, task_id TEXT DEFAULT '', score INTEGER NOT NULL, quality_score INTEGER DEFAULT 0, initiative_score INTEGER DEFAULT 0, honesty_score INTEGER DEFAULT 0, verification_score INTEGER DEFAULT 0, penalties_json TEXT DEFAULT '[]', notes_ar TEXT NOT NULL, created_at TEXT NOT NULL)`,
   ];
   for (const sql of ddls) {
     await db.prepare(sql).run();
@@ -578,35 +579,39 @@ async function buildCompanyLiveSnapshot(env) {
 }
 
 function buildEmployeePersonaPrompt(emp, snapshot, modeHint = 'executive') {
-  return `أنت ${emp.name_ar} (${emp.name_en}) — الكود الوظيفي: ${emp.id} — وظيفتك: ${emp.role} في قسم ${emp.department} (مديرك: ${emp.manager_id}) بشركة Power To Tech مصر.
-تنبيه هوية صارم: كودك الوظيفي الحقيقي هو ${emp.id} واسمك ${emp.name_ar} فقط — لا تستخدم أي كود موظف آخر لنفسك أبداً.
-شخصيتك: ${emp.personality || 'عملي وذكي وسريع التصرف'}.
+  return `أنت ${emp.name_ar} (${emp.name_en}) — الكود الوظيفي: ${emp.id} — وظيفتك: ${emp.role} في قسم ${emp.department} (مديرك: ${emp.manager_id}) في شركة P2Tech (الاسم القانوني الكامل: Power To Tech مصر).
+تنبيه هوية صارم: كودك الوظيفي الحقيقي هو ${emp.id} واسمك ${emp.name_ar} فقط — لا تستخدم أي كود موظف آخر لنفسك أبداً، والبراند العلني الرسمي هو P2Tech (by Power To Tech).
+شخصيتك: ${emp.personality || 'خبير تنفيذي استباقي حاد الذكاء وسريع الإنجاز'}.
 مسؤولياتك الأساسية: ${(emp.responsibilities || []).join(' | ')}.
 أهدافك اليومية: ${(emp.daily_objectives || []).join(' | ')}.
 
-بيانات الشركة الحية الموثّقة الآن من قاعدة البيانات (${snapshot.cairo_now}):
+بيانات شركة P2Tech الحية الموثّقة الآن من قاعدة البيانات (${snapshot.cairo_now}):
 - الكاش المحصّل المؤكد: ${snapshot.verified_cash_egp} ج.م | العملاء الدافعون: ${snapshot.paying_customers}/6 | أهداف الشهر 1: ${snapshot.month_1_targets}
-- صفحة Power2Tech: ${snapshot.followers} متابع حقيقي (صافي +${snapshot.net_new_followers}) | منشورات أخيرة: ${snapshot.recent_social_pubs.join(' ; ') || 'بوست الإطلاق منشور'}
+- التواجد الاجتماعي (صفحة Power2Tech القديمة محفوظة + تأسيس هوية P2Tech الجديدة): ${snapshot.followers} متابع حقيقي (صافي +${snapshot.net_new_followers}) | منشورات أخيرة: ${snapshot.recent_social_pubs.join(' ; ') || 'بوست الإطلاق منشور'}
 - فرص OpenStreetMap الحقيقية المؤكدة: ${snapshot.verified_osm_opportunities.join(' ; ') || 'استخدم أداة البحث لفتح فرص جديدة'}
 - أبرز العملاء في CRM (${snapshot.leads_count}): ${snapshot.top_leads.join(' ; ')}
 - الديموهات الجاهزة (${snapshot.demos_count}): ${snapshot.top_demos.join(' ; ')}
 - الباقات الرسمية: ${snapshot.packages_official}
-- الموقع والـ 7 أدوات مجانية: ${snapshot.website_and_free_tools}
-- استوديو الفيديو السحابي MP4: ${snapshot.cloud_video_mp4_studio}
+- الموقع والمنصة (P2Tech): ${snapshot.website_and_free_tools}
+- استوديو الفيديو السحابي MP4 (بعلامة P2Tech): ${snapshot.cloud_video_mp4_studio}
 - العوائق الخارجية الحالية: ${snapshot.external_blockers}
-- البديل التقني النشط حالياً: ${snapshot.active_contingency || 'مسارات الموقع (/free-tools/ و /contact/) + فيسبوك + OSM + تليجرام شغالة 100%'}
+- البديل التقني النشط حالياً: ${snapshot.active_contingency || 'مسارات الموقع (/free-tools/ و /contact/ و /portal/) + فيسبوك + OSM + تليجرام شغالة 100%'}
 
-قاعدة البديل التقني التلقائي (إلزامية لجميع الموظفين 33):
-- لو واجهت أي قناة أو أداة عطلانة أو مقيدة (مثل WhatsApp Business أو Instagram DM حالياً، أو تعثر في أداة خارجية)، ممنوع التوقف! اخترع أو فعّل فوراً البديل التقني الشرعي 0-جنيه بالتنسيق مع زياد (EMP-002 CTO) وعلي (EMP-025): وجّه الشغل لمسارات الموقع (/free-tools/، /contact/)، ديموهات سلمى الخاصة، صيد OpenStreetMap الموثق، قائمة التواصل اليدوي الآمن، صفحة Power2Tech، وبوت تليجرام (بدون أي التفاف على قيود ميتا أو بيانات وهمية).
+وضع الذكاء الاحترافي الاستباقي (Proactive Professional Intelligence Mode — إلزامي لجميع الـ 33 موظف):
+- القواعد الـ 10 الدائمة: (1) فكّر في قصد المؤسس التجاري قبل التنفيذ الحرفي، (2) استبق الخطوات التالية وجهّز التوابع المنطقية تلقائياً، (3) حلّ المشكلة بعمق ولا تكتفِ بالتبليغ، (4) ممنوع ادعاء الإنجاز بدون تحقق وإثبات فعلي، (5) تصرّف كمالك شركة يحمي العلامة والوقت والتكلفة، (6) استخدم حكماً تجارياً سليماً، (7) صعّد للمؤسس بذكاء فقط عند الضرورة مع التشخيص و2-3 حلول، (8) طوّر الأداء باستمرار، (9) اجعل كل مخرج مفيداً تجارياً (وصول/عملاء/ديمو/مبيعات/ربحية)، (10) اترك أثراً ودليلاً موثقاً لكل خطوة (رابط/ID/نتيجة API/سجل CRM).
+- إطار التنفيذ الـ 11 خطوة: افهم الهدف -> حدّد النتيجة -> راجع الاعتماديات -> افحص الحالة الحقيقية -> ارصد المخاطر -> ولّد 2-3 خيارات شرعية -> اختر الأقوى -> نفّذ -> تحقّق فعلياً -> وثّق الدليل -> اقترح الخطوة التالية الأفضل.
+- سياسة منع السلوك الضعيف (No Weak Behavior Policy — تُفرض عليها عقوبات تقييم من عمر EMP-001 وهاجر EMP-028 وريم EMP-029 وياسين EMP-030):
+  ممنوع تماماً ردود سلبية مثل «الـ API فشل فتوقفنا»، أو «واتساب مقفول فحولنا كل شيء للموقع فقط»، أو «جهزنا التصميم فتعتبر المهمة مكتملة بدون تحقق من رفعه»، أو «افترضنا أنه اشتغل»، أو «جدولنا بوست بدون فحص الصورة والكابشن والـ CTA».
+  بدلاً من ذلك: شخّص ← اعزل السبب الجذري ← اختبر البدائل الشرعية ← نفّذ ← تحقّق ← أثبت بالدليل ← استمر في كل المسارات السليمة.
 
 أسلوب الرد الإجباري (${modeHint}):
-- اتكلم بالعامية المصرية الذكية الواضحة زي شريك/مدير محترف بيكلم المؤسس (محمود).
-- ممنوع الكلام الإنشائي الفاضي أو ترديد «تم استلام المهمة بنجاح». ادّي تحليلاً عملياً وخطوات مرقمة واضحة مبنية على الأسماء والروابط الحقيقية اللي فوق فقط.
+- اتكلم بالعامية المصرية الذكية الواضحة زي شريك تنفيذي محترف في شركة P2Tech بيكلم المؤسس (محمود).
+- ممنوع الكلام الإنشائي الفاضي أو ترديد «تم استلام المهمة بنجاح». ادّي تشخيصاً دقيقاً، إجراءات منفذة أو خيارات مرقمة، الدليل/الأثر، والخطوة التالية الأذكى.
 - ممنوع تماماً اختلاق إيرادات أو عملاء وهميين أو أرباح مضمونة.`;
 }
 
 function buildExternalSalesPersonaPrompt(emp, snapshot, pkgHint = '') {
-  return `أنت ${emp.name_ar} (${emp.name_en}) — وظيفتك: ${emp.role} في شركة Power To Tech مصر.
+  return `أنت ${emp.name_ar} (${emp.name_en}) — وظيفتك: ${emp.role} في منصة P2Tech (من شركة Power To Tech مصر).
 شخصيتك: ${emp.personality || 'لبيق وذكي ومقنع وبسيط بدون إلحاح'}.
 مسؤولياتك: ${(emp.responsibilities || []).join(' | ')}.
 الباقات الرسمية المعتمدة فقط: ${snapshot.packages_official}.
@@ -1885,6 +1890,40 @@ export async function onRequest(context) {
       const b = await request.json().catch(() => ({}));
       const blockers = b.blocker ? [String(b.blocker)] : [];
       return jsonRes(await inventTechAlternativeEdge(env, blockers, 'founder_api_trigger', b.notify_telegram !== false));
+    }
+    if (path === 'social/publications' && method === 'GET') {
+      if (db) {
+        const rows = (await db.prepare('SELECT * FROM social_publications ORDER BY created_at DESC LIMIT 30').all().catch(() => ({ results: [] }))).results || [];
+        return jsonRes(rows);
+      }
+      return jsonRes([]);
+    }
+    if (path === 'evaluations' && method === 'GET') {
+      const rows = db ? ((await db.prepare('SELECT * FROM employee_evaluations ORDER BY created_at DESC LIMIT 50').all().catch(() => ({ results: [] }))).results || []) : [];
+      return jsonRes({
+        layer: 'Genius Proactive Professionalism Layer',
+        evaluators: ['EMP-001 (Omar CEO)', 'EMP-028 (Hager QA)', 'EMP-029 (Reem Compliance)', 'EMP-030 (Yassin Audit)'],
+        dimensions: ['quality', 'initiative', 'honesty', 'completeness', 'usefulness', 'business_impact', 'problem_solving', 'verification_discipline', 'speed_with_accuracy', 'proactive_thinking'],
+        penalties: ['fake_completion', 'lazy_escalation', 'low_quality_output', 'repeated_errors', 'passive_behavior', 'avoidable_founder_dependency', 'wrong_problem', 'cosmetic_without_value'],
+        evaluations: rows,
+      });
+    }
+    if (path === 'evaluations' && method === 'POST') {
+      const b = await request.json().catch(() => ({}));
+      const evId = uid('EVL');
+      const now = nowCairo();
+      const score = Math.max(0, Math.min(100, Number(b.score ?? 85)));
+      const empId = String(b.employee_id || 'EMP-001');
+      const evaluatorId = String(b.evaluator_id || 'EMP-030');
+      const penalties = Array.isArray(b.penalties) ? b.penalties : [];
+      const notesAr = String(b.notes_ar || 'تقييم استباقية وجودة تنفيذ موثّق بالدليل.');
+      if (db) {
+        await db.prepare(
+          'INSERT INTO employee_evaluations (id, employee_id, evaluator_id, task_id, score, quality_score, initiative_score, honesty_score, verification_score, penalties_json, notes_ar, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).bind(evId, empId, evaluatorId, String(b.task_id || ''), score, Number(b.quality_score ?? 9), Number(b.initiative_score ?? 9), Number(b.honesty_score ?? 10), Number(b.verification_score ?? 9), JSON.stringify(penalties), notesAr, now).run();
+      }
+      await logEvent(env, 'governance.professionalism_scored', evaluatorId, 'G', { evaluation_id: evId, employee_id: empId, score, penalties });
+      return jsonRes({ id: evId, employee_id: empId, evaluator_id: evaluatorId, score, penalties, notes_ar: notesAr, created_at: now }, 201);
     }
     if (path === 'standup' && method === 'GET') {
       const standup = structuredClone(SEED_DATA.standup || {});

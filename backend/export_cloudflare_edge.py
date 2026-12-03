@@ -49,6 +49,8 @@ shutil.copytree(BASE / "demos", EDGE / "demos")
 for img in (BASE / "brand").glob("*"):
     if img.is_file() and img.stat().st_size < 10 * 1024 * 1024:
         shutil.copy2(img, EDGE / "static/brand" / img.name)
+if (BASE / "brand/p2tech").exists():
+    shutil.copytree(BASE / "brand/p2tech", EDGE / "static/brand/p2tech", dirs_exist_ok=True)
 for broll in (BASE / "video_studio/broll").glob("*.jpg"):
     shutil.copy2(broll, EDGE / "static/broll" / broll.name)
 if _saved_reels.exists():

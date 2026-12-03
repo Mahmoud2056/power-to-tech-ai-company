@@ -686,16 +686,16 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
     if (gemQuota.allowed) {
       const mLive = await getLiveBriefingMetrics(db);
       const [empNameAr, empRoleAr] = EMPLOYEE_ROLES_33[targetEmp] || [targetEmp, 'عضو فريق Power To Tech مصر'];
-      const cronPrompt = `أنت ${empNameAr} (${targetEmp} — ${empRoleAr}) في شركة Power To Tech مصر.
-بيانات الشركة الحية الموثقة الآن من D1 (${cairo.iso} القاهرة):
-- صفحة Power2Tech: ${mLive.followers} متابع (+${mLive.netNew}) | المنشورات في السجل: ${mLive.pubs}
+      const cronPrompt = `أنت ${empNameAr} (${targetEmp} — ${empRoleAr}) في شركة P2Tech (Power To Tech مصر) — تعمل بوضع الذكاء الاحترافي الاستباقي (Proactive Professional Intelligence Mode).
+بيانات P2Tech الحية الموثقة الآن من D1 (${cairo.iso} القاهرة):
+- صفحة السوشيال الحالية: ${mLive.followers} متابع (+${mLive.netNew}) | المنشورات في السجل: ${mLive.pubs}
 - فرص CRM المسجلة: ${mLive.leads} | الديموهات الحية (${mLive.demos}): ${mLive.recentDemos.join(' ; ') || 'جاهزة في CRM'}
 - فرص OpenStreetMap الموثقة (${mLive.opps}): ${mLive.recentOpps.join(' ; ') || 'صيد 08:15 شغال'}
 - دورات Cron المسجلة: ${mLive.cronRuns} | الكاش المحصّل المؤكد: 0.00 ج.م (الهدف 6 عملاء، الباقات الرسمية: 999، 1,999، 2,999، 4,499 ج.م).
 
 المهمة المطلوبة منك الآن (${matchedSlot}): ${objective}
-قاعدة البديل التقني التلقائي: لو واجهت أي أداة أو قناة واقفة (زي قيود WhatsApp أو Instagram مؤقتاً)، لا تتوقف عن العمل — ابتكر أو فعّل فوراً البديل التقني الشرعي المتاح بالتنسيق مع زياد (EMP-002) عبر الموقع (/free-tools/, /contact/) أو ديموهات سلمى أو فيسبوك.
-اكتب تقريراً تنفيذياً موجزاً وذكياً بالعامية المصرية (2 إلى 4 جمل عملية محددة بأرقام حقيقية وخطوة تالية واضحة). ممنوع الكلام العام الفاضي أو اختلاق أرباح/عملاء.`;
+سياسة منع السلوك الضعيف (No Weak Behavior Policy): ممنوع تماماً التوقف عند أول خطأ أو ادعاء الإنجاز بدون دليل أو الاكتفاء بتبرير «القناة مقفولة». شخّص السبب الجذري ← اختبر البديل الشرعي الأذكى مع زياد (EMP-002) وعلي (EMP-025) ← نفّذ ← تحقّق ← وثّق الدليل ← حدّد الخطوة التالية الأفضل.
+اكتب تقريراً تنفيذياً حاد الذكاء بالعامية المصرية (3 إلى 4 جمل عملية: ماذا تحققت منه فعلياً، ما الإجراء أو الحل المنفذ بالأرقام والروابط الحقيقية، وما الخطوة التالية الأفضل). ممنوع الكلام العام الفاضي أو اختلاق أرباح/عملاء.`;
       const gTask = await callGeminiSmartCron(
         env,
         cronPrompt,

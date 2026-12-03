@@ -100,7 +100,7 @@ COUNCIL_FALLBACK = {
             "camera_motion": "pull_out",
             "visual_mode": "minimal_reply",
             "accent_word": "ثانيتين",
-            "micro_ui_top": "Power To Tech AI • 24/7",
+            "micro_ui_top": "P2Tech AI • 24/7",
             "micro_ui_text": "أهلاً بيك! السعر الرسمي جاهز — نأكد الأوردر؟",
             "voiceover": "مع باور تو تيك، مساعد مبيعات مصري بيرد بالأسعار الرسمية في ثانيتين.",
         },
@@ -136,7 +136,7 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
         return dict(COUNCIL_FALLBACK, script_source="creative_director_curated")
 
     voice_pool = GEMINI_VOICES_FEMALE if voice_gender != "male" else GEMINI_VOICES_MALE
-    prompt = f"""أنت فريق الإنتاج السينمائي الإبداعي الحر في Power To Tech مصر:
+    prompt = f"""أنت فريق الإنتاج السينمائي الإبداعي الحر في P2Tech (by Power To Tech) مصر:
 - مريم (EMP-006) وعاصم (EMP-031): خبراء السوق المصري والنمو العضوي.
 - ليلى (EMP-008): المديرة الإبداعية لأسلوب 2028 الهادئ الراقي.
 - نور (EMP-009): كاتبة سكريبتات بالعامية المصرية الطبيعية جداً.
@@ -175,7 +175,7 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
   "scenes": [
     {{"broll": "scene_01_owner_busy.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "push_in", "visual_mode": "minimal_notif", "accent_word": "كلمة", "micro_ui_top": "...", "micro_ui_text": "...", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
     {{"broll": "scene_03_ecommerce_studio.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "pan_left", "visual_mode": "pure_cinema", "accent_word": "كلمة", "micro_ui_top": "", "micro_ui_text": "", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
-    {{"broll": "scene_02_owner_confident.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "pull_out", "visual_mode": "minimal_reply", "accent_word": "كلمة", "micro_ui_top": "Power To Tech AI", "micro_ui_text": "...", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
+    {{"broll": "scene_02_owner_confident.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "pull_out", "visual_mode": "minimal_reply", "accent_word": "كلمة", "micro_ui_top": "P2Tech AI", "micro_ui_text": "...", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
     {{"broll": "scene_04_architectural.jpg", "custom_image_prompt": "", "camera_motion": "push_in", "visual_mode": "luxury_outro", "accent_word": "مجاناً", "micro_ui_top": "7 أدوات مجانية لمشروعك", "micro_ui_text": "power-to-tech-ai-company.pages.dev", "voiceover": "جملة ختامية مصرية 8-11 كلمة"}}
   ]
 }}"""
@@ -439,7 +439,7 @@ def build_2028_minimal_overlay_html(
     accent_color = accent_hex if re.match(r"^#[0-9a-fA-F]{6}$", str(accent_hex or "")) else "#fde047"
 
     wm_img = f'<img class="wm-logo" src="{logo_uri}" />' if logo_uri else ""
-    watermark = f'<div class="wm">{wm_img}<span>Power To Tech</span></div>'
+    watermark = f'<div class="wm">{wm_img}<span>P2Tech</span></div>'
 
     focal_html = ""
     if mode == "minimal_notif" and ui_txt:
@@ -464,7 +464,7 @@ def build_2028_minimal_overlay_html(
         <div class="glass-pill reply">
           <div class="dot cyan"></div>
           <div class="pill-body">
-            <div class="pill-top">{top_lbl or 'Power To Tech AI • 24/7'}</div>
+            <div class="pill-top">{top_lbl or 'P2Tech AI • 24/7'}</div>
             <div class="pill-txt">{ui_txt}</div>
           </div>
         </div>
