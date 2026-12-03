@@ -253,9 +253,9 @@
       return `
         <article class="card pricing-card ${isFeatured ? 'featured' : ''}">
           <div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-              <span class="badge ${isFeatured ? 'badge-cobalt' : ''}">${p.name_en}</span>
-              ${isFeatured ? '<span class="badge badge-success">الأكثر ملاءمة للنمو</span>' : ''}
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+              <span class="badge ${isFeatured ? 'badge-cobalt' : ''}" style="white-space:nowrap;">${p.name_en}</span>
+              ${isFeatured ? '<span class="badge badge-success" style="white-space:nowrap;font-size:11px;">الأكثر طلباً</span>' : ''}
             </div>
             <h3>${p.name_ar || p.name_en}</h3>
             <div class="price-tag">${formatEgp(p.monthly_price_egp)} <small>/ شهر</small></div>
