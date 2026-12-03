@@ -466,17 +466,17 @@ def dispatch_founder_command(conn: sqlite3.Connection, command_ar: str) -> dict[
     for name_key, emp_id in NAME_TO_EMPLOYEE_ID.items():
         v_idx = command_ar.find(f"يا {name_key}")
         if v_idx >= 0:
-            vocative_hits.append((v_idx, emp_id))
+            vocative_hits.append((v_idx, -len(name_key), emp_id))
         else:
             b_idx = lowered.find(name_key)
             if b_idx >= 0:
-                bare_hits.append((b_idx, emp_id))
+                bare_hits.append((b_idx, -len(name_key), emp_id))
     if vocative_hits:
-        vocative_hits.sort(key=lambda x: x[0])
-        target_emp_id = vocative_hits[0][1]
+        vocative_hits.sort(key=lambda x: (x[0], x[1]))
+        target_emp_id = vocative_hits[0][2]
     elif bare_hits:
-        bare_hits.sort(key=lambda x: x[0])
-        target_emp_id = bare_hits[0][1]
+        bare_hits.sort(key=lambda x: (x[0], x[1]))
+        target_emp_id = bare_hits[0][2]
     if not target_emp_id:
         target_emp_id = "EMP-001"
         # Keyword fallback if founder didn't address an employee by name

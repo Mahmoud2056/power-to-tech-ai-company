@@ -150,19 +150,19 @@ function resolveEmployeeFromArabic(text, fallback = 'EMP-001') {
   const bareHits = [];
   for (const [k, id] of Object.entries(NAME_MAP)) {
     const vi = s.indexOf(`يا ${k}`);
-    if (vi >= 0) vocHits.push([vi, id]);
+    if (vi >= 0) vocHits.push([vi, -k.length, id]);
     else {
       const bi = low.indexOf(k);
-      if (bi >= 0) bareHits.push([bi, id]);
+      if (bi >= 0) bareHits.push([bi, -k.length, id]);
     }
   }
   if (vocHits.length) {
-    vocHits.sort((a, b) => a[0] - b[0]);
-    return vocHits[0][1];
+    vocHits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return vocHits[0][2];
   }
   if (bareHits.length) {
-    bareHits.sort((a, b) => a[0] - b[0]);
-    return bareHits[0][1];
+    bareHits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return bareHits[0][2];
   }
   if (/متابع|جمهور|نمو عضوي|سلاسل/.test(s)) return 'EMP-031';
   if (/جهازي|سحابة|مقفول/.test(s)) return 'EMP-002';
@@ -1115,10 +1115,10 @@ export async function onRequest(context) {
       return jsonRes(await fetchMeetingFull(env, mid));
     }
 
-    if (path.startsWith('meetings/') && path.endsWith('/speak') && method === 'POST') {
+    if (path.startsWith('meetings/') && (path.endsWith('/speak') || path.endsWith('/message')) && method === 'POST') {
       const mid = path.split('/')[1];
       const b = await request.json();
-      const msgAr = String(b.message_ar || '').trim();
+      const msgAr = String(b.message_ar || b.text_ar || '').trim();
       if (hasInjection(msgAr)) return jsonRes({ detail: 'Reem (EMP-029) blocked prompt injection in meeting.' }, 403);
       const mtg = await fetchMeetingFull(env, mid);
       if (!mtg) return jsonRes({ detail: 'Meeting not found' }, 404);
@@ -1457,9 +1457,9 @@ export async function onRequest(context) {
         await db.prepare(`CREATE TABLE IF NOT EXISTS acquisition_opportunities (id TEXT PRIMARY KEY, business_name TEXT NOT NULL, category TEXT NOT NULL, city TEXT NOT NULL, source_provider TEXT NOT NULL, source_url TEXT UNIQUE NOT NULL, osm_id TEXT NOT NULL, address_text TEXT DEFAULT '', phone_public TEXT DEFAULT '', website_public TEXT DEFAULT '', discovered_by TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'discovered_verified', discovered_at TEXT NOT NULL)`).run();
       }
 
-      // Query REAL public OpenStreetMap Nominatim directory for genuine Egyptian businesses (real verifiable URLs!)
-      const searchQ = `${queryType} in ${city}, Egypt`;
-      const nomUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchQ)}&format=jsonv2&addressdetails=1&extratags=1&limit=${limit}`;
+      // Query REAL public OpenStreetMap Nominatim directory strictly in Egypt (countrycodes=eg)
+      const searchQ = `${queryType} ${city}`;
+      const nomUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchQ)}&countrycodes=eg&format=jsonv2&addressdetails=1&extratags=1&limit=${limit}`;
       const resp = await fetch(nomUrl, {
         headers: { 'User-Agent': 'PowerToTech-AuthorizedDiscovery/5.1 (https://power-to-tech-ai-company.pages.dev/)' },
       });
