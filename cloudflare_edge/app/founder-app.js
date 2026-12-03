@@ -152,7 +152,7 @@
       overview, empRes, tasks, events, leads, outreach, demos,
       calendar, finance, partners, schedule, standup, audience,
       integrations, meetings, cronRuns, reels, socialPubs, osmOpps,
-      monitoring, metaHealth, contingencies, evaluations, inbox, controls
+      monitoring, metaHealth, contingencies, evaluations, inbox, controls, dailyOps
     ] = await Promise.all([
       safeApi('overview', {}),
       safeApi('employees', { employees: [], workers: [] }),
@@ -179,11 +179,13 @@
       safeApi('evaluations', { evaluations: [] }),
       safeApi('inbox', { conversations: [], registered_customers: 0, channels: {} }),
       safeApi('settings/controls', {}),
+      safeApi('ops/daily-report', null),
     ]);
 
     state.overview = overview || {};
     state.employees = Array.isArray(empRes) ? empRes : (empRes?.employees || []);
     state.workers = empRes?.workers || [];
+    state.dailyOps = dailyOps;
     state.tasks = Array.isArray(tasks) ? tasks : [];
     state.events = Array.isArray(events) ? events : [];
     state.leads = Array.isArray(leads) ? leads : [];
@@ -342,6 +344,17 @@
       }
       const dayPoints = Object.entries(todayByDate).sort(([a],[b])=>a.localeCompare(b)).slice(-7);
       const maxTasks = Math.max(1,...dayPoints.map(([,value])=>value));
+      const companyReport = state.dailyOps;
+      const reportTile = `<section class="p2-workhome-panels"><div class="card" aria-live="polite">
+        <h2>${en?'Operations today • Cairo':'تشغيل اليوم • القاهرة'}</h2>
+        ${companyReport ? `<ul class="p2-timeline">
+          <li><span>${en?'Website inquiries today':'طلبات الموقع اليوم'}</span><strong>${fmt.format(companyReport.website_requests_today)}</strong></li>
+          <li><span>${en?'Internal follow-up drafts today':'مسودات المتابعة الداخلية اليوم'}</span><strong>${fmt.format(companyReport.internal_drafts_today)}</strong></li>
+          <li><span>${en?'New inquiries awaiting follow-up for over 24h':'طلبات جديدة مستنية متابعة من ٢٤ ساعة'}</span><strong>${fmt.format(companyReport.followup_due)}</strong></li>
+        </ul><p class="small">${en?'Drafts are not sent messages.':'المسودات مش رسائل مبعوتة.'}</p>
+        <button type="button" class="btn btn-ghost btn-sm" data-view="crm">${en?'Open sales queue':'افتح قائمة المبيعات'}</button>`
+        : `<p class="small">${en?'Operations data is not available yet.':'بيانات التشغيل مش متاحة دلوقتي.'}</p>`}
+      </div></section>`;
       const kpis = [
         [en?'Collected revenue':'الإيراد المحصّل',amount,'creditCard'],
         [en?'Qualified opportunities':'الفرص المؤهلة',state.readStatus.leads ? fmt.format(qualified.length) : '—','briefcase'],
@@ -355,6 +368,7 @@
         </div>
         ${state.controls?.emergency_stop ? `<div class="alert-banner alert-danger" role="alert">${PTT.icon('alert',18)} ${en?'Emergency stop is active.':'إيقاف الطوارئ مفعّل.'}</div>` : ''}
         <div class="kpi-grid p2-kpis">${kpis.map(([label,value,ico])=>`<article class="kpi-card"><div class="kpi-label">${esc(label)} ${PTT.icon(ico,16)}</div><div class="kpi-value" dir="auto">${esc(value)}</div></article>`).join('')}</div>
+        ${reportTile}
         <div class="p2-workhome-panels">
           <section><h2>${en?'Recent activity':'آخر النشاط'}</h2>
             <ul class="p2-timeline">${state.events.slice(0,4).map((ev)=>`<li><div><strong>${esc(ev.event_type)}</strong><div class="small">${esc(state.employees.find(e=>e.id===ev.actor_id)?.[en?'name_en':'name_ar'] || ev.department || '')}</div></div><time class="small bidi-ltr">${esc(String(ev.created_at||'').slice(0,16))}</time></li>`).join('') || `<li class="small">${en?'No activity shown yet.':'مفيش نشاط ظاهر لسه.'}</li>`}</ul>
