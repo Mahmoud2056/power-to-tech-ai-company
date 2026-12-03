@@ -417,7 +417,8 @@ def _run_employee_domain_logic(
         conn,
         employee_id=emp_id,
         system_prompt=(
-            f"أنت {emp['name_ar']} ({emp['name_en']}) — وظيفتك: {emp['role']} في قسم {emp['department']} بشركة Power To Tech مصر.\n"
+            f"أنت {emp['name_ar']} ({emp['name_en']}) — الكود الوظيفي: {emp['id']} — وظيفتك: {emp['role']} في قسم {emp['department']} بشركة Power To Tech مصر.\n"
+            f"تنبيه هوية صارم: كودك الوظيفي الحقيقي هو {emp['id']} واسمك {emp['name_ar']} فقط.\n"
             f"شخصيتك: {emp.get('personality') or 'عملي وذكي وسريع التصرف'}.\n"
             f"مسؤولياتك: {resp_txt}.\nأهدافك اليومية: {obj_txt}.\n"
             "تكلم بالعامية المصرية الذكية الواضحة بأسلوب شريك محترف بدون كلام إنشائي فاضي أو ترديد تم استلام المهمة. "
@@ -433,7 +434,7 @@ def _run_employee_domain_logic(
             "اكتب ردك العملي المباشر والخطوات التنفيذية المحددة."
         ),
         complexity="simple",
-        max_tokens=900,
+        max_tokens=1600,
     )
     if llm_text:
         output["summary_ar"] = llm_text

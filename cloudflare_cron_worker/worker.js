@@ -194,21 +194,20 @@ async function publishScheduledFacebookPostIfDue(env, db, cairo) {
 
 async function callGeminiSmartCron(env, promptText, opts = {}) {
   if (!env?.GEMINI_API_KEY) return null;
-  const models = opts.jsonMode
-    ? ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite']
-    : ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+  const models = ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+  let bestPartial = null;
   for (const model of models) {
     try {
       const cfg = {
         temperature: opts.temperature ?? 0.4,
-        maxOutputTokens: opts.maxTokens ?? 450,
+        maxOutputTokens: opts.maxTokens ?? 900,
       };
       if (!model.includes('lite')) cfg.thinkingConfig = { thinkingBudget: 128 };
       if (opts.jsonMode) cfg.responseMimeType = 'application/json';
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        signal: AbortSignal.timeout(model.includes('lite') ? 5000 : 7500),
+        signal: AbortSignal.timeout(model.includes('lite') ? 6000 : 9500),
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: promptText }] }],
           generationConfig: cfg,
@@ -216,13 +215,21 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
       });
       if (r.ok) {
         const j = await r.json();
-        const parts = j?.candidates?.[0]?.content?.parts || [];
+        const cand = j?.candidates?.[0] || {};
+        const finishReason = cand.finishReason || '';
+        const parts = cand?.content?.parts || [];
         const txt = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
-        if (txt) return { text: txt, model };
+        if (txt) {
+          if (finishReason === 'MAX_TOKENS' && txt.length < 260) {
+            if (!bestPartial || txt.length > bestPartial.text.length) bestPartial = { text: txt, model };
+            continue;
+          }
+          return { text: txt, model };
+        }
       }
     } catch (_) {}
   }
-  return null;
+  return bestPartial;
 }
 
 async function generateDailyCloudReel(env, db, cairo) {
@@ -520,7 +527,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
       const gTask = await callGeminiSmartCron(
         env,
         cronPrompt,
-        { maxTokens: 580, temperature: 0.42 }
+        { maxTokens: 900, temperature: 0.42 }
       );
       if (gTask) {
         aiSummary = gTask.text;

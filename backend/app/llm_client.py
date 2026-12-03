@@ -47,7 +47,7 @@ def call_live_llm_if_configured(
 
     for model in cascade:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        gen_cfg: dict[str, Any] = {"temperature": 0.45, "maxOutputTokens": max_tokens}
+        gen_cfg: dict[str, Any] = {"temperature": 0.45, "maxOutputTokens": max(max_tokens, 1600)}
         if "lite" not in model:
             gen_cfg["thinkingConfig"] = {"thinkingBudget": 128}
         payload = {
@@ -62,11 +62,13 @@ def call_live_llm_if_configured(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=12) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-            parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            cand = data.get("candidates", [{}])[0]
+            finish_reason = cand.get("finishReason", "")
+            parts = cand.get("content", {}).get("parts", [])
             text = "\n".join(str(p.get("text", "")).strip() for p in parts if not p.get("thought") and p.get("text")).strip()
-            if text:
+            if text and not (finish_reason == "MAX_TOKENS" and len(text) < 280):
                 usage = data.get("usageMetadata", {})
                 tokens = int(usage.get("totalTokenCount", max_tokens))
                 cost = record_token_usage(conn, provider["provider_id"], employee_id, tokens)

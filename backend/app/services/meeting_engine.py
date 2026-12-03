@@ -124,7 +124,7 @@ def _generate_evidence_reply(
         conn,
         employee_id=emp_id,
         system_prompt=(
-            f"أنت {emp['name_ar']} ({emp['name_en']}) — {emp['role']} في Power To Tech مصر.\n"
+            f"أنت {emp['name_ar']} ({emp['name_en']}) — الكود: {emp['id']} — {emp['role']} في Power To Tech مصر.\n"
             f"شخصيتك: {emp.get('personality') or 'عملي وذكي وسريع التصرف'}.\n"
             f"مسؤولياتك: {resp_txt}.\nأهدافك اليومية: {obj_txt}.\n"
             "تكلم بالعامية المصرية الواضحة المباشرة (2 إلى 4 جمل حاسمة بأرقام حقيقية). "
@@ -132,7 +132,7 @@ def _generate_evidence_reply(
         ),
         user_prompt=f"المؤسس قال دلوقتي في اجتماع 13:00: {prompt_ar}{hist_block}\nالحقائق الحية من قاعدة البيانات: {json.dumps(facts, ensure_ascii=False)}",
         complexity="simple",
-        max_tokens=700,
+        max_tokens=1200,
     )
     if llm_text:
         return llm_text

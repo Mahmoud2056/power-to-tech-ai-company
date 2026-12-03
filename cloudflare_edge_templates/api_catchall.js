@@ -440,7 +440,7 @@ const SMART_GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gem
 
 async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
   if (!env || !env.GEMINI_API_KEY) return null;
-  const maxTokens = opts.maxTokens ?? 1000;
+  const maxTokens = opts.maxTokens ?? 1800;
   const temp = opts.temperature ?? 0.45;
   const thinkingBudget = opts.thinkingBudget ?? 128;
   const contents = Array.isArray(opts.history) ? [...opts.history] : [];
@@ -450,6 +450,7 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
     contents.push({ role: 'user', parts: [{ text: String(userPrompt || '') }] });
   }
 
+  let bestPartial = null;
   for (const model of SMART_GEMINI_MODELS) {
     try {
       const generationConfig = { temperature: temp, maxOutputTokens: maxTokens };
@@ -460,7 +461,7 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          signal: AbortSignal.timeout(model.includes('lite') ? 4500 : 7500),
+          signal: AbortSignal.timeout(model.includes('lite') ? 6000 : 9500),
           body: JSON.stringify({
             ...(systemPrompt ? { system_instruction: { parts: [{ text: systemPrompt }] } } : {}),
             contents,
@@ -470,13 +471,21 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
       );
       if (resp.ok) {
         const j = await resp.json();
-        const parts = j?.candidates?.[0]?.content?.parts || [];
+        const cand = j?.candidates?.[0] || {};
+        const finishReason = cand.finishReason || '';
+        const parts = cand?.content?.parts || [];
         const text = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
-        if (text) return { text, model };
+        if (text) {
+          if (finishReason === 'MAX_TOKENS' && text.length < 300) {
+            if (!bestPartial || text.length > bestPartial.text.length) bestPartial = { text, model };
+            continue;
+          }
+          return { text, model };
+        }
       }
     } catch (_) {}
   }
-  return null;
+  return bestPartial;
 }
 
 async function buildCompanyLiveSnapshot(env) {
@@ -527,7 +536,8 @@ async function buildCompanyLiveSnapshot(env) {
 }
 
 function buildEmployeePersonaPrompt(emp, snapshot, modeHint = 'executive') {
-  return `أنت ${emp.name_ar} (${emp.name_en}) — وظيفتك: ${emp.role} في قسم ${emp.department} (مديرك: ${emp.manager_id}) بشركة Power To Tech مصر.
+  return `أنت ${emp.name_ar} (${emp.name_en}) — الكود الوظيفي: ${emp.id} — وظيفتك: ${emp.role} في قسم ${emp.department} (مديرك: ${emp.manager_id}) بشركة Power To Tech مصر.
+تنبيه هوية صارم: كودك الوظيفي الحقيقي هو ${emp.id} واسمك ${emp.name_ar} فقط — لا تستخدم أي كود موظف آخر لنفسك أبداً.
 شخصيتك: ${emp.personality || 'عملي وذكي وسريع التصرف'}.
 مسؤولياتك الأساسية: ${(emp.responsibilities || []).join(' | ')}.
 أهدافك اليومية: ${(emp.daily_objectives || []).join(' | ')}.
@@ -935,7 +945,7 @@ async function buildMeetingReply(env, emp, promptAr, facts, meetingTranscript = 
     env,
     buildEmployeePersonaPrompt(emp, snapshot, 'standup_1300_meeting'),
     `${extraContext ? extraContext + '\n\n' : ''}المؤسس سألك دلوقتي في اجتماع 13:00: ${promptAr}\nحقائق الاجتماع اللحظية: ${JSON.stringify(facts)}\nرد بذكاء عملي مباشر بالعامية المصرية (2–4 جمل حاسمة بأرقام وروابط حقيقية لو لزم).`,
-    { history, maxTokens: 700, temperature: 0.45 }
+    { history, maxTokens: 1200, temperature: 0.45 }
   );
   if (live?.text) return live.text;
   if (emp.id === 'EMP-001') return `يا فندم أنا عمر (CEO). بالأرقام الحقيقية من D1: عندنا ${facts.leads} فرصة مصرية و${facts.demos} عروض ديمو لايف و${facts.followers} متابع حقيقي على Power2Tech، والمحصل الفعلي حالياً 0 ج.م. أولويتنا إغلاق أول 6 عملاء دافعين وتفعيل توكنات Meta وWhatsApp الرسمية.`;
@@ -1600,7 +1610,7 @@ export async function onRequest(context) {
       }
       const { defaultTarget, extraContext } = await executeFounderToolIntent(env, cmd);
       const target = resolveEmployeeFromArabic(cmd, defaultTarget);
-      return jsonRes(await createAndRunTask(env, target, cmd, 'FOUNDER', [], { history, extraContext, modeHint: 'founder_command_direct', maxTokens: 1100 }));
+      return jsonRes(await createAndRunTask(env, target, cmd, 'FOUNDER', [], { history, extraContext, modeHint: 'founder_command_direct', maxTokens: 2048 }));
     }
 
     if (path === 'operations/run-cycle' && method === 'POST') {
@@ -2101,7 +2111,7 @@ export async function onRequest(context) {
             env,
             buildExternalSalesPersonaPrompt(amrEmp, snapshot, 'POWER GROWTH (1,999 ج.م/شهر + 750 تأسيس)'),
             `رسالة عميل حالية على ${channel}: "${item.text.slice(0, 350)}". اكتب رداً طبيعياً ذكياً بالعامية المصرية يراعي المحادثة السابقة إن وجدت.`,
-            { history, maxTokens: 480, temperature: 0.42 }
+            { history, maxTokens: 800, temperature: 0.42 }
           );
           if (gReply?.text && gReply.text.length >= 20) replyAr = gReply.text;
         }
@@ -2213,7 +2223,7 @@ export async function onRequest(context) {
             env,
             buildExternalSalesPersonaPrompt(closerEmp, snapshot, `${pkgTxt} لنشاط (${bizType})`),
             `عميل اسمه "${item.sender_name || 'فندم'}" بعت على واتساب: "${item.text.slice(0, 350)}". اكتب رداً طبيعياً ذكياً بالعامية المصرية يراعي المحادثة السابقة إن وجدت.`,
-            { history, maxTokens: 480, temperature: 0.42 }
+            { history, maxTokens: 800, temperature: 0.42 }
           );
           if (gWa?.text && gWa.text.length >= 20) replyAr = gWa.text;
         }
