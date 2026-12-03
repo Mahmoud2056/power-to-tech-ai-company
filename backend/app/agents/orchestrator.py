@@ -398,24 +398,51 @@ def _run_employee_domain_logic(
         }
         evidence = "Security posture verified: RBAC, HMAC webhook check, tenant isolation, prompt-injection guard, consent gate."
     else:
-        llm_text, llm_meta = call_live_llm_if_configured(
-            conn,
-            employee_id=emp_id,
-            system_prompt=(
-                f"You are {emp['name_ar']} ({emp['name_en']}), {emp['role']} at Power To Tech (Egypt). "
-                "Respond concisely in natural Egyptian Arabic with actionable, strictly truthful operational notes. "
-                "Never invent revenue, customers, or metrics."
-            ),
-            user_prompt=f"Task objective: {task['objective']}. Live DB facts: leads={leads_count}, qualified={qualified_count}, demos={demos_count}, verified_cash={collected} EGP.",
-            complexity="simple",
-        )
         output = {
             "employee": f"{emp['name_ar']} ({emp['role']})",
-            "summary_ar": llm_text or f"تم استلام وتنفيذ المهمة بنجاح ضمن قسم {emp['department']} على العامل الخفيف {emp['worker_group']}: {task['objective']}",
-            "llm_mode": llm_meta.get("mode", "deterministic_local"),
+            "summary_ar": f"تم استلام وتنفيذ المهمة بنجاح ضمن قسم {emp['department']} على العامل الخفيف {emp['worker_group']}: {task['objective']}",
+            "llm_mode": "deterministic_local",
             "status": "completed",
         }
-        evidence = f"Executed via {emp['worker_group']} by {emp_id} ({llm_meta.get('mode', 'deterministic_local')}) with verified state logging."
+        evidence = f"Executed via {emp['worker_group']} by {emp_id} (deterministic_local) with verified state logging."
+
+    # Enrich ALL 33 employees with unified Gemini 4 smart cascade + full persona & live DB snapshot when GEMINI_API_KEY is configured
+    top_leads_rows = conn.execute("SELECT business_name, industry, city, source_url FROM leads ORDER BY created_at DESC LIMIT 4").fetchall()
+    top_demos_rows = conn.execute("SELECT id, business_name, industry FROM demos ORDER BY created_at DESC LIMIT 3").fetchall()
+    top_leads_txt = " ; ".join(f"{r[0]} ({r[1]}, {r[2]})" for r in top_leads_rows) or "لا يوجد بعد"
+    top_demos_txt = " ; ".join(f"{r[0]}:{r[1]}" for r in top_demos_rows) or "لا يوجد بعد"
+    resp_txt = " | ".join(emp.get("responsibilities") or [])
+    obj_txt = " | ".join(emp.get("daily_objectives") or [])
+    llm_text, llm_meta = call_live_llm_if_configured(
+        conn,
+        employee_id=emp_id,
+        system_prompt=(
+            f"أنت {emp['name_ar']} ({emp['name_en']}) — وظيفتك: {emp['role']} في قسم {emp['department']} بشركة Power To Tech مصر.\n"
+            f"شخصيتك: {emp.get('personality') or 'عملي وذكي وسريع التصرف'}.\n"
+            f"مسؤولياتك: {resp_txt}.\nأهدافك اليومية: {obj_txt}.\n"
+            "تكلم بالعامية المصرية الذكية الواضحة بأسلوب شريك محترف بدون كلام إنشائي فاضي أو ترديد تم استلام المهمة. "
+            "اعتمد حصراً على البيانات الحقيقية المرفقة وممنوع اختلاق أي إيرادات أو عملاء."
+        ),
+        user_prompt=(
+            f"المهمة المطلوبة: {task['objective']}\n"
+            f"الحقائق الحية من قاعدة البيانات: leads={leads_count} (top: {top_leads_txt}), qualified={qualified_count}, "
+            f"demos={demos_count} (top: {top_demos_txt}), competitors={comp_count}, partners={partners_count}, "
+            f"pending_outreach={pending_outreach}, verified_cash={collected:.2f} EGP.\n"
+            f"الباقات الرسمية: 1,299 و1,999 و2,999 ج.م/شهر + 750 تأسيس.\n"
+            f"المرجع المبدئي لدورك: {output.get('summary_ar', '')}\n"
+            "اكتب ردك العملي المباشر والخطوات التنفيذية المحددة."
+        ),
+        complexity="simple",
+        max_tokens=900,
+    )
+    if llm_text:
+        output["summary_ar"] = llm_text
+        output["llm_mode"] = llm_meta.get("mode", "gemini_live")
+        if llm_meta.get("model"):
+            output["llm_model"] = llm_meta["model"]
+        evidence = f"{evidence} | live_ai={llm_meta.get('model') or llm_meta.get('mode')}"
+    elif "llm_mode" in output and llm_meta.get("mode"):
+        output["llm_mode"] = llm_meta["mode"]
     return output, evidence
 
 

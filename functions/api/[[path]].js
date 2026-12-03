@@ -549,6 +549,22 @@ function buildEmployeePersonaPrompt(emp, snapshot, modeHint = 'executive') {
 - ممنوع تماماً اختلاق إيرادات أو عملاء وهميين أو أرباح مضمونة.`;
 }
 
+function buildExternalSalesPersonaPrompt(emp, snapshot, pkgHint = '') {
+  return `أنت ${emp.name_ar} (${emp.name_en}) — وظيفتك: ${emp.role} في شركة Power To Tech مصر.
+شخصيتك: ${emp.personality || 'لبيق وذكي ومقنع وبسيط بدون إلحاح'}.
+مسؤولياتك: ${(emp.responsibilities || []).join(' | ')}.
+الباقات الرسمية المعتمدة فقط: ${snapshot.packages_official}.
+الموقع الرسمي والـ 7 أدوات المجانية: ${snapshot.website_and_free_tools}.
+أمثلة نماذج ديمو عامة جاهزة على الموقع: ${snapshot.top_demos.slice(0, 3).join(' ; ') || 'متاحة عند الطلب'}.
+${pkgHint ? `الأنسب مبدئياً لنشاط العميل: ${pkgHint}.` : ''}
+
+قواعد الرد الإجبارية للعملاء الخارجيين:
+- اذكر بوضوح ولباقة إنك مساعد مبيعات بالذكاء الاصطناعي في Power To Tech.
+- اتكلم باللهجة المصرية المحترمة الواضحة والودودة (2 إلى 4 جمل مركزة وذكية، وتابع سياق الرسائل السابقة لو موجود).
+- ممنوع ذكر أي أرقام داخلية عن أرباح الشركة أو عوائقها التقنية أو بيانات عملاء آخرين.
+- ممنوع اختراع أي خصم أو باقة غير الأسعار الرسمية، واعرض تجهيز ديمو مجاني باسم مشروع العميل على يد سلمى أو تجربة الـ 7 أدوات المجانية.`;
+}
+
 async function executeOsmDiscovery(env, category = 'cafe', city = 'Cairo', limit = 5) {
   const db = env && env.DB;
   const now = nowCairo();
@@ -730,6 +746,56 @@ async function generateAndSaveCloudReel(env, topic, notifyTg = true) {
   return { id: reelId, live_url: liveUrl, ...reelData, created_at: now };
 }
 
+async function executeFounderToolIntent(env, text) {
+  const db = env && env.DB;
+  let extraContext = '';
+  let defaultTarget = 'EMP-001';
+
+  if (/(ابحث|هات|دور|استخرج|عايز|شوف).*(مطاعم|مطعم|كافيه|عياد|صيدل|محلات|ملابس|شركات|فندق|فرص)|(مطاعم|كافيهات|عيادات|محلات)\s+في/i.test(text)) {
+    defaultTarget = 'EMP-004';
+    const catMap = [
+      [/مطعم|مطاعم/, 'restaurant'], [/كافيه|قهوة/, 'cafe'], [/عياد|دكتور|طب/, 'clinic'],
+      [/صيدل/, 'pharmacy'], [/ملابس|براند|فاشون/, 'clothes'], [/فندق|فنادق/, 'hotel'],
+    ];
+    const cityMap = [
+      [/الزمالك/, 'Zamalek, Cairo'], [/المعادي/, 'Maadi, Cairo'], [/مدينة نصر/, 'Nasr City, Cairo'],
+      [/التجمع|القاهرة الجديدة/, 'New Cairo'], [/الجيزة|الدقي|المهندسين/, 'Giza'], [/الإسكندرية|اسكندرية/, 'Alexandria'],
+    ];
+    const cat = (catMap.find(([re]) => re.test(text)) || [null, 'cafe'])[1];
+    const city = (cityMap.find(([re]) => re.test(text)) || [null, 'Cairo'])[1];
+    const osmRes = await executeOsmDiscovery(env, cat, city, 5);
+    if (osmRes.ok && osmRes.opportunities.length) {
+      const listTxt = osmRes.opportunities.map((o, i) => `${i + 1}. ${o.business_name} (${o.address_text.slice(0, 70)}) — الرابط الموثق: ${o.source_url}`).join('\n');
+      extraContext = `[نتائج أداة البحث الحقيقية المنفذة الآن من OpenStreetMap (${cat} in ${city})]: تم العثور على ${osmRes.opportunities.length} مشروع حقيقي وحفظ ${osmRes.newly_created_in_d1} فرصة جديدة في D1:\n${listTxt}\nاعرضهم للمؤسس بروابطهم الحقيقية وقدّم خطوة البيع التالية فوراً.`;
+    }
+  } else if (/(اعمل|جهز|ابني|وريني).*(ديمو|نموذج|عرض)/i.test(text)) {
+    defaultTarget = 'EMP-015';
+    const allLeads = await getAllLeads(env);
+    const matchedLead = allLeads.find((l) => text.includes(l.business_name)) || allLeads[0];
+    if (matchedLead) {
+      const demoRes = await executePrivateDemoFactory(env, matchedLead);
+      const fullUrl = `https://power-to-tech-ai-company.pages.dev${demoRes.demo.html_path}`;
+      extraContext = `[تم تشغيل مصنع الديمو بـ 5 وكلاء بالفعل الآن!]: تم إنشاء الديمو الخاص ${demoRes.demo.id} لمشروع "${matchedLead.business_name}" على الرابط الموثق:\n${fullUrl}\nأرسل هذا الرابط للمؤسس فوراً واشرح له كيفية استخدامه لقفل العميل.`;
+    }
+  } else if (/(جدول|حضر|جهز).*(بوست|منشور)/i.test(text) && db) {
+    defaultTarget = 'EMP-012';
+    const postDraft = await callGeminiSmart(
+      env,
+      'أنت نور (EMP-009) وجنى (EMP-012) في Power To Tech مصر. اكتب منشور فيسبوك مصري جذاب ومباشر بالعامية المصرية يدعو أصحاب المشاريع لتجربة الـ 7 أدوات المجانية على https://power-to-tech-ai-company.pages.dev/ بدون أي أرقام وهمية.',
+      `اكتب البوست المطلوب بناءً على طلب المؤسس: ${text}`,
+      { maxTokens: 450, temperature: 0.65 }
+    );
+    if (postDraft?.text) {
+      const pubId = uid('PUB');
+      const nowP = nowCairo();
+      await db.prepare('INSERT INTO social_publications (id, content_id, platform, post_type, message_ar, media_url, status, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(pubId, null, 'facebook', 'text', postDraft.text, '', 'approved_scheduled', `tg_${pubId}`, nowP).run();
+      extraContext = `[تم إنشاء وجدولة بوست فيسبوك حقيقي الآن في D1 (${pubId}) للنشر التلقائي الساعة 12:00 القاهرة!]:\nالنص المجدول:\n${postDraft.text}`;
+    }
+  }
+  return { defaultTarget, extraContext };
+}
+
 async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', deps = [], opts = {}) {
   const employees = await getEmployeesMerged(env);
   const emp = employees.find((e) => e.id === empId) || employees[0];
@@ -852,13 +918,24 @@ function buildProjections(body) {
   return { scenario, assumptions: { arpc_egp: arpc, variable_cost_per_customer_egp: varCost, contribution_margin_pct: Math.round((contrib / arpc) * 10000) / 100, effective_monthly_churn_pct: Math.round(churn * 10000) / 100, effective_cac_egp: cac, cac_payback_months: Math.round((cac / contrib) * 100) / 100, estimated_ltv_egp: ltv, ltv_to_cac_ratio: cac > 0 ? Math.round((ltv / cac) * 100) / 100 : 0, founder_labor_monthly_egp: founderLabor }, cohorts };
 }
 
-async function buildMeetingReply(env, emp, promptAr, facts) {
+async function buildMeetingReply(env, emp, promptAr, facts, meetingTranscript = [], extraContext = '') {
   const snapshot = await buildCompanyLiveSnapshot(env);
+  const history = [];
+  for (const tr of (meetingTranscript || []).slice(-6)) {
+    if (!tr?.text_ar) continue;
+    if (tr.speaker_id === 'FOUNDER') {
+      history.push({ role: 'user', parts: [{ text: String(tr.text_ar).slice(0, 350) }] });
+    } else if (tr.speaker_id === emp.id) {
+      history.push({ role: 'model', parts: [{ text: String(tr.text_ar).slice(0, 450) }] });
+    } else {
+      history.push({ role: 'user', parts: [{ text: `[مداخلة ${tr.speaker_name_ar}]: ${String(tr.text_ar).slice(0, 320)}` }] });
+    }
+  }
   const live = await callGeminiSmart(
     env,
     buildEmployeePersonaPrompt(emp, snapshot, 'standup_1300_meeting'),
-    `المؤسس سألك دلوقتي في اجتماع 13:00: ${promptAr}\nحقائق الاجتماع اللحظية: ${JSON.stringify(facts)}\nرد بذكاء واختصار (2–4 جمل بالعامية المصرية المباشرة).`,
-    { maxTokens: 520, temperature: 0.45 }
+    `${extraContext ? extraContext + '\n\n' : ''}المؤسس سألك دلوقتي في اجتماع 13:00: ${promptAr}\nحقائق الاجتماع اللحظية: ${JSON.stringify(facts)}\nرد بذكاء عملي مباشر بالعامية المصرية (2–4 جمل حاسمة بأرقام وروابط حقيقية لو لزم).`,
+    { history, maxTokens: 700, temperature: 0.45 }
   );
   if (live?.text) return live.text;
   if (emp.id === 'EMP-001') return `يا فندم أنا عمر (CEO). بالأرقام الحقيقية من D1: عندنا ${facts.leads} فرصة مصرية و${facts.demos} عروض ديمو لايف و${facts.followers} متابع حقيقي على Power2Tech، والمحصل الفعلي حالياً 0 ج.م. أولويتنا إغلاق أول 6 عملاء دافعين وتفعيل توكنات Meta وWhatsApp الرسمية.`;
@@ -1370,11 +1447,13 @@ export async function onRequest(context) {
       const tasksCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first())?.cnt || 0) : 0;
       const facts = { leads: leads.length, demos: demos.length, followers: ag.kpis.current_followers, net_new: ag.kpis.net_new_followers, experiments: ag.experiments.length, cron_runs: cronCnt, tasks_done: tasksCnt };
 
+      const toolPlan = await executeFounderToolIntent(env, msgAr);
+      const priorTranscript = [...mtg.transcript];
       mtg.transcript.push({ turn_id: uid('TRN'), speaker_id: 'FOUNDER', speaker_name_ar: 'المؤسس (محمود)', speaker_role: 'Founder & Chairman', text_ar: msgAr, audio_url: null, timestamp: nowCairo() });
 
       const responderIds = [primaryId];
-      if (b.enable_debate !== false && /(حملة|حمله|متابعين|استراتيجية|أسعار|عملاء|فيديو)/.test(msgAr)) {
-        for (const extra of ['EMP-008', 'EMP-027', 'EMP-029', 'EMP-001']) {
+      if (b.enable_debate !== false && /(حملة|حمله|متابعين|استراتيجية|أسعار|عملاء|فيديو|خطة|ديمو|تواصل)/.test(msgAr)) {
+        for (const extra of ['EMP-008', 'EMP-032', 'EMP-033', 'EMP-027', 'EMP-029', 'EMP-001']) {
           if (!responderIds.includes(extra) && responderIds.length < 4) responderIds.push(extra);
         }
       }
@@ -1382,7 +1461,7 @@ export async function onRequest(context) {
       const newReplies = [];
       for (const rid of responderIds) {
         const emp = employees.find((e) => e.id === rid) || employees[0];
-        const replyTxt = await buildMeetingReply(env, emp, msgAr, facts);
+        const replyTxt = await buildMeetingReply(env, emp, msgAr, facts, [...priorTranscript, ...newReplies], rid === primaryId ? toolPlan.extraContext : '');
         const turn = { turn_id: uid('TRN'), speaker_id: rid, speaker_name_ar: emp.name_ar, speaker_role: emp.role, text_ar: replyTxt, audio_url: null, voice_profile: VOICE_PROFILES[rid] || { gemini_voice: 'Charon', pitch: 1.0, rate: 1.0 }, timestamp: nowCairo() };
         mtg.transcript.push(turn);
         newReplies.push(turn);
@@ -1508,8 +1587,20 @@ export async function onRequest(context) {
       const b = await request.json();
       const cmd = String(b.command_ar || '');
       if (hasInjection(cmd)) return jsonRes({ detail: 'Reem (EMP-029) blocked prompt injection attempt.' }, 403);
-      const target = resolveEmployeeFromArabic(cmd, 'EMP-001');
-      return jsonRes(await createAndRunTask(env, target, cmd, 'FOUNDER'));
+      let history = [];
+      if (db) {
+        const prevTasks = (await db.prepare("SELECT objective, output_json FROM tasks WHERE requester_employee_id IN ('FOUNDER', 'FOUNDER_TELEGRAM') ORDER BY created_at DESC LIMIT 6").all().catch(() => ({ results: [] }))).results || [];
+        for (const pt of prevTasks.reverse()) {
+          if (pt.objective) history.push({ role: 'user', parts: [{ text: String(pt.objective).slice(0, 320) }] });
+          try {
+            const parsedOut = pt.output_json ? JSON.parse(pt.output_json) : null;
+            if (parsedOut?.summary_ar) history.push({ role: 'model', parts: [{ text: String(parsedOut.summary_ar).slice(0, 450) }] });
+          } catch (_) {}
+        }
+      }
+      const { defaultTarget, extraContext } = await executeFounderToolIntent(env, cmd);
+      const target = resolveEmployeeFromArabic(cmd, defaultTarget);
+      return jsonRes(await createAndRunTask(env, target, cmd, 'FOUNDER', [], { history, extraContext, modeHint: 'founder_command_direct', maxTokens: 1100 }));
     }
 
     if (path === 'operations/run-cycle' && method === 'POST') {
@@ -1984,19 +2075,33 @@ export async function onRequest(context) {
         }
       }
       const handled = [];
+      const snapshot = await buildCompanyLiveSnapshot(env);
+      const employees = await getEmployeesMerged(env);
+      const amrEmp = employees.find((e) => e.id === 'EMP-032') || employees[0];
+      if (db) {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS multichannel_conversations (id TEXT PRIMARY KEY, channel TEXT NOT NULL, sender_id TEXT NOT NULL, message_text TEXT NOT NULL, reply_text TEXT NOT NULL, assigned_employee_id TEXT NOT NULL, lead_id TEXT, ai_disclosed INTEGER NOT NULL DEFAULT 1, delivery_status TEXT NOT NULL, created_at TEXT NOT NULL)`).run();
+      }
       for (const item of incoming) {
         if (controls.emergency_stop || !controls.external_communication) { handled.push({ status: 'blocked_by_control' }); continue; }
         if (/(stop|unsubscribe|إلغاء|الغاء|توقف|مش مهتم)/i.test(item.text)) {
           handled.push({ status: 'opted_out', channel, reply_ar: 'تم تسجيل طلبك بإيقاف الرسائل فوراً بكل احترام.' });
           continue;
         }
+        let history = [];
+        if (db) {
+          const prevRows = (await db.prepare('SELECT message_text, reply_text FROM multichannel_conversations WHERE channel = ? AND sender_id = ? ORDER BY created_at DESC LIMIT 4').bind(channel, item.sender_id).all().catch(() => ({ results: [] }))).results || [];
+          for (const r of prevRows.reverse()) {
+            history.push({ role: 'user', parts: [{ text: String(r.message_text || '').slice(0, 300) }] });
+            history.push({ role: 'model', parts: [{ text: String(r.reply_text || '').slice(0, 350) }] });
+          }
+        }
         let replyAr = `أهلاً بحضرتك في Power To Tech — معاك عمرو (مساعد مبيعات بالذكاء الاصطناعي). يسعدنا نساعد مشروعك بباقة POWER GROWTH (1,999 ج.م/شهر + 750 تأسيس) أو نجهزلك ديمو مجاني!`;
         if (env?.GEMINI_API_KEY && !hasInjection(item.text)) {
           const gReply = await callGeminiSmart(
             env,
-            'أنت عمرو (EMP-032 مساعد مبيعات ذكي في Power To Tech مصر). اذكر بوضوح إنك مساعد ذكاء اصطناعي واقترح فقط الباقات الرسمية (1,299 أو 1,999 أو 2,999 ج.م/شهر + 750 تأسيس) بدون أي وعود وهمية.',
-            `رسالة عميل على ${channel}: "${item.text.slice(0, 300)}". اكتب رداً طبيعياً محترماً باللهجة المصرية (جملتين أو 3) واعرض ديمو مجاني من سلمى.`,
-            { maxTokens: 320, temperature: 0.4 }
+            buildExternalSalesPersonaPrompt(amrEmp, snapshot, 'POWER GROWTH (1,999 ج.م/شهر + 750 تأسيس)'),
+            `رسالة عميل حالية على ${channel}: "${item.text.slice(0, 350)}". اكتب رداً طبيعياً ذكياً بالعامية المصرية يراعي المحادثة السابقة إن وجدت.`,
+            { history, maxTokens: 480, temperature: 0.42 }
           );
           if (gReply?.text && gReply.text.length >= 20) replyAr = gReply.text;
         }
@@ -2004,7 +2109,6 @@ export async function onRequest(context) {
         const convId = uid('MCC');
         const leadId = uid('LEAD');
         if (db) {
-          await db.prepare(`CREATE TABLE IF NOT EXISTS multichannel_conversations (id TEXT PRIMARY KEY, channel TEXT NOT NULL, sender_id TEXT NOT NULL, message_text TEXT NOT NULL, reply_text TEXT NOT NULL, assigned_employee_id TEXT NOT NULL, lead_id TEXT, ai_disclosed INTEGER NOT NULL DEFAULT 1, delivery_status TEXT NOT NULL, created_at TEXT NOT NULL)`).run();
           await db.prepare('INSERT INTO leads_runtime (id, data_json, created_at) VALUES (?, ?, ?)').bind(leadId, JSON.stringify({ id: leadId, business_name: `${channel} ${item.sender_id.slice(-4)}`, industry: 'Egyptian SMB', city: 'Egypt', source_engine: `Inbound ${channel}`, source_url: '', contact_channel: channel, contact_value: item.sender_id, consent_status: 'inbound_inquiry', qualification_score: 82, stage: 'Qualified', assigned_closer_id: 'EMP-032', created_at: now }), now).run();
           await db.prepare('INSERT INTO multichannel_conversations (id, channel, sender_id, message_text, reply_text, assigned_employee_id, lead_id, ai_disclosed, delivery_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)').bind(convId, channel, item.sender_id, item.text, replyAr, 'EMP-032', leadId, 'recorded_outbound_requires_pages_messaging_scope', now).run();
         }
@@ -2078,6 +2182,8 @@ export async function onRequest(context) {
       }
 
       const handled = [];
+      const snapshot = await buildCompanyLiveSnapshot(env);
+      const employees = await getEmployeesMerged(env);
       for (const item of incoming) {
         if (controls.emergency_stop || !controls.external_communication) { handled.push({ status: 'blocked_by_control' }); continue; }
         const low = item.text.toLowerCase();
@@ -2091,14 +2197,23 @@ export async function onRequest(context) {
         const pkgTxt = pkgId === 'pkg_power_sales' ? 'POWER SALES (2,999 ج.م/شهر + 750 تأسيس)' : 'POWER GROWTH (1,999 ج.م/شهر + 750 تأسيس)';
         const cnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM whatsapp_conversations').first())?.cnt || 0) : handled.length;
         const closerId = cnt % 2 === 0 ? 'EMP-016' : 'EMP-017';
-        const closerName = closerId === 'EMP-016' ? 'أحمد' : 'رنا';
+        const closerEmp = employees.find((e) => e.id === closerId) || employees[0];
+        const closerName = closerEmp?.name_ar || (closerId === 'EMP-016' ? 'أحمد' : 'رنا');
+        let history = [];
+        if (db) {
+          const prevWa = (await db.prepare('SELECT message_text, reply_text FROM whatsapp_conversations WHERE wa_id = ? ORDER BY created_at DESC LIMIT 4').bind(item.wa_id).all().catch(() => ({ results: [] }))).results || [];
+          for (const r of prevWa.reverse()) {
+            history.push({ role: 'user', parts: [{ text: String(r.message_text || '').slice(0, 300) }] });
+            history.push({ role: 'model', parts: [{ text: String(r.reply_text || '').slice(0, 350) }] });
+          }
+        }
         let replyAr = `أهلاً بحضرتك يا ${item.sender_name || 'فندم'} في Power To Tech — معاك ${closerName} (مساعد مبيعات بالذكاء الاصطناعي). أنسب باقة لنشاطك (${bizType}) هي ${pkgTxt}. تحب سلمى تجهزلك ديمو مجاني باسم مشروعك؟`;
         if (env?.GEMINI_API_KEY && !hasInjection(item.text)) {
           const gWa = await callGeminiSmart(
             env,
-            `أنت ${closerName} (مساعد مبيعات بالذكاء الاصطناعي في Power To Tech مصر). اذكر بوضوح إنك مساعد AI واقترح فقط الباقة الرسمية المناسبة ${pkgTxt} بدون اختراع أي سعر أو خصم.`,
-            `عميل اسمه "${item.sender_name || 'فندم'}" بعت على واتساب: "${item.text.slice(0, 300)}". اكتب رداً طبيعياً محترماً باللهجة المصرية (2-3 جمل) واعرض ديمو مجاني من سلمى.`,
-            { maxTokens: 320, temperature: 0.4 }
+            buildExternalSalesPersonaPrompt(closerEmp, snapshot, `${pkgTxt} لنشاط (${bizType})`),
+            `عميل اسمه "${item.sender_name || 'فندم'}" بعت على واتساب: "${item.text.slice(0, 350)}". اكتب رداً طبيعياً ذكياً بالعامية المصرية يراعي المحادثة السابقة إن وجدت.`,
+            { history, maxTokens: 480, temperature: 0.42 }
           );
           if (gWa?.text && gWa.text.length >= 20) replyAr = gWa.text;
         }
@@ -2252,52 +2367,8 @@ export async function onRequest(context) {
           }
         }
 
-        // Real Autonomous Tool Execution when Founder asks for leads, demos, or scheduled posts on Telegram!
-        let extraContext = '';
-        let defaultTarget = 'EMP-001';
-
-        if (/(ابحث|هات|دور|استخرج|عايز|شوف).*(مطاعم|مطعم|كافيه|عياد|صيدل|محلات|ملابس|شركات|فندق|فرص)|(مطاعم|كافيهات|عيادات|محلات)\s+في/i.test(text)) {
-          defaultTarget = 'EMP-004';
-          const catMap = [
-            [/مطعم|مطاعم/, 'restaurant'], [/كافيه|قهوة/, 'cafe'], [/عياد|دكتور|طب/, 'clinic'],
-            [/صيدل/, 'pharmacy'], [/ملابس|براند|فاشون/, 'clothes'], [/فندق|فنادق/, 'hotel'],
-          ];
-          const cityMap = [
-            [/الزمالك/, 'Zamalek, Cairo'], [/المعادي/, 'Maadi, Cairo'], [/مدينة نصر/, 'Nasr City, Cairo'],
-            [/التجمع|القاهرة الجديدة/, 'New Cairo'], [/الجيزة|الدقي|المهندسين/, 'Giza'], [/الإسكندرية|اسكندرية/, 'Alexandria'],
-          ];
-          const cat = (catMap.find(([re]) => re.test(text)) || [null, 'cafe'])[1];
-          const city = (cityMap.find(([re]) => re.test(text)) || [null, 'Cairo'])[1];
-          const osmRes = await executeOsmDiscovery(env, cat, city, 5);
-          if (osmRes.ok && osmRes.opportunities.length) {
-            const listTxt = osmRes.opportunities.map((o, i) => `${i + 1}. ${o.business_name} (${o.address_text.slice(0, 70)}) — الرابط الموثق: ${o.source_url}`).join('\n');
-            extraContext = `[نتائج أداة البحث الحقيقية المنفذة الآن من OpenStreetMap (${cat} in ${city})]: تم العثور على ${osmRes.opportunities.length} مشروع حقيقي وحفظ ${osmRes.newly_created_in_d1} فرصة جديدة في D1:\n${listTxt}\nاعرضهم للمؤسس بروابطهم الحقيقية وقدّم خطوة البيع التالية فوراً.`;
-          }
-        } else if (/(اعمل|جهز|ابني|وريني).*(ديمو|نموذج|عرض)/i.test(text)) {
-          defaultTarget = 'EMP-015';
-          const allLeads = await getAllLeads(env);
-          const matchedLead = allLeads.find((l) => text.includes(l.business_name)) || allLeads[0];
-          if (matchedLead) {
-            const demoRes = await executePrivateDemoFactory(env, matchedLead);
-            const fullUrl = `https://power-to-tech-ai-company.pages.dev${demoRes.demo.html_path}`;
-            extraContext = `[تم تشغيل مصنع الديمو بـ 5 وكلاء بالفعل الآن!]: تم إنشاء الديمو الخاص ${demoRes.demo.id} لمشروع "${matchedLead.business_name}" على الرابط الموثق:\n${fullUrl}\nأرسل هذا الرابط للمؤسس فوراً واشرح له كيفية استخدامه لقفل العميل.`;
-          }
-        } else if (/(جدول|حضر|جهز).*(بوست|منشور)/i.test(text) && env?.DB) {
-          defaultTarget = 'EMP-012';
-          const postDraft = await callGeminiSmart(
-            env,
-            'أنت نور (EMP-009) وجنى (EMP-012) في Power To Tech مصر. اكتب منشور فيسبوك مصري جذاب ومباشر بالعامية المصرية يدعو أصحاب المشاريع لتجربة الـ 7 أدوات المجانية على https://power-to-tech-ai-company.pages.dev/ بدون أي أرقام وهمية.',
-            `اكتب البوست المطلوب بناءً على طلب المؤسس: ${text}`,
-            { maxTokens: 450, temperature: 0.65 }
-          );
-          if (postDraft?.text) {
-            const pubId = uid('PUB');
-            const nowP = nowCairo();
-            await db.prepare('INSERT INTO social_publications (id, content_id, platform, post_type, message_ar, media_url, status, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-              .bind(pubId, null, 'facebook', 'text', postDraft.text, '', 'approved_scheduled', `tg_${pubId}`, nowP).run();
-            extraContext = `[تم إنشاء وجدولة بوست فيسبوك حقيقي الآن في D1 (${pubId}) للنشر التلقائي الساعة 12:00 القاهرة!]:\nالنص المجدول:\n${postDraft.text}`;
-          }
-        }
+        // Real Autonomous Tool Execution via shared Founder tool handler (OSM, Demo Factory, FB Scheduler)
+        const { defaultTarget, extraContext } = await executeFounderToolIntent(env, text);
 
         const target = resolveEmployeeFromArabic(text || 'يا عمر، اديني ملخص اليوم', defaultTarget);
         const done = await createAndRunTask(

@@ -106,20 +106,33 @@ def _generate_evidence_reply(
     emp_id: str,
     prompt_ar: str,
     facts: dict[str, Any],
+    transcript_history: list[dict[str, Any]] | None = None,
 ) -> str:
     emp = get_employee(conn, emp_id) or {"name_ar": emp_id, "name_en": emp_id, "role": "AI Employee"}
+    resp_txt = " | ".join(emp.get("responsibilities") or [])
+    obj_txt = " | ".join(emp.get("daily_objectives") or [])
+    hist_lines = []
+    for turn in (transcript_history or [])[-6:]:
+        speaker = turn.get("speaker_name_ar") or turn.get("speaker_id") or "عضو"
+        txt = str(turn.get("text_ar") or "").strip()[:300]
+        if txt:
+            hist_lines.append(f"- {speaker}: {txt}")
+    hist_block = ("\nسياق آخر مداخلات في الاجتماع:\n" + "\n".join(hist_lines)) if hist_lines else ""
 
-    # Try live Gemini first when configured, grounded strictly in real DB facts
+    # Try live Gemini first when configured, grounded strictly in real DB facts + persona + transcript
     llm_text, _ = call_live_llm_if_configured(
         conn,
         employee_id=emp_id,
         system_prompt=(
-            f"You are {emp['name_ar']} ({emp['name_en']}), {emp['role']} at Power To Tech Egypt. "
-            "Speak naturally in crisp Egyptian Arabic (2-4 sentences). "
-            "Use ONLY the real verified metrics provided. NEVER fabricate sales, revenue, followers, or work."
+            f"أنت {emp['name_ar']} ({emp['name_en']}) — {emp['role']} في Power To Tech مصر.\n"
+            f"شخصيتك: {emp.get('personality') or 'عملي وذكي وسريع التصرف'}.\n"
+            f"مسؤولياتك: {resp_txt}.\nأهدافك اليومية: {obj_txt}.\n"
+            "تكلم بالعامية المصرية الواضحة المباشرة (2 إلى 4 جمل حاسمة بأرقام حقيقية). "
+            "ممنوع اختلاق أي مبيعات أو إيرادات أو متابعين أو تنفيذ وهمي."
         ),
-        user_prompt=f"Founder said in 13:00 meeting: {prompt_ar}\nVerified DB facts: {json.dumps(facts, ensure_ascii=False)}",
+        user_prompt=f"المؤسس قال دلوقتي في اجتماع 13:00: {prompt_ar}{hist_block}\nالحقائق الحية من قاعدة البيانات: {json.dumps(facts, ensure_ascii=False)}",
         complexity="simple",
+        max_tokens=700,
     )
     if llm_text:
         return llm_text
@@ -460,15 +473,19 @@ def speak_in_meeting(
 
     # Constructive multi-employee discussion (bounded to <= 4 speakers to control AI costs!)
     responder_ids = [primary_emp]
-    if enable_debate and any(k in message_ar for k in ("حملة", "حمله", "استراتيجية", "متابعين", "أسعار", "عملاء", "فيديو")):
-        for extra in ("EMP-008", "EMP-027", "EMP-029", "EMP-001"):
+    if enable_debate and any(k in message_ar for k in ("حملة", "حمله", "استراتيجية", "متابعين", "أسعار", "عملاء", "فيديو", "تواصل", "واتساب", "ماسنجر", "انستجرام", "مجتمع", "شراكات")):
+        debate_pool = ("EMP-032", "EMP-033", "EMP-013", "EMP-001") if any(k in message_ar for k in ("تواصل", "واتساب", "ماسنجر", "انستجرام", "مجتمع", "شراكات")) else ("EMP-008", "EMP-027", "EMP-029", "EMP-001")
+        for extra in debate_pool:
             if extra not in responder_ids and len(responder_ids) < 4:
                 responder_ids.append(extra)
 
+    prior_turns = list(transcript[:-1])[-6:]
     new_replies = []
     for rid in responder_ids:
         emp = get_employee(conn, rid) or {"name_ar": rid, "role": "AI Employee"}
-        reply_text = _generate_evidence_reply(conn, rid, message_ar, facts)
+        reply_text = _generate_evidence_reply(
+            conn, rid, message_ar, facts, transcript_history=prior_turns + new_replies[-2:]
+        )
         turn = {
             "turn_id": f"TRN-{uuid.uuid4().hex[:6].upper()}",
             "speaker_id": rid,

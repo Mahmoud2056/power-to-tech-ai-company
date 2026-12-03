@@ -33,6 +33,42 @@ const ROTATION_33 = [
   'EMP-024','EMP-025','EMP-026','EMP-027','EMP-028','EMP-029','EMP-030',
 ];
 
+const EMPLOYEE_ROLES_33 = {
+  'EMP-001': ['عمر', 'الرئيس التنفيذي (CEO) — قيادة الشركة اليومية، توزيع المهام، ومتابعة المبيعات والانضباط المالي'],
+  'EMP-002': ['زياد', 'المدير التقني (CTO) — استقرار أنظمة AI، أتمتة Cloudflare/FastAPI، وجودة الحلول للعملاء'],
+  'EMP-003': ['سيف', 'مدير النمو (Growth Director) — قيادة فريق الصيد والنمو العضوي وتحقيق هدف 6 عملاء شهرياً'],
+  'EMP-004': ['يوسف', 'صائد نية الشراء (Intent Hunter) — رصد أصحاب المشاريع الباحثين عن حلول مبيعات في مصر'],
+  'EMP-005': ['كريم', 'باحث الفرص (Lead Hunter) — استخراج فرص حقيقية موثقة بروابط OpenStreetMap في القاهرة والجيزة'],
+  'EMP-006': ['مريم', 'محللة السوق والتسعير — تحليل المنافسين المصريين وتسعير باقات 1,299 و1,999 و2,999 + 750 ج.م'],
+  'EMP-007': ['آدم', 'محلل الأعمال — تقييم جاهزية كل عميل وتخصيص الحل الأنسب لمطعم أو كافيه أو براند أو عيادة'],
+  'EMP-008': ['ليلى', 'مديرة التسويق — خطة المحتوى اليومي وجذب أصحاب المشاريع بالـ 7 أدوات المجانية'],
+  'EMP-009': ['نور', 'كاتبة المحتوى والسكريبتات — صياغة بوستات فيسبوك وسكريبتات ريلز مصرية عالية الإقناع'],
+  'EMP-010': ['يارا', 'مصممة الجرافيك والإبداع — توجيه الهوية البصرية 2028 والصور الاحترافية للمحتوى والديموهات'],
+  'EMP-011': ['فارس', 'منتج فيديو AI — إخراج ريلز 1080x1920 30fps سحابية متزامنة بصوت Gemini البشري'],
+  'EMP-012': ['جنى', 'مديرة السوشيال ميديا — جدولة ونشر بوستات Power2Tech والرد على التعليقات لجمع طلبات الديمو'],
+  'EMP-013': ['مازن', 'مدير المبيعات — قيادة الإغلاق التجاري وتحويل الديموهات الجاهزة لاشتراكات مدفوعة'],
+  'EMP-014': ['طارق', 'أخصائي التواصل الآمن — إدارة رسائل التواصل المصرح بها ومتابعة طلبات الديمو الحقيقية'],
+  'EMP-015': ['سلمى', 'أخصائية الديموهات المخصصة — بناء ديمو تفاعلي فوري باسم نشاط العميل خلال دقائق'],
+  'EMP-016': ['أحمد', 'مغلق مبيعات استشاري — إقناع أصحاب المشاريع بالتجربة المجانية وباقات GROWTH وSALES'],
+  'EMP-017': ['رنا', 'مغلقة مبيعات بالقيمة — عرض العائد الفعلي وتقليل رسائل بالليل الضائعة لتأكيد الاشتراك'],
+  'EMP-018': ['ملك', 'أخصائية المتابعة ومعالجة الاعتراضات — متابعة العملاء المهتمين وحل اعتراض السعر بذكاء'],
+  'EMP-019': ['شريف', 'مدير الشراكات — بناء شراكات مع وكالات التسويق ومساحات العمل والمجتمعات التجارية في مصر'],
+  'EMP-020': ['هنا', 'مديرة الإحالات — تفعيل نظام الترشيحات والحوافز القانونية بدون مبالغ وهمية'],
+  'EMP-021': ['خالد', 'أخصائي استعادة العملاء — إعادة تنشيط العملاء المتوقفين عبر عرض ميزة أو أداة مجانية جديدة'],
+  'EMP-022': ['محمود', 'مدير العمليات — الإشراف على تسليم مشاريع العملاء بعد التعاقد في الموعد المحدد'],
+  'EMP-023': ['آية', 'أخصائية تأهيل العملاء الجدد — تسليم لوحة العميل وتدريبه على استخدام النظام خلال 24 ساعة'],
+  'EMP-024': ['ندى', 'مديرة نجاح العملاء — متابعة رضا العملاء واستمرارية التجديد الشهري'],
+  'EMP-025': ['علي', 'مهندس التكاملات — متابعة Meta Graph وTelegram وWebhooks وحدود الأمان'],
+  'EMP-026': ['حسن', 'مهندس البنية السحابية (DevOps) — مراقبة Cloudflare Pages وD1 وCron وGitHub Actions بـ 0 جنيه'],
+  'EMP-027': ['مصطفى', 'المدير المالي (CFO) — تدقيق الكاش المؤكد (0.00 ج.م حالياً)، منع أي مصروفات، وصافي الفائض'],
+  'EMP-028': ['هاجر', 'مديرة ضمان الجودة (QA) — فحص عدم وجود أرقام وهمية أو أخطاء عربية في الفيديوهات والردود'],
+  'EMP-029': ['ريم', 'مسؤولة الامتثال والأمان — ضمان الإفصاح عن AI واحترام الرفض وحماية التوكنات وعدم تجاوز قيود Meta'],
+  'EMP-030': ['ياسين', 'المدقق المستقل للأداء — تقييم نتائج الفريق وتجارب النمو بصرامة وحقائق فعلية فقط'],
+  'EMP-031': ['عاصم', 'أخصائي النمو العضوي للجمهور — تتبع متابعي Power2Tech وتصميم تجارب نمو عضوية بـ 0 إعلانات'],
+  'EMP-032': ['عمرو', 'أخصائي التواصل متعدد القنوات — قيادة ردود Messenger وInstagram والفرص الجديدة آمنياً'],
+  'EMP-033': ['بسمة', 'أخصائية المجتمع وتطوير الأعمال — بناء حضور المجتمعات والمجموعات المصرية وتوسيع شراكات السوق'],
+};
+
 function getCairoNow() {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Cairo',
@@ -243,19 +279,83 @@ async function getLiveBriefingMetrics(db) {
   let followers = 47;
   let netNew = 1;
   let leads = 0;
+  let demos = 0;
+  let opps = 0;
+  let pubs = 0;
   let tasks = 0;
   let cronRuns = 0;
+  let recentOpps = [];
+  let recentDemos = [];
   try {
     const snap = await db.prepare('SELECT followers_count, net_new_followers FROM audience_snapshots ORDER BY created_at DESC LIMIT 1').first().catch(() => null);
     if (snap) { followers = Number(snap.followers_count || 47); netNew = Number(snap.net_new_followers || 0); }
     const l = await db.prepare('SELECT COUNT(*) AS cnt FROM leads_runtime').first().catch(() => null);
     if (l) leads = Number(l.cnt || 0);
+    const d = await db.prepare('SELECT COUNT(*) AS cnt FROM demos_runtime').first().catch(() => null);
+    if (d) demos = Number(d.cnt || 0);
+    const o = await db.prepare('SELECT COUNT(*) AS cnt FROM acquisition_opportunities').first().catch(() => null);
+    if (o) opps = Number(o.cnt || 0);
+    const p = await db.prepare('SELECT COUNT(*) AS cnt FROM social_publications').first().catch(() => null);
+    if (p) pubs = Number(p.cnt || 0);
     const t = await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first().catch(() => null);
     if (t) tasks = Number(t.cnt || 0);
     const c = await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first().catch(() => null);
     if (c) cronRuns = Number(c.cnt || 0);
+    const oppRows = (await db.prepare('SELECT business_name, city, source_url FROM acquisition_opportunities ORDER BY discovered_at DESC LIMIT 3').all().catch(() => ({ results: [] }))).results || [];
+    recentOpps = oppRows.map((x) => `${x.business_name} (${x.city}) ${x.source_url}`);
+    const demoRows = (await db.prepare('SELECT id, data_json FROM demos_runtime ORDER BY created_at DESC LIMIT 2').all().catch(() => ({ results: [] }))).results || [];
+    recentDemos = demoRows.map((x) => { try { const j = JSON.parse(x.data_json); return `${j.business_name}: https://power-to-tech-ai-company.pages.dev${j.html_path}`; } catch (_) { return x.id; } });
   } catch (_) {}
-  return { followers, netNew, leads, tasks, cronRuns };
+  return { followers, netNew, leads, demos, opps, pubs, tasks, cronRuns, recentOpps, recentDemos };
+}
+
+async function discoverOsmOpportunitiesCron(env, db, cairo) {
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS acquisition_opportunities (id TEXT PRIMARY KEY, business_name TEXT NOT NULL, category TEXT NOT NULL, city TEXT NOT NULL, source_provider TEXT NOT NULL, source_url TEXT UNIQUE NOT NULL, osm_id TEXT NOT NULL, address_text TEXT DEFAULT '', phone_public TEXT DEFAULT '', website_public TEXT DEFAULT '', discovered_by TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'discovered_verified', discovered_at TEXT NOT NULL)`).run();
+    const pairs = [
+      ['restaurant', 'Maadi, Cairo'],
+      ['cafe', 'Zamalek, Cairo'],
+      ['clinic', 'Nasr City, Cairo'],
+      ['pharmacy', 'Giza'],
+      ['clothes', 'New Cairo'],
+    ];
+    const dayIdx = Number(cairo.date.slice(-2)) % pairs.length;
+    const [category, city] = pairs[dayIdx];
+    const nomUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(`${category} ${city}`)}&countrycodes=eg&format=jsonv2&addressdetails=1&extratags=1&limit=5`;
+    const r = await fetch(nomUrl, {
+      headers: { 'User-Agent': 'PowerToTech-AutonomousCron/5.2 (https://power-to-tech-ai-company.pages.dev/)' },
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!r.ok) return { ok: false, http_status: r.status };
+    const items = await r.json().catch(() => []);
+    let created = 0;
+    const savedNames = [];
+    for (const item of items) {
+      const osmType = String(item.osm_type || 'node');
+      const osmId = String(item.osm_id || item.place_id || '');
+      const name = String(item.name || (item.display_name || '').split(',')[0] || '').trim();
+      if (!name || !osmId) continue;
+      const sourceUrl = `https://www.openstreetmap.org/${osmType}/${osmId}`;
+      const existing = await db.prepare('SELECT id FROM acquisition_opportunities WHERE source_url = ?').bind(sourceUrl).first().catch(() => null);
+      if (existing) continue;
+      const extratags = item.extratags || {};
+      const phone = String(extratags.phone || extratags['contact:phone'] || '');
+      const website = String(extratags.website || extratags['contact:website'] || extratags['contact:facebook'] || '');
+      const oppId = uid('OPP');
+      await db.prepare(
+        `INSERT INTO acquisition_opportunities (id, business_name, category, city, source_provider, source_url, osm_id, address_text, phone_public, website_public, discovered_by, status, discovered_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EMP-004,EMP-005,EMP-033', 'discovered_verified', ?)`
+      ).bind(oppId, name, String(item.type || category), city, 'OpenStreetMap Nominatim Public Directory (ODbL)', sourceUrl, `${osmType}/${osmId}`, String(item.display_name || '').slice(0, 240), phone, website, cairo.iso).run();
+      created++;
+      savedNames.push(`• ${name} (${sourceUrl})`);
+    }
+    if (created > 0) {
+      await notifyTelegram(env, `🛰 صيد 08:15 التلقائي (EMP-004/005/033):\nتم اكتشاف وحفظ ${created} مشروع مصري حقيقي من OpenStreetMap (${category} in ${city}):\n${savedNames.join('\n')}`);
+    }
+    return { ok: true, created, category, city };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
 }
 
 async function checkMetaTokenHealth(env, db, cairo) {
@@ -357,6 +457,9 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
           .bind(slotKey, 'cairo_schedule_slot', JSON.stringify({ slot: s.hhmm, emp: s.emp }), cairo.iso).run();
 
         try {
+          if (s.hhmm === '08:15') {
+            await discoverOsmOpportunitiesCron(env, db, cairo);
+          }
           if (s.hhmm === '09:30') {
             await syncMetaFollowersLive(env, db, cairo);
           }
@@ -403,10 +506,21 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
   if (env && env.GEMINI_API_KEY) {
     const gemQuota = await getAndIncrementQuota(db, cairo.date, 'gemini_calls', MAX_DAILY_GEMINI_CALLS);
     if (gemQuota.allowed) {
+      const mLive = await getLiveBriefingMetrics(db);
+      const [empNameAr, empRoleAr] = EMPLOYEE_ROLES_33[targetEmp] || [targetEmp, 'عضو فريق Power To Tech مصر'];
+      const cronPrompt = `أنت ${empNameAr} (${targetEmp} — ${empRoleAr}) في شركة Power To Tech مصر.
+بيانات الشركة الحية الموثقة الآن من D1 (${cairo.iso} القاهرة):
+- صفحة Power2Tech: ${mLive.followers} متابع (+${mLive.netNew}) | المنشورات في السجل: ${mLive.pubs}
+- فرص CRM المسجلة: ${mLive.leads} | الديموهات الحية (${mLive.demos}): ${mLive.recentDemos.join(' ; ') || 'جاهزة في CRM'}
+- فرص OpenStreetMap الموثقة (${mLive.opps}): ${mLive.recentOpps.join(' ; ') || 'صيد 08:15 شغال'}
+- دورات Cron المسجلة: ${mLive.cronRuns} | الكاش المحصّل المؤكد: 0.00 ج.م (الهدف 6 عملاء، الباقات الرسمية: 1,299 و1,999 و2,999 ج.م + 750 تأسيس).
+
+المهمة المطلوبة منك الآن (${matchedSlot}): ${objective}
+اكتب تقريراً تنفيذياً موجزاً وذكياً بالعامية المصرية (2 إلى 4 جمل عملية محددة بأرقام حقيقية وخطوة تالية واضحة). ممنوع الكلام العام الفاضي أو اختلاق أرباح/عملاء.`;
       const gTask = await callGeminiSmartCron(
         env,
-        `أنت الموظف ${targetEmp} في شركة Power To Tech مصر. اكتب سطراً تنفيذياً واحداً بالعامية المصرية الذكية يوثق تنفيذ: ${objective}. ممنوع اختلاق أرباح أو عملاء.`,
-        { maxTokens: 320, temperature: 0.35 }
+        cronPrompt,
+        { maxTokens: 580, temperature: 0.42 }
       );
       if (gTask) {
         aiSummary = gTask.text;
