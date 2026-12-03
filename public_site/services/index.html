@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الخدمات — Power To Tech</title>
+  <meta name="description" content="تعرف على باقات التشغيل الشهري والخدمات السريعة لمرة واحدة وإدارة المحتوى والردود الذكية للمشاريع في مصر." />
+  <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/ptt-design-system.css" />
+</head>
+<body>
+  <header id="pttHeader"></header>
+  <main id="mainContent">
+    <section class="section">
+      <div class="container">
+        <span class="eyebrow">الخدمات والحلول التشغيلية</span>
+        <h1>منظومة خدمات مصممة لمبيعات ومحتوى السوق المصري</h1>
+        <p class="lead" style="max-width:740px;">اختر بين التشغيل الشهري المستمر لصفحتك ومبيعاتك، أو خدمات التنفيذ السريع (Express) لمرة واحدة خلال 3 إلى 5 أيام.</p>
+
+        <div class="bento-grid" style="margin-top:28px;">
+          <article class="card col-6">
+            <span class="badge badge-cobalt">التشغيل الشهري المتكامل</span>
+            <h3 style="margin-top:12px;">إدارة المحتوى والتصاميم باللهجة المصرية</h3>
+            <p class="muted">خطة شهرية منظمة (8 إلى 30 منشوراً وتصميماً)، صياغة مصرية موجهة للمشتري، وجدولة معتمدة مسبقاً من صاحب المشروع.</p>
+          </article>
+          <article class="card col-6">
+            <span class="badge badge-cobalt">فيديو وريلز 9:16</span>
+            <h3 style="margin-top:12px;">استوديو الريلز السحابي بصوت مصري</h3>
+            <p class="muted">إنتاج 2 إلى 6 فيديوهات قصيرة شهرياً (1080×1920 @ 30fps) بصوت مصري طبيعي وترجمة متزامنة لرفع الوصول العضوي بدون إعلانات.</p>
+          </article>
+          <article class="card col-6">
+            <span class="badge badge-cobalt">مساعد المبيعات المعزول</span>
+            <h3 style="margin-top:12px;">ردود منضبطة على الاستفسارات وتنظيم الطلبات</h3>
+            <p class="muted">تجهيز مساحة معزولة بجدول أسعارك وسياسات التوصيل فقط، مع قفل أمان طبي خاص بالصيدليات وإفصاح واضح عن المساعد الذكي.</p>
+          </article>
+          <article class="card col-6">
+            <span class="badge badge-cobalt">شراكات الوكالات</span>
+            <h3 style="margin-top:12px;">باقة White-Label لوكالات التسويق</h3>
+            <p class="muted">3 مساحات عملاء فرعية معزولة + 36 تصميماً + 6 ريلز شهرياً باسم وكالتك وتحت اتفاقية سرية كاملة.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-border">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">خدمات سريعة لمرة واحدة (بدون اشتراك شهري)</span>
+          <h2>حزم Express جاهزة للتسليم خلال 3 إلى 5 أيام</h2>
+        </div>
+        <div class="grid-3" id="expressGrid"></div>
+        <div id="servicesNotice" style="margin-top:24px;"></div>
+      </div>
+    </section>
+  </main>
+  <footer id="pttFooter"></footer>
+  <script src="/assets/ptt-ui.js"></script>
+  <script>
+    (async function () {
+      window.PTT_UI.init('services');
+      const packages = await window.PTT_UI.loadPackages();
+      const express = packages.filter((p) => p.category !== 'monthly_saas');
+      const el = document.getElementById('expressGrid');
+      const AR_TITLES = {
+        pkg_express_fb_redesign: 'إعادة تصميم وتجهيز صفحة فيسبوك',
+        pkg_express_digital_menu: 'منيو رقمي تفاعلي للمطاعم والكافيهات',
+        pkg_express_catalog: 'كتالوج منتجات رقمي بالأسعار والمقاسات',
+        pkg_express_video: 'فيديو تسويقي مصري احترافي (MP4 + صوت)',
+        pkg_express_ai_support: 'تأسيس مساعد خدمة عملاء ذكي معزول',
+        pkg_express_landing: 'صفحة هبوط بيعية متكاملة بالعربية',
+        pkg_white_label_agency: 'باقة الوكالات بالعلامة الخاصة (White-Label)',
+      };
+      el.innerHTML = express.map((p) => `
+        <article class="card pricing-card">
+          <div>
+            <span class="badge">${p.category === 'white_label' ? 'White-Label' : 'Express • مرة واحدة'}</span>
+            <h3 style="margin-top:10px;">${AR_TITLES[p.id] || p.name_ar || p.name_en}</h3>
+            <div class="price-tag">${window.PTT_UI.formatEgp(p.monthly_price_egp)}</div>
+            <p class="small">مدة التسليم: ${p.delivery_sla_days || 4} أيام عمل • ${p.revision_limit || 2} تعديلات</p>
+            <ul class="check-list">
+              ${(p.included_items || []).map((x) => `<li>${window.PTT_UI.CHECK_SVG}<span>${x}</span></li>`).join('')}
+            </ul>
+          </div>
+          <a href="/contact/?pkg=${encodeURIComponent(p.id)}" class="btn btn-secondary btn-block">اطلب هذه الخدمة الآن</a>
+        </article>`).join('');
+      document.getElementById('servicesNotice').innerHTML = window.PTT_UI.integrationHonestyHtml();
+    })();
+  </script>
+</body>
+</html>

@@ -56,100 +56,20 @@ if _saved_reels.exists():
 for aud in (BASE / "standup_audio/m4a").glob("*.m4a"):
     shutil.copy2(aud, EDGE / "static/standup" / aud.name)
 
-# 2. Build Enhanced Public Landing HTML with Free Value Marketing Tools Hub (Section 07 Strategy G — ZERO admin/customer data!)
-FREE_TOOLS_SECTION = """
-    <section class="card" style="margin-top:20px;border-color:#10B981;">
-      <h2>مركز الأدوات المجانية لأصحاب المشاريع في مصر (Power To Tech 5.0)</h2>
-      <p style="color:#94A3B8">أدوات عملية مجانية 100% مقدمة من فريق عاصم للنمو العضوي — جربها فوراً لمشروعك:</p>
-      <div class="grid">
-        <div class="card">
-          <h3>١) مولّد أفكار بوستات فيسبوك (7 أيام)</h3>
-          <input id="tIdeaBiz" placeholder="اسم مشروعك" />
-          <input id="tIdeaInd" placeholder="المجال (ملابس، مطعم، تجميل...)" />
-          <button class="btn" type="button" onclick="runIdeas()">ولّد 7 أفكار مصرية</button>
-          <div id="tIdeaOut" style="margin-top:10px;font-size:13px;color:#A7F3D0"></div>
-        </div>
-        <div class="card">
-          <h3>٢) حاسبة ربحية المشروع والفرص الضائعة</h3>
-          <input id="tOrders" type="number" value="80" placeholder="عدد الأوردرات شهرياً" />
-          <input id="tAov" type="number" value="450" placeholder="متوسط الأوردر (ج.م)" />
-          <input id="tCost" type="number" value="220" placeholder="تكلفة القطعة (ج.م)" />
-          <button class="btn" type="button" onclick="runProfit()">احسب الربحية</button>
-          <div id="tProfitOut" style="margin-top:10px;font-size:13px;color:#7DD3FC"></div>
-        </div>
-        <div class="card">
-          <h3>٣) كاتب وصف منتج باللهجة المصرية</h3>
-          <input id="tProdBiz" placeholder="اسم البراند" />
-          <input id="tProdName" placeholder="اسم المنتج (مثال: هودي أوفر سايز)" />
-          <input id="tProdPrice" type="number" value="750" placeholder="السعر بالجنيه" />
-          <button class="btn" type="button" onclick="runDesc()">اكتب كابشن بيعي</button>
-          <div id="tDescOut" style="margin-top:10px;font-size:13px;color:#FDE68A;white-space:pre-line"></div>
-        </div>
-        <div class="card">
-          <h3>٤) أمثلة نصوص إعلانات مجانية (3 صيغ مصرية)</h3>
-          <input id="tAdBiz" placeholder="اسم مشروعك" />
-          <input id="tAdInd" placeholder="المجال (ملابس، مطاعم، تجميل...)" />
-          <input id="tAdOffer" placeholder="العرض أو الميزة (مثال: توصيل خلال 24 ساعة)" />
-          <button class="btn" type="button" onclick="runAds()">ولّد 3 نصوص إعلانات</button>
-          <div id="tAdOut" style="margin-top:10px;font-size:13px;color:#C4B5FD;white-space:pre-line"></div>
-        </div>
-        <div class="card">
-          <h3>٥) ديمو شات AI خدمة عملاء تفاعلي</h3>
-          <select id="tSupSec">
-            <option value="clothing">متجر ملابس (أسعار ومقاسات)</option>
-            <option value="restaurant">مطعم / كافيه (منيو وتوصيل)</option>
-            <option value="pharmacy">صيدلية (بقفل الأمان الطبي)</option>
-          </select>
-          <input id="tSupMsg" value="بكام الهودي وهل فيه توصيل؟" placeholder="جرّب اسأل المساعد الذكي..." />
-          <button class="btn" type="button" onclick="runSupport()">جرّب المساعد الذكي الآن</button>
-          <div id="tSupOut" style="margin-top:10px;font-size:13px;color:#6EE7B7"></div>
-        </div>
-        <div class="card">
-          <h3>٦) خطة محتوى 30 يوم مجانية (Excel / CSV)</h3>
-          <p style="font-size:13px;color:#CBD5E1">حمّل جدول المحتوى المصري الكامل (30 بوست وريلز لأصحاب المشاريع في مصر) جاهز للتعديل والجدولة مجاناً:</p>
-          <a class="btn" href="/api/tools/calendar_csv" download="power_to_tech_30day_calendar.csv" style="text-decoration:none;display:inline-block;">⬇️ تحميل خطة الـ 30 يوم (CSV)</a>
-        </div>
-      </div>
-    </section>
-    <script>
-      async function runIdeas(){
-        const r = await fetch('/api/tools/content_ideas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_name:document.getElementById('tIdeaBiz').value||'مشروعك',industry:document.getElementById('tIdeaInd').value||'تجارة'})});
-        const d = await r.json();
-        document.getElementById('tIdeaOut').innerHTML = (d.ideas_ar||[]).map(x=>'• <b>'+x.day+'</b> ('+x.series+'): '+x.hook_ar).join('<br>');
-      }
-      async function runProfit(){
-        const r = await fetch('/api/tools/profit_calculator',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({monthly_orders:+document.getElementById('tOrders').value,avg_order_value_egp:+document.getElementById('tAov').value,unit_cost_egp:+document.getElementById('tCost').value})});
-        const d = await r.json();
-        document.getElementById('tProfitOut').innerText = d.recommendation_ar || '';
-      }
-      async function runDesc(){
-        const r = await fetch('/api/tools/product_description',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_name:document.getElementById('tProdBiz').value||'براندك',product_name:document.getElementById('tProdName').value||'منتجك',price_egp:+document.getElementById('tProdPrice').value})});
-        const d = await r.json();
-        document.getElementById('tDescOut').innerText = d.facebook_caption_ar || '';
-      }
-      async function runAds(){
-        const r = await fetch('/api/tools/ad_copy_examples',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_name:document.getElementById('tAdBiz').value||'مشروعك',industry:document.getElementById('tAdInd').value||'تجارة',offer:document.getElementById('tAdOffer').value||'توصيل سريع ومعاينة'})});
-        const d = await r.json();
-        document.getElementById('tAdOut').innerText = (d.examples_ar||[]).map(x=>'['+x.framework+']\n'+x.copy_ar).join('\n\n');
-      }
-      async function runSupport(){
-        const r = await fetch('/api/tools/support_demo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sector:document.getElementById('tSupSec').value,message_ar:document.getElementById('tSupMsg').value})});
-        const d = await r.json();
-        document.getElementById('tSupOut').innerText = d.reply_ar || '';
-      }
-    </script>
-"""
+# 2. Copy Premium SaaS 6.0 Public Website pages & assets (ZERO admin/customer secrets!)
+PUBLIC_SITE = BASE / "public_site"
+if PUBLIC_SITE.exists():
+    for item in PUBLIC_SITE.iterdir():
+        dst_item = EDGE / item.name
+        if item.is_dir():
+            shutil.copytree(item, dst_item, dirs_exist_ok=True)
+        else:
+            shutil.copy2(item, dst_item)
+else:
+    (EDGE / "index.html").write_text(PUBLIC_LANDING_HTML, encoding="utf-8")
 
-landing_html = PUBLIC_LANDING_HTML.replace(
-    "</section>\n\n    <h2>باقات",
-    '<div style="margin-top:18px;display:flex;gap:12px;flex-wrap:wrap">'
-    '<a href="/app/" class="btn" style="text-decoration:none;display:inline-block;">فتح مركز قيادة المؤسس 5.0 (31 موظف ذكي) ←</a>'
-    '<a href="https://www.facebook.com/profile.php?id=100071362991372" target="_blank" class="btn" style="text-decoration:none;display:inline-block;background:#1E293B;border:1px solid #38BDF8;">صفحة Power2Tech على فيسبوك</a>'
-    '</div></section>\n\n    <h2>باقات',
-).replace("  </div>\n  <script>", FREE_TOOLS_SECTION + "  </div>\n  <script>")
-
-(EDGE / "index.html").write_text(landing_html, encoding="utf-8")
-(EDGE / "landing.html").write_text(landing_html, encoding="utf-8")
+if (EDGE / "index.html").exists():
+    shutil.copy2(EDGE / "index.html", EDGE / "landing.html")
 
 # 3. Copy Cloudflare Pages Functions templates ONLY if missing (never overwrite live functions/ edits!)
 for src_name, dst_rel in [

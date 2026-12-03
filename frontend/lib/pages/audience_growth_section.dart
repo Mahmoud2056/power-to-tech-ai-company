@@ -84,18 +84,19 @@ class _AudienceGrowthSectionState extends State<AudienceGrowthSection> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 10,
           children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('مركز النمو العضوي للجمهور — EMP-031 عاصم (Assem)',
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                  Text('نمو متابعين حقيقيين من أصحاب المشاريع على Power2Tech بتكلفة إعلانات 0 ج.م ومنع تام لأي سبام أو بوتات.',
-                      style: TextStyle(color: PttColors.textSecondary, fontSize: 13)),
-                ],
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('مركز النمو العضوي للجمهور — EMP-031 عاصم (Assem)',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                Text('نمو متابعين حقيقيين من أصحاب المشاريع على Power2Tech بتكلفة إعلانات 0 ج.م ومنع تام لأي سبام أو بوتات.',
+                    style: TextStyle(color: pttSecondaryColor(context), fontSize: 12.5)),
+              ],
             ),
             ElevatedButton.icon(
               onPressed: _busy ? null : _syncInsights,

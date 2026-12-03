@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مركز الأدوات المجانية لأصحاب المشاريع — Power To Tech</title>
+  <meta name="description" content="6 أدوات تسويق ومبيعات مجانية لأصحاب المشاريع في مصر: حاسبة ربحية، أفكار بوستات 7 أيام، كاتب أوصاف منتجات، نصوص إعلانات، شات ذكي، وخطة محتوى 30 يوم CSV." />
+  <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/ptt-design-system.css" />
+</head>
+<body>
+  <header id="pttHeader"></header>
+  <main id="mainContent">
+    <section class="section-tight">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">أدوات عملية مجانية 100%</span>
+          <h1>مركز الأدوات المجانية لأصحاب المشاريع في مصر</h1>
+          <p class="lead">استخدم أي أداة فوراً لمشروعك بدون تسجيل دخول — ولما تكون جاهز تطبقها يومياً بشكل منظم، اطلب تحليل جاهزية أو ديمو مخصص.</p>
+        </div>
+
+        <!-- Quick tool filter pills -->
+        <div class="tab-row" role="navigation" aria-label="القفز السريع لأداة">
+          <a href="#ideas" class="tab-btn active" style="text-decoration:none;">1. أفكار بوستات 7 أيام</a>
+          <a href="#profit" class="tab-btn" style="text-decoration:none;">2. حاسبة الربحية</a>
+          <a href="#caption" class="tab-btn" style="text-decoration:none;">3. وصف منتج مصري</a>
+          <a href="#ads" class="tab-btn" style="text-decoration:none;">4. نصوص إعلانات</a>
+          <a href="#support" class="tab-btn" style="text-decoration:none;">5. ديمو شات AI</a>
+          <a href="#calendar" class="tab-btn" style="text-decoration:none;">6. خطة 30 يوم CSV</a>
+        </div>
+
+        <div class="grid-2">
+          <!-- Tool 1 -->
+          <article class="card" id="ideas">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+              <span class="badge badge-cobalt">أداة 01</span>
+              <h3 style="margin:0;">مولّد أفكار بوستات فيسبوك (7 أيام)</h3>
+            </div>
+            <p class="small">أفكار سلاسل محتوى مصري جاهزة لكل يوم من أيام الأسبوع تناسب مجال مشروعك.</p>
+            <div class="form-grid">
+              <div class="field"><label for="tIdeaBiz">اسم المشروع</label><input id="tIdeaBiz" placeholder="مثال: براند كايرو" /></div>
+              <div class="field"><label for="tIdeaInd">المجال</label><input id="tIdeaInd" placeholder="ملابس، مطعم، تجميل..." /></div>
+            </div>
+            <button id="btnIdeas" class="btn btn-primary" type="button">توليد 7 أفكار مصرية</button>
+            <div id="tIdeaOut" class="result-panel" hidden></div>
+          </article>
+
+          <!-- Tool 2 -->
+          <article class="card" id="profit">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+              <span class="badge badge-cobalt">أداة 02</span>
+              <h3 style="margin:0;">حاسبة ربحية المشروع والفرص الضائعة</h3>
+            </div>
+            <p class="small">احسب الإيراد، هامش الربح الإجمالي، والأرباح القابلة للاسترداد عند تسريع الرد على الرسائل.</p>
+            <div class="form-grid">
+              <div class="field"><label for="tOrders">عدد الأوردرات شهرياً</label><input id="tOrders" type="number" value="80" min="1" /></div>
+              <div class="field"><label for="tAov">متوسط قيمة الأوردر (ج.م)</label><input id="tAov" type="number" value="450" min="1" /></div>
+            </div>
+            <div class="field"><label for="tCost">تكلفة المنتج للوحدة (ج.م)</label><input id="tCost" type="number" value="220" min="0" /></div>
+            <button id="btnProfit" class="btn btn-primary" type="button">احسب الربحية الآن</button>
+            <div id="tProfitOut" class="result-panel" hidden></div>
+          </article>
+
+          <!-- Tool 3 -->
+          <article class="card" id="caption">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+              <span class="badge badge-cobalt">أداة 03</span>
+              <h3 style="margin:0;">كاتب وصف منتج باللهجة المصرية</h3>
+            </div>
+            <p class="small">صياغة وصف منتج واضح بالأسعار لفيسبوك ورسائل العملاء في ثوانٍ.</p>
+            <div class="form-grid">
+              <div class="field"><label for="tProdBiz">اسم البراند</label><input id="tProdBiz" placeholder="اسم براندك" /></div>
+              <div class="field"><label for="tProdName">اسم المنتج</label><input id="tProdName" placeholder="هودي قطن أوفر سايز" /></div>
+            </div>
+            <div class="field"><label for="tProdPrice">السعر بالجنيه المصري</label><input id="tProdPrice" type="number" value="750" min="1" /></div>
+            <button id="btnDesc" class="btn btn-primary" type="button">اكتب وصف المنتج</button>
+            <div id="tDescOut" class="result-panel" hidden style="white-space:pre-line;"></div>
+          </article>
+
+          <!-- Tool 4 -->
+          <article class="card" id="ads">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+              <span class="badge badge-cobalt">أداة 04</span>
+              <h3 style="margin:0;">مولّد نصوص إعلانات (3 صيغ مصرية)</h3>
+            </div>
+            <p class="small">نصوص جاهزة بأسلوب PAS وقبل/بعد والعرض المباشر بوضوح مصري.</p>
+            <div class="form-grid">
+              <div class="field"><label for="tAdBiz">اسم المشروع</label><input id="tAdBiz" placeholder="اسم مشروعك" /></div>
+              <div class="field"><label for="tAdInd">المجال</label><input id="tAdInd" placeholder="ملابس، مطاعم..." /></div>
+            </div>
+            <div class="field"><label for="tAdOffer">الميزة أو العرض</label><input id="tAdOffer" placeholder="توصيل خلال 24 ساعة ومعاينة" /></div>
+            <button id="btnAds" class="btn btn-primary" type="button">توليد 3 صيغ إعلانات</button>
+            <div id="tAdOut" class="result-panel" hidden style="white-space:pre-line;"></div>
+          </article>
+
+          <!-- Tool 5 -->
+          <article class="card" id="support">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+              <span class="badge badge-cobalt">أداة 05</span>
+              <h3 style="margin:0;">ديمو شات خدمة عملاء بالذكاء الاصطناعي</h3>
+            </div>
+            <p class="small">جرّب التزام الردود بجدول الأسعار وقفل الأمان الطبي الصارم للصيدليات.</p>
+            <div class="field">
+              <label for="tSupSec">القطاع</label>
+              <select id="tSupSec">
+                <option value="clothing">متجر ملابس (أسعار ومقاسات)</option>
+                <option value="restaurant">مطعم / كافيه (منيو وتوصيل)</option>
+                <option value="pharmacy">صيدلية (بقفل الأمان الطبي)</option>
+              </select>
+            </div>
+            <div class="field"><label for="tSupMsg">رسالة العميل</label><input id="tSupMsg" value="بكام الهودي وهل فيه توصيل؟" /></div>
+            <button id="btnSupport" class="btn btn-primary" type="button">جرّب الرد الذكي</button>
+            <div id="tSupOut" class="result-panel" hidden></div>
+          </article>
+
+          <!-- Tool 6 -->
+          <article class="card" id="calendar" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                <span class="badge badge-success">أداة 06</span>
+                <h3 style="margin:0;">خطة محتوى 30 يوم كاملة (Excel / CSV)</h3>
+              </div>
+              <p class="muted">جدول جاهز باللهجة المصرية يحتوي 30 فكرة بوست وفيديو مقسمة على الأيام والقنوات والقطاعات لتطبيقها في مشروعك فوراً.</p>
+              <ul class="check-list">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>متوافق مع Excel بالعربي (<span class="bidi-ltr">UTF-8 BOM</span>)</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>تحميل مباشر بدون أي إيميل أو تسجيل مسبق</span></li>
+              </ul>
+            </div>
+            <a class="btn btn-primary btn-block" href="/api/tools/calendar_csv" download="power_to_tech_30day_calendar.csv">تحميل ملف الخطة الشهرية (CSV) ↓</a>
+          </article>
+        </div>
+
+        <!-- Conversion Bridge -->
+        <div class="card" style="margin-top:32px;border-color:rgba(59,130,246,0.35);">
+          <div class="grid-2" style="align-items:center;">
+            <div>
+              <span class="badge badge-cobalt">الخطوة التالية بعد تجربة الأدوات</span>
+              <h2 style="margin-top:10px;">عايز تطبيق العملي للأدوات دي يتعمل أوتوماتيك باسم مشروعك؟</h2>
+              <p class="muted" style="margin:0;">ابعتلنا رابط صفحتك ونجهزلك تحليل جاهزية مجاني + نموذج عرض خاص بمشروعك خلال 24 ساعة.</p>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;">
+              <a href="/contact/" class="btn btn-primary btn-lg">اطلب ديمو مخصص لمشروعك ←</a>
+              <a href="/pricing/" class="btn btn-secondary btn-lg">مراجعة الباقات الشهرية</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer id="pttFooter"></footer>
+  <script src="/assets/ptt-ui.js"></script>
+  <script>
+    (function () {
+      window.PTT_UI.init('tools');
+      document.getElementById('btnIdeas').addEventListener('click', async () => {
+        const out = document.getElementById('tIdeaOut');
+        const r = await fetch('/api/tools/content_ideas', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ business_name: document.getElementById('tIdeaBiz').value || 'مشروعك', industry: document.getElementById('tIdeaInd').value || 'تجارة' })
+        });
+        const d = await r.json();
+        out.hidden = false;
+        out.innerHTML = (d.ideas_ar || []).map((x) => `<div style="margin-bottom:6px;"><strong>• ${x.day}</strong> (${x.series}): ${x.hook_ar}</div>`).join('');
+      });
+
+      document.getElementById('btnProfit').addEventListener('click', async () => {
+        const out = document.getElementById('tProfitOut');
+        const r = await fetch('/api/tools/profit_calculator', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            monthly_orders: +document.getElementById('tOrders').value,
+            avg_order_value_egp: +document.getElementById('tAov').value,
+            unit_cost_egp: +document.getElementById('tCost').value
+          })
+        });
+        const d = await r.json();
+        out.hidden = false;
+        out.innerHTML = `<strong>الإيراد الشهري:</strong> ${Number(d.monthly_revenue_egp || 0).toLocaleString()} ج.م • <strong>هامش الربح الإجمالي:</strong> ${d.gross_margin_pct}%<div style="margin-top:6px;">${d.recommendation_ar || ''}</div><div style="margin-top:4px;color:var(--accent);">أرباح قابلة للاسترداد عند تسريع الرد: ~${Number(d.estimated_recoverable_profit_with_fast_replies_egp || 0).toLocaleString()} ج.م/شهر</div>`;
+      });
+
+      document.getElementById('btnDesc').addEventListener('click', async () => {
+        const out = document.getElementById('tDescOut');
+        const r = await fetch('/api/tools/product_description', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            business_name: document.getElementById('tProdBiz').value || 'براندك',
+            product_name: document.getElementById('tProdName').value || 'منتجك',
+            price_egp: +document.getElementById('tProdPrice').value
+          })
+        });
+        const d = await r.json();
+        out.hidden = false;
+        out.textContent = d.facebook_caption_ar || '';
+      });
+
+      document.getElementById('btnAds').addEventListener('click', async () => {
+        const out = document.getElementById('tAdOut');
+        const r = await fetch('/api/tools/ad_copy_examples', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            business_name: document.getElementById('tAdBiz').value || 'مشروعك',
+            industry: document.getElementById('tAdInd').value || 'تجارة',
+            offer: document.getElementById('tAdOffer').value || 'توصيل سريع ومعاينة'
+          })
+        });
+        const d = await r.json();
+        out.hidden = false;
+        out.textContent = (d.examples_ar || []).map((x) => '[' + x.framework + ']\n' + x.copy_ar).join('\n\n');
+      });
+
+      document.getElementById('btnSupport').addEventListener('click', async () => {
+        const out = document.getElementById('tSupOut');
+        out.hidden = false;
+        window.PTT_UI.runSupportSandbox(document.getElementById('tSupSec').value, document.getElementById('tSupMsg').value, out);
+      });
+    })();
+  </script>
+</body>
+</html>

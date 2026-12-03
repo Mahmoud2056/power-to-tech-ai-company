@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تواصل معنا وطلب الديمو — Power To Tech</title>
+  <meta name="description" content="اطلب تحليلاً مجانياً أو ديمو خاص باسم مشروعك وتواصل مباشرة عبر القنوات الرسمية لـ Power To Tech." />
+  <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/ptt-design-system.css" />
+</head>
+<body>
+  <header id="pttHeader"></header>
+  <main id="mainContent">
+    <section class="section">
+      <div class="container">
+        <div class="grid-2" style="align-items:start;gap:28px;">
+          <div>
+            <span class="eyebrow">طلب ديمو مخصص أو استشارة</span>
+            <h1>ابدأ بخطوة واضحة بدون أي التزام مالي</h1>
+            <p class="lead">أرسل بيانات مشروعك الآن لنُقيّم جاهزية الصفحة والمبيعات، وسيتواصل معك فريق المبيعات الاستشاري لتسليم نموذج عملي مجاني باسم براندك.</p>
+            <div class="card" style="margin-top:20px;">
+              <h3>خطوات البدء بعد الإرسال</h3>
+              <ul class="check-list">
+                <li><strong>1) التحليل الفوري:</strong> فحص معدل النشر وتنظيم الأسعار تلقائياً بعد إرسال النموذج.</li>
+                <li><strong>2) تجهيز الديمو (24 ساعة):</strong> صفحة تجربة خاصة بمشروعك قبل دفع أي مبلغ.</li>
+                <li><strong>3) التسليم المرن (3–5 أيام):</strong> تفعيل القنوات المتاحة واعتمادك الكامل للمحتوى.</li>
+              </ul>
+            </div>
+            <div style="margin-top:16px;" id="contactHonesty"></div>
+          </div>
+
+          <div class="card" style="border-color:rgba(59,130,246,0.35);">
+            <h2 style="font-size:22px;margin-bottom:14px;">نموذج طلب التحليل والديمو المجاني</h2>
+            <form id="contactAnalyzerForm">
+              <div class="field">
+                <label for="cBiz">اسم المشروع / البراند</label>
+                <input id="cBiz" name="business_name" required minlength="2" placeholder="مثال: مطعم ومخبز النيل" />
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="cInd">القطاع</label>
+                  <select id="cInd" name="industry">
+                    <option value="Clothing & Streetwear">ملابس وأزياء</option>
+                    <option value="Restaurant & Cafe">مطاعم وكافيهات</option>
+                    <option value="Beauty & Skincare">تجميل وعناية بالبشرة</option>
+                    <option value="Supermarket & Retail">سوبر ماركت وتجزئة</option>
+                    <option value="Pharmacy">صيدليات ومستلزمات طبية</option>
+                    <option value="Marketing Agency">وكالة تسويق (White-Label)</option>
+                    <option value="Small Business">نشاط تجاري آخر</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="cCity">المدينة / المحافظة</label>
+                  <input id="cCity" name="city" value="Cairo" placeholder="القاهرة، الجيزة، الإسكندرية..." />
+                </div>
+              </div>
+              <div class="field">
+                <label for="cUrl">رابط صفحتك على فيسبوك أو موقعك</label>
+                <input id="cUrl" name="url" placeholder="https://facebook.com/yourpage" />
+              </div>
+              <div class="field">
+                <label for="cContact">رقم هاتفك / واتساب أو بريدك الإلكتروني</label>
+                <input id="cContact" name="contact_value" required placeholder="010xxxxxxxx أو name@domain.com" />
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="cPosts">منشوراتك الحالية بالشهر</label>
+                  <input id="cPosts" name="posts_per_month" type="number" value="4" min="0" max="200" />
+                </div>
+                <div class="field" style="justify-content:center;">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                    <input type="checkbox" name="has_catalog" style="width:auto;" />
+                    <span>لدينا كتالوج أو منيو رقمي جاهز</span>
+                  </label>
+                </div>
+              </div>
+              <p id="pkgSelectedHint" class="small" style="color:var(--accent);"></p>
+              <button type="submit" class="btn btn-primary btn-lg btn-block">إرسال الطلب والحصول على التقييم فوراً ←</button>
+              <div id="contactAnalyzerOut" hidden></div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer id="pttFooter"></footer>
+  <script src="/assets/ptt-ui.js"></script>
+  <script>
+    (function () {
+      window.PTT_UI.init('contact');
+      document.getElementById('contactHonesty').innerHTML = window.PTT_UI.integrationHonestyHtml();
+      const params = new URLSearchParams(window.location.search);
+      const pkg = params.get('pkg');
+      if (pkg) {
+        document.getElementById('pkgSelectedHint').textContent = 'الباقة المختارة مبدئياً: ' + pkg;
+      }
+      window.PTT_UI.submitAnalyzerForm(
+        document.getElementById('contactAnalyzerForm'),
+        document.getElementById('contactAnalyzerOut')
+      );
+    })();
+  </script>
+</body>
+</html>

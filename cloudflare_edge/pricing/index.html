@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الباقات والأسعار — Power To Tech</title>
+  <meta name="description" content="مقارنة شفافة لباقات Power To Tech الشهرية ورسوم التأسيس وما هو مشمول وما هو مستثنى وحالة التكاملات قبل الاشتراك." />
+  <link rel="icon" type="image/svg+xml" href="/static/brand/logo_primary.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/ptt-design-system.css" />
+</head>
+<body>
+  <header id="pttHeader"></header>
+  <main id="mainContent">
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">الأسعار الرسمية المباشرة من الكتالوج</span>
+          <h1>باقات واضحة بالجنيه المصري — بدون مصاريف خفية</h1>
+          <p class="lead">الأسعار والحدود الموضحة هنا مطابقة تماماً لعقود التشغيل الداخلية في نظام الشركة.</p>
+        </div>
+
+        <div class="grid-4" id="pricingPageCards"></div>
+        <div id="pricingHonestyBanner" style="margin-top:24px;"></div>
+
+        <div style="margin-top:42px;">
+          <h2 style="margin-bottom:16px;">جدول المقارنة التفصيلي للمميزات والاستثناءات</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>الباقة</th>
+                  <th>الاشتراك الشهري</th>
+                  <th>رسوم التأسيس</th>
+                  <th>حد الردود الذكية</th>
+                  <th>المستثنى بوضوح</th>
+                  <th>مدة التجهيز</th>
+                </tr>
+              </thead>
+              <tbody id="pricingCompareBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer id="pttFooter"></footer>
+  <script src="/assets/ptt-ui.js"></script>
+  <script>
+    (async function () {
+      window.PTT_UI.init('pricing');
+      const packages = await window.PTT_UI.loadPackages();
+      window.PTT_UI.renderMonthlyPricing('pricingPageCards', packages);
+      document.getElementById('pricingHonestyBanner').innerHTML = window.PTT_UI.integrationHonestyHtml();
+
+      const tbody = document.getElementById('pricingCompareBody');
+      tbody.innerHTML = packages.map((p) => `
+        <tr>
+          <td><strong>${p.name_en}</strong><br><span class="small">${p.name_ar || ''}</span></td>
+          <td><strong>${window.PTT_UI.formatEgp(p.monthly_price_egp)}</strong></td>
+          <td>${Number(p.setup_fee_egp || 0) > 0 ? window.PTT_UI.formatEgp(p.setup_fee_egp) : '0 ج.م'}</td>
+          <td>${Number(p.ai_replies_limit || 0) > 0 ? Number(p.ai_replies_limit).toLocaleString('en-US') + ' رد/شهر' : 'بدون ردود آلية'}</td>
+          <td class="small">${(p.excluded_items || []).join(' • ') || 'ميزانية الإعلانات'}</td>
+          <td>${p.delivery_sla_days || 5} أيام</td>
+        </tr>`).join('');
+    })();
+  </script>
+</body>
+</html>

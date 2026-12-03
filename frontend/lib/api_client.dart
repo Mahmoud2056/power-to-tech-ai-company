@@ -85,7 +85,7 @@ class PttApiClient {
   Future<Map<String, dynamic>> fetchSchedule() async => Map<String, dynamic>.from(await getJson('/api/schedule'));
   Future<Map<String, dynamic>> fetchStandup() async => Map<String, dynamic>.from(await getJson('/api/standup'));
 
-  // Power To Tech 5.0 Auth & APIs
+  // Power To Tech 5.0 / 6.0 Auth, Live Video, OSM Discovery & Cloud Monitoring APIs
   Future<Map<String, dynamic>> fetchAuthStatus() async => Map<String, dynamic>.from(await getJson('/api/auth/status'));
   Future<Map<String, dynamic>> verifyFounderToken(String token) async =>
       Map<String, dynamic>.from(await postJson('/api/auth/verify', {'token': token}));
@@ -93,6 +93,63 @@ class PttApiClient {
   Future<Map<String, dynamic>> fetchIntegrationsStatus() async => Map<String, dynamic>.from(await getJson('/api/integrations/status'));
   Future<List<dynamic>> fetchMeetings() async => List<dynamic>.from(await getJson('/api/meetings'));
   Future<List<dynamic>> fetchCronExecutions() async => List<dynamic>.from(await getJson('/api/cron/executions'));
+
+  Future<List<dynamic>> fetchReels() async {
+    try {
+      return List<dynamic>.from(await getJson('/api/reels'));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>> generateReel(String topic) async =>
+      Map<String, dynamic>.from(await postJson('/api/reels/generate', {'topic': topic, 'notify_telegram': true}));
+
+  Future<List<dynamic>> fetchSocialPublications() async {
+    try {
+      return List<dynamic>.from(await getJson('/api/integrations/social-publications'));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>> publishMetaPost(String messageAr) async =>
+      Map<String, dynamic>.from(await postJson('/api/integrations/meta/publish', {'message_ar': messageAr}));
+
+  Future<List<dynamic>> fetchOsmOpportunities() async {
+    try {
+      return List<dynamic>.from(await getJson('/api/acquisition/opportunities'));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>> discoverOsmOpportunities(String category, String city) async =>
+      Map<String, dynamic>.from(await postJson('/api/acquisition/discover', {'category': category, 'city': city, 'limit': 5}));
+
+  Future<Map<String, dynamic>> fetchMonitoringLive() async {
+    try {
+      return Map<String, dynamic>.from(await getJson('/api/monitoring/live'));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchMetaTokenHealth() async {
+    try {
+      return Map<String, dynamic>.from(await getJson('/api/integrations/meta/token-health'));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<Map<String, dynamic>> synthesizeVoiceTts(String textAr, {String voice = 'Charon'}) async {
+    try {
+      return Map<String, dynamic>.from(await postJson('/api/voice/tts', {'text_ar': textAr, 'voice': voice}));
+    } catch (_) {
+      return {'mode': 'browser_speech_fallback'};
+    }
+  }
 
   Future<Map<String, dynamic>> startMeeting({List<String>? participantIds}) async =>
       Map<String, dynamic>.from(await postJson('/api/meetings/start', {
