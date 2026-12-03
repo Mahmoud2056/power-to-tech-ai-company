@@ -156,6 +156,39 @@ async function publishScheduledFacebookPostIfDue(env, db, cairo) {
   }
 }
 
+async function callGeminiSmartCron(env, promptText, opts = {}) {
+  if (!env?.GEMINI_API_KEY) return null;
+  const models = opts.jsonMode
+    ? ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite']
+    : ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+  for (const model of models) {
+    try {
+      const cfg = {
+        temperature: opts.temperature ?? 0.4,
+        maxOutputTokens: opts.maxTokens ?? 450,
+      };
+      if (!model.includes('lite')) cfg.thinkingConfig = { thinkingBudget: 128 };
+      if (opts.jsonMode) cfg.responseMimeType = 'application/json';
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(model.includes('lite') ? 5000 : 7500),
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: promptText }] }],
+          generationConfig: cfg,
+        }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const parts = j?.candidates?.[0]?.content?.parts || [];
+        const txt = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
+        if (txt) return { text: txt, model };
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
 async function generateDailyCloudReel(env, db, cairo) {
   const fallback = {
     series_name: 'سلسلة: ليه بتخسر عملاء بالليل؟',
@@ -170,24 +203,18 @@ async function generateDailyCloudReel(env, db, cairo) {
     script_source: 'branded_series_fallback',
   };
   let reelData = fallback;
-  if (env?.GEMINI_API_KEY) {
+  const gRes = await callGeminiSmartCron(
+    env,
+    `أنت فارس (EMP-011) ونور (EMP-009) في Power To Tech مصر. اكتب سكريبت ريلز مصري طبيعي من 4 مشاهد لتاريخ ${cairo.date} لأصحاب المشاريع في مصر بدون اختلاق أرقام. أرجع JSON فقط بهذا الشكل: {"series_name":"...","title_ar":"...","caption_ar":"... مع رابط https://power-to-tech-ai-company.pages.dev/","scenes":[{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"ابدأ مجاناً","headline":"...","voiceover":"..."}]}`,
+    { jsonMode: true, maxTokens: 900, temperature: 0.55 }
+  );
+  if (gRes) {
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: `أنت فارس (EMP-011) ونور (EMP-009) في Power To Tech مصر. اكتب سكريبت ريلز مصري طبيعي من 4 مشاهد لتاريخ ${cairo.date} لأصحاب المشاريع في مصر بدون اختلاق أرقام. أرجع JSON فقط بهذا الشكل: {"series_name":"...","title_ar":"...","caption_ar":"... مع رابط https://power-to-tech-ai-company.pages.dev/","scenes":[{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"ابدأ مجاناً","headline":"...","voiceover":"..."}]}` }] }],
-          generationConfig: { temperature: 0.6, maxOutputTokens: 900, responseMimeType: 'application/json' },
-        }),
-      });
-      if (r.ok) {
-        const j = await r.json();
-        let txt = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-        if (txt.startsWith('```')) txt = txt.split('\n', 1)[1]?.split('```')[0]?.trim() || txt;
-        const parsed = JSON.parse(txt);
-        if (Array.isArray(parsed.scenes) && parsed.scenes.length === 4) {
-          reelData = { ...parsed, script_source: 'gemini-3.5-flash-lite' };
-        }
+      let txt = gRes.text;
+      if (txt.startsWith('```')) txt = txt.split('\n', 1)[1]?.split('```')[0]?.trim() || txt;
+      const parsed = JSON.parse(txt);
+      if (Array.isArray(parsed.scenes) && parsed.scenes.length === 4) {
+        reelData = { ...parsed, script_source: gRes.model };
       }
     } catch (_) {}
   }
@@ -376,27 +403,16 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
   if (env && env.GEMINI_API_KEY) {
     const gemQuota = await getAndIncrementQuota(db, cairo.date, 'gemini_calls', MAX_DAILY_GEMINI_CALLS);
     if (gemQuota.allowed) {
-      try {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: `أنت الموظف ${targetEmp} في شركة Power To Tech مصر. اكتب سطراً واحداً فقط باللهجة المصرية يوثق تنفيذ المهمة المجدولة: ${objective}. ممنوع اختلاق أرباح أو عملاء.` }] }],
-            generationConfig: { temperature: 0.3, maxOutputTokens: 120 },
-          }),
-        });
-        if (r.ok) {
-          const j = await r.json();
-          const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-          if (txt) {
-            aiSummary = txt;
-            execMode = 'cloudflare_cron_live_gemini_3_5_flash_lite';
-          }
-        } else {
-          recoveredErrors.push(`gemini_http_${r.status}`);
-        }
-      } catch (e) {
-        recoveredErrors.push(`gemini_net:${String(e).slice(0, 80)}`);
+      const gTask = await callGeminiSmartCron(
+        env,
+        `أنت الموظف ${targetEmp} في شركة Power To Tech مصر. اكتب سطراً تنفيذياً واحداً بالعامية المصرية الذكية يوثق تنفيذ: ${objective}. ممنوع اختلاق أرباح أو عملاء.`,
+        { maxTokens: 320, temperature: 0.35 }
+      );
+      if (gTask) {
+        aiSummary = gTask.text;
+        execMode = `cloudflare_cron_live_${gTask.model.replace(/[^a-z0-9]/gi, '_')}`;
+      } else {
+        recoveredErrors.push('gemini_cascade_fallback');
       }
     } else {
       execMode = 'quota_protected_deterministic';

@@ -180,23 +180,25 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
   ]
 }}"""
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
-    payload = {
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.55, "maxOutputTokens": 1400, "responseMimeType": "application/json"},
-    }
     valid_brolls = ["scene_01_owner_busy.jpg", "scene_03_ecommerce_studio.jpg", "scene_02_owner_confident.jpg", "scene_04_architectural.jpg"]
     valid_modes = {"pure_cinema", "minimal_notif", "minimal_stat", "minimal_reply", "luxury_outro"}
 
-    for attempt in range(2):
+    for model_name in ["gemini-4-hydrogen", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]:
         try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            gcfg: dict[str, Any] = {"temperature": 0.55, "maxOutputTokens": 1600, "responseMimeType": "application/json"}
+            if "lite" not in model_name:
+                gcfg["thinkingConfig"] = {"thinkingBudget": 128}
+            payload = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": gcfg}
             req = urllib.request.Request(
                 url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                 headers={"Content-Type": "application/json"}, method="POST",
             )
-            with urllib.request.urlopen(req, timeout=25) as r:
+            with urllib.request.urlopen(req, timeout=22) as r:
                 d = json.loads(r.read().decode("utf-8"))
-            parsed = _extract_json_object(d["candidates"][0]["content"]["parts"][0]["text"])
+            parts = d["candidates"][0]["content"]["parts"]
+            raw_txt = "\n".join(str(p.get("text", "")) for p in parts if not p.get("thought") and p.get("text"))
+            parsed = _extract_json_object(raw_txt)
             scenes = parsed.get("scenes") or []
             if len(scenes) == 4 and all(s.get("voiceover") for s in scenes):
                 cd = parsed.setdefault("creative_decisions", {})
@@ -212,10 +214,10 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
                     if s.get("visual_mode") not in valid_modes:
                         s["visual_mode"] = "luxury_outro" if i == 3 else "pure_cinema"
                 scenes[3]["visual_mode"] = "luxury_outro"
-                parsed["script_source"] = "autonomous_creative_council_gemini_3_5"
+                parsed["script_source"] = f"autonomous_creative_council_{model_name.replace('-', '_')}"
                 return parsed
         except Exception as e:
-            print(f"[WARN] Creative Council attempt {attempt + 1}: {e}")
+            print(f"[WARN] Creative Council model {model_name} failed: {e}")
 
     return dict(COUNCIL_FALLBACK, script_source="creative_director_curated")
 
@@ -346,29 +348,38 @@ def align_scenes_with_gemini_multimodal(
             f"Identify the exact start_sec and end_sec when each of the 4 scenes is spoken:\n{lines_desc}\n"
             f'Return JSON ONLY: {{"timings":[{{"start":0.0,"end":6.0}},{{"start":6.0,"end":12.0}},{{"start":12.0,"end":19.0}},{{"start":19.0,"end":{total_dur:.2f}}}]}}'
         )
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
-        body = {
-            "contents": [{"role": "user", "parts": [{"text": prompt}, {"inline_data": {"mime_type": "audio/mp3", "data": b64}}]}],
-            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 300, "responseMimeType": "application/json"},
-        }
-        req = urllib.request.Request(
-            url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-            headers={"Content-Type": "application/json"}, method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=30) as r:
-            d = json.loads(r.read().decode("utf-8"))
-        parsed = _extract_json_object(d["candidates"][0]["content"]["parts"][0]["text"])
-        timings = parsed.get("timings") or []
-        if len(timings) == 4:
-            cleaned = []
-            prev_end = 0.0
-            for i, t in enumerate(timings):
-                st = prev_end
-                en = total_dur if i == 3 else max(st + 2.2, min(total_dur - (3 - i) * 2.0, float(t.get("end", baseline[i]["end"]))))
-                cleaned.append({"start": round(st, 2), "end": round(en, 2)})
-                prev_end = en
-            print(f"[SYNC] Gemini multimodal aligned exact human voice scene timings: {cleaned}")
-            return cleaned
+        for model_name in ["gemini-4-hydrogen", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+                gcfg: dict[str, Any] = {"temperature": 0.1, "maxOutputTokens": 450, "responseMimeType": "application/json"}
+                if "lite" not in model_name:
+                    gcfg["thinkingConfig"] = {"thinkingBudget": 128}
+                body = {
+                    "contents": [{"role": "user", "parts": [{"text": prompt}, {"inline_data": {"mime_type": "audio/mp3", "data": b64}}]}],
+                    "generationConfig": gcfg,
+                }
+                req = urllib.request.Request(
+                    url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                    headers={"Content-Type": "application/json"}, method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=22) as r:
+                    d = json.loads(r.read().decode("utf-8"))
+                parts = d["candidates"][0]["content"]["parts"]
+                raw_txt = "\n".join(str(p.get("text", "")) for p in parts if not p.get("thought") and p.get("text"))
+                parsed = _extract_json_object(raw_txt)
+                timings = parsed.get("timings") or []
+                if len(timings) == 4:
+                    cleaned = []
+                    prev_end = 0.0
+                    for i, t in enumerate(timings):
+                        st = prev_end
+                        en = total_dur if i == 3 else max(st + 2.2, min(total_dur - (3 - i) * 2.0, float(t.get("end", baseline[i]["end"]))))
+                        cleaned.append({"start": round(st, 2), "end": round(en, 2)})
+                        prev_end = en
+                    print(f"[SYNC] Gemini multimodal ({model_name}) aligned human voice timings: {cleaned}")
+                    return cleaned
+            except Exception as e:
+                print(f"[WARN] Multimodal audio align {model_name}: {e}")
     except Exception as e:
         print(f"[WARN] Audio alignment fallback to proportional timing: {e}")
 

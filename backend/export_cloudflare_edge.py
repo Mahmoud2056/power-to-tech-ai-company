@@ -151,10 +151,16 @@ landing_html = PUBLIC_LANDING_HTML.replace(
 (EDGE / "index.html").write_text(landing_html, encoding="utf-8")
 (EDGE / "landing.html").write_text(landing_html, encoding="utf-8")
 
-# 3. Copy Cloudflare Pages Functions templates into root functions/
-shutil.copy2(BASE / "cloudflare_edge_templates/health.js", FUNCS / "health.js")
-shutil.copy2(BASE / "cloudflare_edge_templates/api_catchall.js", FUNCS / "api/[[path]].js")
-shutil.copy2(BASE / "cloudflare_edge_templates/demo_live.js", FUNCS / "demos/live/[id].js")
+# 3. Copy Cloudflare Pages Functions templates ONLY if missing (never overwrite live functions/ edits!)
+for src_name, dst_rel in [
+    ("health.js", "health.js"),
+    ("api_catchall.js", "api/[[path]].js"),
+    ("demo_live.js", "demos/live/[id].js"),
+]:
+    dst = FUNCS / dst_rel
+    src = BASE / "cloudflare_edge_templates" / src_name
+    if src.exists() and not dst.exists():
+        shutil.copy2(src, dst)
 
 # 4. Export verified DB seed snapshot into SERVER-SIDE functions/_data.js (NEVER placed in public cloudflare_edge/!)
 conn = sqlite3.connect(str(DB))

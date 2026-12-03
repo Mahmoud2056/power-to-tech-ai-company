@@ -1,4 +1,4 @@
-"""Live Interchangeable LLM Client (Gemini primary + OpenAI-compatible fallback) with strict budget & fallback."""
+"""Live Interchangeable LLM Client (Gemini 4 Hydrogen primary -> Gemini 3 Flash -> 3.5 Flash Lite) with budget guard."""
 from __future__ import annotations
 
 import json
@@ -10,6 +10,8 @@ from typing import Any
 
 from .model_router import record_token_usage, select_provider_for_task
 
+SMART_GEMINI_CASCADE = ["gemini-4-hydrogen", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]
+
 
 def call_live_llm_if_configured(
     conn: sqlite3.Connection,
@@ -18,9 +20,9 @@ def call_live_llm_if_configured(
     user_prompt: str,
     complexity: str = "simple",
     confidential: bool = False,
-    max_tokens: int = 420,
+    max_tokens: int = 900,
 ) -> tuple[str | None, dict[str, Any]]:
-    """Attempt a real Gemini / OpenAI-compatible generation if API key is present in env; otherwise return (None, meta)."""
+    """Attempt real Gemini generation across newest models if GEMINI_API_KEY is present; otherwise deterministic fallback."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     try:
         provider = select_provider_for_task(
@@ -39,45 +41,48 @@ def call_live_llm_if_configured(
             "reason": "GEMINI_API_KEY env var not exported in backend process; using verified deterministic engine.",
         }
 
-    # Map model alias cleanly to verified live Gemini REST generateContent endpoint
-    model = os.environ.get("PTT_GEMINI_REST_MODEL", "gemini-3.5-flash-lite")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-    payload = {
-        "system_instruction": {"parts": [{"text": system_prompt}]},
-        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {"temperature": 0.4, "maxOutputTokens": max_tokens},
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        text = (
-            data.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [{}])[0]
-            .get("text", "")
-            .strip()
-        )
-        usage = data.get("usageMetadata", {})
-        tokens = int(usage.get("totalTokenCount", max_tokens))
-        cost = record_token_usage(conn, provider["provider_id"], employee_id, tokens)
-        if text:
-            return text, {
-                "mode": "live_gemini_llm",
-                "provider_id": provider["provider_id"],
-                "model": model,
-                "tokens": tokens,
-                "cost_egp": cost,
-            }
-        return None, {"mode": "empty_llm_fallback", "provider_id": provider["provider_id"]}
-    except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as exc:
-        return None, {
-            "mode": "llm_error_deterministic_fallback",
-            "provider_id": provider["provider_id"],
-            "error": str(exc)[:180],
+    override = os.environ.get("PTT_GEMINI_REST_MODEL", "").strip()
+    cascade = [override] + [m for m in SMART_GEMINI_CASCADE if m != override] if override else SMART_GEMINI_CASCADE
+    last_err = ""
+
+    for model in cascade:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        gen_cfg: dict[str, Any] = {"temperature": 0.45, "maxOutputTokens": max_tokens}
+        if "lite" not in model:
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 128}
+        payload = {
+            "system_instruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+            "generationConfig": gen_cfg,
         }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            text = "\n".join(str(p.get("text", "")).strip() for p in parts if not p.get("thought") and p.get("text")).strip()
+            if text:
+                usage = data.get("usageMetadata", {})
+                tokens = int(usage.get("totalTokenCount", max_tokens))
+                cost = record_token_usage(conn, provider["provider_id"], employee_id, tokens)
+                return text, {
+                    "mode": "live_gemini_llm",
+                    "provider_id": provider["provider_id"],
+                    "model": model,
+                    "tokens": tokens,
+                    "cost_egp": cost,
+                }
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as exc:
+            last_err = str(exc)[:180]
+            continue
+
+    return None, {
+        "mode": "llm_error_deterministic_fallback",
+        "provider_id": provider["provider_id"],
+        "error": last_err,
+    }

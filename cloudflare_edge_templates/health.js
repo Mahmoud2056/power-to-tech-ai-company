@@ -33,12 +33,12 @@ export async function onRequest(context) {
   return new Response(
     JSON.stringify({
       status: 'ok',
-      version: '5.0.0',
+      version: '5.1.0',
       company: 'Power To Tech',
-      deployment: 'Cloudflare Pages + D1 + Scheduled Cron Worker (24/7 Cloud Independent, 0 EGP)',
+      deployment: 'Cloudflare Pages + D1 + Scheduled Cron Worker + GitHub Actions Cloud Video (24/7 Cloud Independent, 0 EGP)',
       timestamp_cairo: nowCairoIso(),
       timezone: 'Africa/Cairo',
-      employees_registered: 31,
+      employees_registered: 33,
       lightweight_workers: 7,
       daily_founder_standup_cairo: '13:00',
       d1_connected: d1Connected,
@@ -48,6 +48,8 @@ export async function onRequest(context) {
       meta_configured: Boolean(env && env.META_PAGE_ACCESS_TOKEN),
       whatsapp_configured: Boolean(env && env.WHATSAPP_CLOUD_ACCESS_TOKEN && env.WHATSAPP_CLOUD_PHONE_NUMBER_ID),
       telegram_configured: Boolean(env && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_FOUNDER_CHAT_ID),
+      founder_auth_locked: Boolean(env && env.FOUNDER_AUTH_TOKEN),
+      autonomous_cloud_video: 'github_actions:engmahmoud2057-netizen/power-to-tech-ai-company',
       emergency_stop: emergencyStop,
     }),
     {
