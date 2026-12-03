@@ -10,12 +10,13 @@ jobs:
   autonomous_cycle:
     runs-on: ubuntu-latest
     steps:
-      - name: Healthcheck & Trigger Autonomous Employee Cycle (24/7)
+      - name: Verify Cloudflare and D1 (read-only)
         env:
           CLOUD_BASE_URL: ${{ vars.PTT_CLOUD_URL || 'https://power-to-tech-ai-company.pages.dev' }}
         run: |
-          echo "Checking Power To Tech 24/7 Cloud Health at $CLOUD_BASE_URL/health"
-          curl -fsS --max-time 15 "$CLOUD_BASE_URL/health" || echo "Cloud URL pending initial deploy"
-          echo ""
-          echo "Triggering Autonomous 30-Employee Cycle..."
-          curl -fsS --max-time 15 -X POST "$CLOUD_BASE_URL/api/operations/run-cycle" || echo "Cycle skipped until deploy completes"
+          set -euo pipefail
+          echo "Checking Power To Tech Cloudflare health"
+          health="$(curl -fsS --max-time 15 "$CLOUD_BASE_URL/health")"
+          jq -e '.status == "ok" and .d1_connected == true' <<<"$health" >/dev/null
+          echo "Cloudflare and D1 are reachable."
+          # Cloudflare Cron Worker runs employee cycles. Do not send a duplicate POST.

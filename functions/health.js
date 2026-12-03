@@ -4,7 +4,7 @@ function nowCairoIso() {
     timeZone: 'Africa/Cairo',
     year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(new Date());
   const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}:${m.second}`;
@@ -16,6 +16,7 @@ export async function onRequest(context) {
   let cronExecutions = 0;
   let durableTasks = 0;
   let emergencyStop = false;
+  let lastCron = null;
 
   if (env && env.DB) {
     try {
@@ -25,6 +26,9 @@ export async function onRequest(context) {
       if (c && c.value === 'true') emergencyStop = true;
       const cr = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first().catch(() => null);
       if (cr) cronExecutions = Number(cr.cnt || 0);
+      lastCron = await env.DB.prepare(
+        'SELECT created_at, status, tasks_executed FROM cron_executions ORDER BY created_at DESC, rowid DESC LIMIT 1'
+      ).first().catch(() => null);
       const tr = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM tasks').first().catch(() => null);
       if (tr) durableTasks = Number(tr.cnt || 0);
     } catch (_) {}
@@ -44,6 +48,11 @@ export async function onRequest(context) {
       d1_connected: d1Connected,
       durable_tasks_count: durableTasks,
       cron_executions_count: cronExecutions,
+      latest_cron_execution: lastCron ? {
+        timestamp_cairo: lastCron.created_at,
+        status: lastCron.status,
+        tasks_executed: Number(lastCron.tasks_executed || 0),
+      } : null,
       gemini_configured: Boolean(env && env.GEMINI_API_KEY),
       meta_configured: Boolean(env && env.META_PAGE_ACCESS_TOKEN),
       whatsapp_configured: Boolean(env && env.WHATSAPP_CLOUD_ACCESS_TOKEN && env.WHATSAPP_CLOUD_PHONE_NUMBER_ID),
@@ -56,6 +65,7 @@ export async function onRequest(context) {
       status: 200,
       headers: {
         'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
         'access-control-allow-origin': '*',
       },
     }

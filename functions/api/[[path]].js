@@ -12,7 +12,7 @@ function getCairoParts() {
     timeZone: 'Africa/Cairo',
     year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(new Date());
   return Object.fromEntries(parts.map((p) => [p.type, p.value]));
 }
@@ -474,7 +474,7 @@ async function getAudienceDashboard(env) {
   };
 }
 
-const SMART_GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+const SMART_GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
 
 async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
   if (!env || !env.GEMINI_API_KEY) return null;
@@ -488,20 +488,20 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
   }
 
   let bestPartial = null;
+  let reportedTokens = 0;
+  let usageReported = false;
   for (const model of SMART_GEMINI_MODELS) {
     try {
       const generationConfig = { temperature: temp, maxOutputTokens: maxTokens };
       if (model.startsWith('gemini-3.') && !model.includes('lite')) {
         generationConfig.thinkingConfig = { thinkingLevel: 'low' };
-      } else if (model.startsWith('gemini-2.5')) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
       if (opts.jsonMode) generationConfig.responseMimeType = 'application/json';
       const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
           signal: AbortSignal.timeout(model.includes('lite') ? 7000 : 12000),
           body: JSON.stringify({
             ...(systemPrompt ? { system_instruction: { parts: [{ text: systemPrompt }] } } : {}),
@@ -512,21 +512,28 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
       );
       if (resp.ok) {
         const j = await resp.json();
+        const tokens = j?.usageMetadata?.totalTokenCount;
+        if (Number.isSafeInteger(tokens) && tokens >= 0) {
+          reportedTokens += tokens;
+          usageReported = true;
+        }
         const cand = j?.candidates?.[0] || {};
         const finishReason = cand.finishReason || '';
         const parts = cand?.content?.parts || [];
         const text = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
         if (text) {
-          if (finishReason === 'MAX_TOKENS' && text.length < 300) {
-            if (!bestPartial || text.length > bestPartial.text.length) bestPartial = { text, model };
+          if (finishReason && finishReason !== 'STOP') {
+            if (finishReason === 'MAX_TOKENS' && (!bestPartial || text.length > bestPartial.text.length)) {
+              bestPartial = { text, model, partial: true };
+            }
             continue;
           }
-          return { text, model };
+          return { text, model, partial: false, usageTokens: usageReported ? reportedTokens : null };
         }
       }
     } catch (_) {}
   }
-  return bestPartial;
+  return bestPartial ? { ...bestPartial, usageTokens: usageReported ? reportedTokens : null } : null;
 }
 
 async function buildCompanyLiveSnapshot(env) {
@@ -1101,33 +1108,49 @@ async function executeFounderToolIntent(env, text) {
 async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', deps = [], opts = {}) {
   const employees = await getEmployeesMerged(env);
   const emp = employees.find((e) => e.id === empId) || employees[0];
-  const snapshot = opts.snapshot || await buildCompanyLiveSnapshot(env);
+  const db = env?.DB;
   const now = nowCairo();
-
-  const llmRes = await callGeminiSmart(
-    env,
-    buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || (requester === 'FOUNDER_TELEGRAM' ? 'telegram_direct' : 'executive_task')),
-    `${opts.extraContext ? opts.extraContext + '\n\n' : ''}أمر/مهمة المؤسس الآن: ${objective}`,
-    { history: opts.history || [], maxTokens: opts.maxTokens ?? 1000, temperature: 0.45 }
-  );
-  let summaryAr = llmRes?.text || null;
-  const usedModel = llmRes?.model || null;
-  const mode = summaryAr ? `live_${usedModel.replace(/[^a-z0-9]/gi, '_')}_cloud_d1` : 'cloudflare_d1_deterministic';
-
-  if (!summaryAr) {
-    if (emp.id === 'EMP-001') summaryAr = `عمر (CEO): عندنا ${snapshot.leads_count} فرصة، ${snapshot.demos_count} ديموهات لايف، ${snapshot.followers} متابع حقيقي على Power2Tech، والكاش المحصل 0.00 ج.م. الأولوية إرسال الديموهات لفرص القاهرة وقفل أول 6 عملاء.`;
-    else if (emp.id === 'EMP-002') summaryAr = `زياد (CTO): البنية السحابية شغالة 100% على Cloudflare Pages + D1 + Cron (${snapshot.cron_runs} جولة) + استوديو الفيديو السحابي MP4 على GitHub Actions بـ 0 جنيه.`;
-    else if (emp.id === 'EMP-031') summaryAr = `عاصم (النمو العضوي): Power2Tech عند ${snapshot.followers} متابع حقيقي (+${snapshot.net_new_followers} صافي) مع 5 سلاسل مصرية والـ 7 أدوات المجانية على الموقع بدون إعلانات.`;
-    else if (emp.id === 'EMP-032') summaryAr = `عمرو (التواصل متعدد القنوات): قائمة التواصل الآمن جاهزة بموافقة المؤسس وسقف 15 رسالة/قناة/يوم بدون سبام.`;
-    else if (emp.id === 'EMP-033') summaryAr = `بسمة (المجتمع وتطوير الأعمال): رصدنا فرص حقيقية في مصر من OpenStreetMap بروابط موثقة، وجاهزين لتحويل مستخدمي الأدوات المجانية لعملاء.`;
-    else if (emp.id === 'EMP-027') summaryAr = `مصطفى (CFO): الكاش المحصل المؤكد = 0.00 ج.م، المصروفات = 0.00 ج.م، وإعلانات الشهر 1 = 0 ج.م.`;
-    else if (emp.id === 'EMP-029') summaryAr = `ريم (الأمان): الحماية من Prompt Injection وعزل العملاء وقفل الصيدليات ومراقب توكن Meta مفعلة بالكامل.`;
-    else summaryAr = `${emp.name_ar} (${emp.role}): تم تنفيذ المطلوب على سحابة Cloudflare المستقلة — ${objective}`;
+  const dependencyIds = Array.isArray(deps) ? [...new Set(deps.map(String))] : [];
+  const unmet = [];
+  for (const id of dependencyIds) {
+    const previous = db
+      ? await db.prepare('SELECT status FROM tasks WHERE id = ?').bind(id).first()
+      : getFallback().tasks.find((task) => task.id === id);
+    if (String(previous?.status || '').toLowerCase() !== 'completed') unmet.push(id);
+    if (unmet.length) break;
   }
 
+  let llmRes = null;
+  if (!unmet.length && env?.GEMINI_API_KEY) {
+    const snapshot = opts.snapshot || await buildCompanyLiveSnapshot(env);
+    llmRes = await callGeminiSmart(
+      env,
+      buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || (requester === 'FOUNDER_TELEGRAM' ? 'telegram_direct' : 'executive_task')),
+      `${opts.extraContext ? opts.extraContext + '\n\n' : ''}أمر/مهمة المؤسس الآن: ${objective}`,
+      { history: opts.history || [], maxTokens: opts.maxTokens ?? 1000, temperature: 0.45 }
+    );
+  }
+  const hasAnalysis = Boolean(llmRes?.text && !llmRes.partial);
+  const usedModel = llmRes?.model || null;
+  const status = hasAnalysis ? 'completed' : 'blocked';
+  const mode = unmet.length ? 'blocked_dependency'
+    : hasAnalysis ? `live_${usedModel.replace(/[^a-z0-9]/gi, '_')}`
+    : !env?.GEMINI_API_KEY ? 'missing_gemini_key'
+    : llmRes?.partial ? 'incomplete_provider_response' : 'gemini_provider_unavailable';
+  const summaryAr = hasAnalysis ? llmRes.text
+    : unmet.length ? 'المهمة مستنية مهمة سابقة ما اكتملتش.'
+    : 'المحاولة اتسجلت، لكن مزود الذكاء الاصطناعي ما رجعش بتحليل مكتمل.';
   const taskId = uid('TSK');
-  const outputObj = { employee: `${emp.name_ar} (${emp.role})`, summary_ar: summaryAr, mode, model: usedModel || 'deterministic' };
-  const evidence = `Cloudflare D1 Durable Execution (${mode}) by ${emp.id} at ${now}`;
+  const usageTokens = llmRes?.usageTokens ?? null;
+  const outputObj = {
+    employee: `${emp.name_ar} (${emp.role})`, summary_ar: summaryAr, mode, model: usedModel,
+    execution_scope: hasAnalysis ? 'analysis_only' : 'attempt_only',
+    usage_tokens_reported: usageTokens, unmet_dependency_task_ids: unmet,
+  };
+  const place = db ? 'Cloudflare D1' : 'non-durable memory';
+  const evidence = hasAnalysis
+    ? `Employee analysis generated for ${emp.id} at ${now}; recorded in ${place}. No external action verified.`
+    : `Attempt recorded for ${emp.id} at ${now} in ${place}; no employee analysis generated (${mode}).`;
   const taskObj = {
     id: taskId,
     assigned_employee_id: emp.id,
@@ -1137,28 +1160,28 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
     objective,
     output: outputObj,
     completion_evidence: evidence,
-    dependency_task_ids: deps,
-    status: 'completed',
+    dependency_task_ids: dependencyIds,
+    status,
     created_at: now,
     updated_at: now,
   };
 
-  if (env && env.DB) {
-    await ensureD1(env.DB);
-    await env.DB.prepare(
+  if (db) {
+    await ensureD1(db);
+    await db.prepare(
       `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?)`
-    ).bind(taskId, emp.id, requester, emp.department, emp.worker_group, objective, JSON.stringify(outputObj), evidence, JSON.stringify(deps), now, now).run();
-    await env.DB.prepare(
-      `INSERT INTO employee_runtime (id, status, tasks_completed, tokens_used, updated_at) VALUES (?, 'idle', 1, 640, ?)
-       ON CONFLICT(id) DO UPDATE SET tasks_completed = tasks_completed + 1, tokens_used = tokens_used + 640, updated_at = excluded.updated_at`
-    ).bind(emp.id, now).run();
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(taskId, emp.id, requester, emp.department, emp.worker_group, objective, JSON.stringify(outputObj), evidence, JSON.stringify(dependencyIds), status, now, now).run();
+    await db.prepare(
+      `INSERT INTO employee_runtime (id, status, tasks_completed, tokens_used, updated_at) VALUES (?, 'idle', ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET tasks_completed = tasks_completed + excluded.tasks_completed, tokens_used = tokens_used + excluded.tokens_used, updated_at = excluded.updated_at`
+    ).bind(emp.id, hasAnalysis ? 1 : 0, usageTokens ?? 0, now).run();
   } else {
     const fb = getFallback();
     fb.tasks.unshift(taskObj);
-    emp.tasks_completed = (emp.tasks_completed || 0) + 1;
+    if (hasAnalysis) emp.tasks_completed = (emp.tasks_completed || 0) + 1;
   }
-  await logEvent(env, 'task.completed', emp.id, emp.department_code, { task_id: taskId, mode, objective: objective.slice(0, 90) });
+  await logEvent(env, hasAnalysis ? 'task.completed' : 'task.blocked', emp.id, emp.department_code, { task_id: taskId, mode, objective: objective.slice(0, 90) });
   return taskObj;
 }
 
@@ -2227,12 +2250,12 @@ export async function onRequest(context) {
           const t = await createAndRunTask(env, eid, obj, 'FOUNDER', deps);
           const aid = uid('ACT');
           const now = nowCairo();
-          const item = { id: aid, action_item_id: aid, meeting_id: mid, task_id: t.id, responsible_employee_id: eid, objective_ar: obj, dependencies: deps, deadline: todayCairo(), budget_egp: 0, completion_evidence: t.completion_evidence, status: 'COMPLETED' };
+          const item = { id: aid, action_item_id: aid, meeting_id: mid, task_id: t.id, responsible_employee_id: eid, objective_ar: obj, dependencies: deps, deadline: todayCairo(), budget_egp: 0, completion_evidence: t.completion_evidence, status: t.status === 'completed' ? 'COMPLETED' : 'BLOCKED' };
           if (db) {
             await db.prepare(
               `INSERT INTO meeting_action_items (id, meeting_id, task_id, responsible_employee_id, objective_ar, dependencies_json, deadline, budget_egp, acceptance_criteria, completion_evidence, status, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Verified cloud D1 task execution', ?, 'COMPLETED', ?, ?)`
-            ).bind(aid, mid, t.id, eid, obj, JSON.stringify(deps), todayCairo(), t.completion_evidence, now, now).run();
+               VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Employee analysis or recorded blocker', ?, ?, ?, ?)`
+            ).bind(aid, mid, t.id, eid, obj, JSON.stringify(deps), todayCairo(), t.completion_evidence, item.status, now, now).run();
           } else {
             mtg.action_items.push(item);
           }
@@ -2362,7 +2385,7 @@ export async function onRequest(context) {
       const count = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first())?.cnt || 0) : getFallback().cycle_index++;
       const emp = emps[count % emps.length];
       const done = await createAndRunTask(env, emp.id, (emp.daily_objectives || [])[0] || `دورة تشغيل تلقائية — ${emp.role}`, 'EMP-001');
-      return jsonRes({ status: 'executed', employee_id: emp.id, task_id: done.id, evidence: done.completion_evidence, d1_persisted: Boolean(db) });
+      return jsonRes({ status: done.status === 'completed' ? 'executed' : 'blocked', employee_id: emp.id, task_id: done.id, evidence: done.completion_evidence, d1_persisted: Boolean(db) });
     }
 
     if (path.startsWith('schedule/run/') && method === 'POST') {
@@ -2391,7 +2414,7 @@ export async function onRequest(context) {
           await inventTechAlternativeEdge(env, [], '08_00_morning_contingency', notifyTg);
         }
         const done = await createAndRunTask(env, slot.employee_id, `[${slot.time_cairo} Africa/Cairo] ${slot.title}`, 'SCHEDULER_CAIRO');
-        return jsonRes({ slot, timezone: 'Africa/Cairo', structured_output: { status: 'completed', task_id: done.id, decisions: done.output } });
+        return jsonRes({ slot, timezone: 'Africa/Cairo', structured_output: { status: done.status, task_id: done.id, decisions: done.output } });
       } catch (slotErr) {
         const recovered = await inventTechAlternativeEdge(env, [`Slot ${slotTime} error: ${String(slotErr).slice(0, 140)}`], `slot_recovery_${slotTime}`, true);
         return jsonRes({ slot, timezone: 'Africa/Cairo', structured_output: { status: 'recovered_with_contingency', task_id: recovered.task_id, contingency_id: recovered.id, decisions: { summary_ar: recovered.alternative_ar } } });
