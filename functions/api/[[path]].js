@@ -474,13 +474,12 @@ async function getAudienceDashboard(env) {
   };
 }
 
-const SMART_GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+const SMART_GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
 async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
   if (!env || !env.GEMINI_API_KEY) return null;
   const maxTokens = opts.maxTokens ?? 1800;
   const temp = opts.temperature ?? 0.45;
-  const thinkingBudget = opts.thinkingBudget ?? 128;
   const contents = Array.isArray(opts.history) ? [...opts.history] : [];
   if (Array.isArray(opts.parts)) {
     contents.push({ role: 'user', parts: opts.parts });
@@ -492,14 +491,18 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
   for (const model of SMART_GEMINI_MODELS) {
     try {
       const generationConfig = { temperature: temp, maxOutputTokens: maxTokens };
-      if (!model.includes('lite')) generationConfig.thinkingConfig = { thinkingBudget };
+      if (model.startsWith('gemini-3.') && !model.includes('lite')) {
+        generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+      } else if (model.startsWith('gemini-2.5')) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
       if (opts.jsonMode) generationConfig.responseMimeType = 'application/json';
       const resp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          signal: AbortSignal.timeout(model.includes('lite') ? 6000 : 9500),
+          signal: AbortSignal.timeout(model.includes('lite') ? 7000 : 12000),
           body: JSON.stringify({
             ...(systemPrompt ? { system_instruction: { parts: [{ text: systemPrompt }] } } : {}),
             contents,

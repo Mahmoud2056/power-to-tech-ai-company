@@ -213,7 +213,7 @@ async function publishScheduledFacebookPostIfDue(env, db, cairo) {
 
 async function callGeminiSmartCron(env, promptText, opts = {}) {
   if (!env?.GEMINI_API_KEY) return null;
-  const models = ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+  const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
   let bestPartial = null;
   for (const model of models) {
     try {
