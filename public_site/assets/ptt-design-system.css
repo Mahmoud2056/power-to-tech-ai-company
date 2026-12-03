@@ -96,10 +96,10 @@ button, input, select, textarea { font-family: inherit; }
 /* Header & Navigation */
 .ptt-header {
   position: sticky; top: 0; z-index: 100;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   background: var(--nav-bg);
   border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 .ptt-nav-bar {
   height: 68px;

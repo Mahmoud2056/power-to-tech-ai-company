@@ -115,11 +115,14 @@
               <button id="pttMobileBtn" class="ptt-icon-btn ptt-mobile-toggle" type="button" aria-expanded="false" aria-controls="pttMobileDrawer" aria-label="فتح القائمة">${MENU_SVG}</button>
             </div>
           </nav>
-        </div>
+        </div>`;
+      const existingDrawer = document.getElementById('pttMobileDrawer');
+      if (existingDrawer) existingDrawer.remove();
+      header.insertAdjacentHTML('afterend', `
         <div id="pttMobileDrawer" class="ptt-mobile-drawer" role="dialog" aria-label="قائمة الجوال">
           ${drawerHtml}
           <a href="/#free-audit" class="btn btn-primary btn-block" style="margin-top:8px;">ابدأ التحليل المجاني لمشروعك</a>
-        </div>`;
+        </div>`);
 
       const themeBtn = document.getElementById('pttThemeBtn');
       if (themeBtn) {

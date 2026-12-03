@@ -423,28 +423,32 @@ class _StandupMeetSectionState extends State<StandupMeetSection> with SingleTick
                 runSpacing: 8,
                 children: [
                   const Text('ناقش أي موظف وحوّل التوجيه لمهام تنفيذية', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  DropdownButton<String>(
-                    value: _selectedTargetEmp,
-                    hint: Text('توجيه لـ (${widget.employees.length} موظف)', style: const TextStyle(fontSize: 12)),
-                    dropdownColor: pttSurfaceColor(context),
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('توجيه ذكي تلقائي حسب الكلام', style: TextStyle(fontSize: 12))),
-                      for (final e in widget.employees)
-                        DropdownMenuItem(
-                          value: e['id'].toString(),
-                          child: Text('${e['id']} — ${e['name_ar']} (${e['role']})', style: const TextStyle(fontSize: 12)),
-                        ),
-                    ],
-                    onChanged: (val) async {
-                      setState(() => _selectedTargetEmp = val);
-                      if (val != null && _activeMeeting != null && _activeMeeting!['status'] == 'active') {
-                        final updated = await widget.api.inviteToMeeting(_activeMeeting!['id'].toString(), val);
-                        setState(() {
-                          _activeMeeting = updated;
-                          _toast = '➕ تم استدعاء $val داخل الاجتماع.';
-                        });
-                      }
-                    },
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 310),
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: _selectedTargetEmp,
+                      hint: Text('توجيه لـ (${widget.employees.length} موظف)', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                      dropdownColor: pttSurfaceColor(context),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('توجيه ذكي تلقائي حسب الكلام', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
+                        for (final e in widget.employees)
+                          DropdownMenuItem(
+                            value: e['id'].toString(),
+                            child: Text('${e['id']} — ${e['name_ar']} (${e['role']})', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                          ),
+                      ],
+                      onChanged: (val) async {
+                        setState(() => _selectedTargetEmp = val);
+                        if (val != null && _activeMeeting != null && _activeMeeting!['status'] == 'active') {
+                          final updated = await widget.api.inviteToMeeting(_activeMeeting!['id'].toString(), val);
+                          setState(() {
+                            _activeMeeting = updated;
+                            _toast = '➕ تم استدعاء $val داخل الاجتماع.';
+                          });
+                        }
+                      },
+                    ),
                   ),
                 ],
               ),
