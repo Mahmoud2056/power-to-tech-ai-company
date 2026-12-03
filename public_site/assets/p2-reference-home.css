@@ -1,0 +1,145 @@
+/* Public home only; leave portal, dashboard, and other public routes untouched. */
+.p2-reference-home {
+  background-color: #000;
+  --p2-panel: #0d1320;
+  --p2-edge: #263247;
+  --p2-ice: #d4e4ff;
+  --p2-accent: #9ec1fb;
+  --p2-shell: min(89.1%, 57.125rem);
+}
+.p2-reference-home #pttHeader,
+.p2-reference-home .p2-home-hero {
+  width: var(--p2-shell);
+  margin-inline: auto;
+  background: var(--p2-panel);
+  border: 1px solid var(--p2-edge);
+  color: #f7f9ff;
+}
+.p2-reference-home #pttHeader {
+  margin-top: clamp(.45rem, 1.55vw, 1rem);
+  position: relative;
+  inset-block-start: auto;
+  border-radius: clamp(1rem, 3.65vw, 2.5rem) clamp(1rem, 3.65vw, 2.5rem) 0 0;
+  border-bottom: 0;
+  backdrop-filter: none;
+  min-height: 4rem;
+}
+.p2-reference-home #pttHeader .ptt-nav-inner {
+  width: 100%;
+  min-height: 0;
+  padding: clamp(1.05rem, 5.3vw, 3.4rem) 6%;
+  justify-content: space-between;
+}
+.p2-reference-home #pttHeader .ptt-brand-mark,
+.p2-reference-home #pttHeader .ptt-brand-sub,
+.p2-reference-home #pttHeader .ptt-nav-inner > nav,
+.p2-reference-home #pttHeader .ptt-nav-actions > :not(.ptt-mobile-toggle) { display: none; }
+.p2-reference-home #pttHeader .ptt-brand-name {
+  white-space: nowrap; display: inline-block; direction: ltr;
+  color: #f7f9ff; font-size: clamp(1.25rem, 4.8vw, 3.1rem);
+  letter-spacing: -.045em;
+}
+.p2-reference-home #pttHeader .ptt-brand-name span { color: var(--p2-accent) !important; }
+.p2-reference-home #pttHeader .ptt-mobile-toggle {
+  display: grid;
+  place-items: center;
+  width: clamp(2.75rem, 7.75vw, 5rem);
+  height: clamp(2.75rem, 7.75vw, 5rem);
+  border-radius: 50%;
+  position: relative;
+  background: transparent; border-color: transparent; color: #f7f9ff;
+}
+
+.p2-reference-home #pttHeader .ptt-mobile-toggle::before {
+  content: "";
+  position: absolute;
+  inset: clamp(0rem, calc(5px - (100vw - 430px) * .027), .4rem);
+  border-radius: inherit;
+  background: #202d3e;
+}
+.p2-reference-home #pttHeader .ptt-mobile-toggle svg {
+  position: relative; width: clamp(1.2rem, 4.1vw, 2.4rem); height: auto; stroke-width: 2.2;
+}
+.p2-reference-home #mainContent > section:not(.p2-home-hero):not(.section-surface) { background-color: var(--ptt-bg); }
+.p2-reference-home .ptt-mobile-drawer:not(.open) { visibility: hidden; }
+
+.p2-reference-home .p2-home-hero {
+  container-type: inline-size;
+  border-top: 0;
+  border-radius: 0 0 clamp(1rem, 3.65vw, 2.5rem) clamp(1rem, 3.65vw, 2.5rem);
+  text-align: center;
+  padding: clamp(.9rem, 3.75vw, 4.25rem) 0 0;
+  margin-bottom: clamp(.45rem, 1.55vw, 1rem);
+}
+.p2-hero-tag {
+  display: inline-block;
+  padding: 2.2cqw 2.2cqw;
+  border-radius: 999px;
+  background: #202c3b;
+  color: #c0d1eb;
+  font: 500 clamp(.62rem, 3.1cqw, 1.85rem)/1.28 var(--font-en);
+  text-transform: uppercase;
+  letter-spacing: .025em;
+}
+.p2-home-hero h1 {
+  color: #f8faff;
+  font-size: clamp(1.55rem, 7.45cqw, 4.3rem);
+  line-height: 1.05;
+  font-weight: 700;
+  margin-top: 4.1cqw;
+}
+.p2-hero-lead {
+  color: #b2bdcf;
+  font-size: clamp(.875rem, 3.89cqw, 2.25rem);
+  line-height: 1.35;
+  max-width: 80%;
+  margin: 4.8cqw auto 0;
+  text-wrap: pretty;
+}
+.p2-start-btn {
+  display: inline-grid;
+  place-items: center;
+  min-height: 2.75rem;
+  margin: 3.45cqw auto 0;
+  padding: 2.2cqw 7.6cqw;
+  border-radius: 999px;
+  background: var(--p2-ice);
+  color: #10223e;
+  font-size: clamp(.92rem, 4.15cqw, 2.35rem);
+  font-weight: 600;
+  text-decoration: none;
+}
+.p2-start-btn:hover { background: #edf4ff; color: #10223e; }
+.p2-hero-art {
+  display: block;
+  width: 92%;
+  height: auto;
+  margin: 8.15cqw auto 0;
+  border: 1px solid #202b41;
+  border-radius: clamp(.75rem, 4.4cqw, 2.45rem);
+}
+.p2-hero-capabilities { display: grid; grid-template-columns: repeat(3,1fr); width: 89%; margin: 4.85cqw auto 4.4cqw; }
+.p2-hero-capabilities a {
+  display: grid; justify-items: center; align-content: start; gap: 1.33cqw;
+  padding: 1cqw .2rem;
+  color: #b9c1d0; border-radius: .5rem; text-decoration: none;
+  font-size: clamp(.875rem, 3.27cqw, 1.85rem);
+}
+.p2-hero-capabilities a:hover { color: #fff; }
+.p2-hero-capabilities svg {
+  width: clamp(1.15rem, 4.9cqw, 2.75rem); height: auto;
+  color: var(--p2-accent); stroke: currentColor;
+  stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+}
+.p2-reference-home :where(.p2-start-btn, .p2-hero-capabilities a, #pttMenuBtn):focus-visible {
+  outline: 2px solid #a4c9ff; outline-offset: 4px;
+}
+.p2-reference-home .mobile-sticky-cta { display: none; }
+.p2-workspace-demo { margin: 0 auto 2.25rem; max-width: 46rem; }
+.p2-workspace-demo .product-frame { width: 100%; }
+#free-audit { scroll-margin-top: 1rem; }
+@media (min-width: 900px) {
+  .p2-reference-home #pttHeader .ptt-nav-inner { padding-block: 1.45rem; }
+  .p2-reference-home .p2-home-hero { padding-top: 1.55rem; }
+  .p2-hero-art { max-width: 45rem; margin-top: 3.4cqw; }
+}

@@ -48,15 +48,15 @@
         const isEn = PTT.getLang() === 'en';
         PTT.renderIntegrationNotice('srvIntegrationNotice');
         const list = [
-          { ico: 'calendar', st: 'live', arT: 'إدارة السوشيال ميديا والنشر المجدول', enT: 'Social Media Management', arD: 'بناء خطة شهرية منظمة، مراجعتها داخل مساحة العملاء، ونشرها تلقائياً على صفحة فيسبوك عبر Meta Graph API الرسمي.', enD: 'Monthly calendar planning, one-click portal approvals, and official Meta Graph API Facebook Page publishing.' },
+          { id: 'marketing', ico: 'calendar', st: 'live', arT: 'إدارة السوشيال ميديا والنشر المجدول', enT: 'Social Media Management', arD: 'بناء خطة شهرية منظمة، مراجعتها داخل مساحة العملاء، ونشرها تلقائياً على صفحة فيسبوك عبر Meta Graph API الرسمي.', enD: 'Monthly calendar planning, one-click portal approvals, and official Meta Graph API Facebook Page publishing.' },
           { ico: 'sparkles', st: 'live', arT: 'صناعة المحتوى والريلز العمودية', enT: 'Content & Short Video Creation', arD: 'نصوص بيعية باللهجة المصرية والإنجليزية وتصميمات متناسقة وفيديوهات 1080×1920 30fps.', enD: 'Localized Egyptian Arabic & English copy, cohesive brand visuals, and vertical 1080x1920 30fps videos.' },
-          { ico: 'activity', st: 'live', arT: 'أتمتة مسار التسويق والـ Lead Capture', enT: 'Marketing Automation Workflows', arD: 'تحويل زوار أدواتك المجانية وموقعك تلقائياً إلى فرص مؤهلة داخل CRM مع تقييم واضح.', enD: 'Turn free tool visitors and website traffic into structured, qualified CRM opportunities.' },
+          { id: 'automation', ico: 'activity', st: 'live', arT: 'أتمتة مسار التسويق والـ Lead Capture', enT: 'Marketing Automation Workflows', arD: 'تحويل زوار أدواتك المجانية وموقعك تلقائياً إلى فرص مؤهلة داخل CRM مع تقييم واضح.', enD: 'Turn free tool visitors and website traffic into structured, qualified CRM opportunities.' },
           { ico: 'message', st: 'partial', arT: 'صندوق تواصل العملاء (Web + Handoff)', enT: 'Omnichannel Customer Communication', arD: 'مساعد موقع ذكي مربوط بكتالوجك المعتمد مع تصعيد بشري فوري. قنوات WhatsApp Cloud وIG DM متاحة فور موافقة Meta.', enD: 'Catalog-grounded Website AI chat with instant human handoff. WhatsApp Cloud & IG DM activate only after Meta approval.' },
-          { ico: 'briefcase', st: 'live', arT: 'إدارة العملاء والمبيعات CRM', enT: 'Sales CRM & Lead Management', arD: 'تتبع واضح لمراحل العميل المحتمل وحالة موافقته على التواصل والخطوة التالية لكل فرصة.', enD: 'Track every lead stage, consent eligibility, notes, and follow-up tasks cleanly.' },
+          { id: 'sales', ico: 'briefcase', st: 'live', arT: 'إدارة العملاء والمبيعات CRM', enT: 'Sales CRM & Lead Management', arD: 'تتبع واضح لمراحل العميل المحتمل وحالة موافقته على التواصل والخطوة التالية لكل فرصة.', enD: 'Track every lead stage, consent eligibility, notes, and follow-up tasks cleanly.' },
           { ico: 'barChart', st: 'live', arT: 'التقارير وتحليلات الأداء الحقيقية', enT: 'Factual Business Analytics', arD: 'عرض الأرقام المتاحة فعلياً من منشوراتك واستفساراتك وعملائك بدون أي بيانات مصطنعة.', enD: 'Clear metrics derived exclusively from real operational activity and verified sources.' },
         ];
         document.getElementById('srvCards').innerHTML = list.map((s) => `
-          <article class="card card-interactive">
+          <article class="card card-interactive"${s.id ? ` id="${s.id}" style="scroll-margin-top:90px;"` : ''}>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
               <div class="icon-box">${PTT.icon(s.ico, 20)}</div>
               <span class="badge ${s.st === 'live' ? 'badge-success' : 'badge-warning'}">${s.st === 'live' ? (isEn ? 'Operational' : 'مفعل') : (isEn ? 'Web Live • Meta Pending' : 'الويب مفعل • Meta معلق')}</span>

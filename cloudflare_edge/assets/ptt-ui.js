@@ -142,7 +142,13 @@
   }
 
   function toggleLang() {
-    applyLang(getLang() === 'ar' ? 'en' : 'ar');
+    const next = getLang() === 'ar' ? 'en' : 'ar';
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('lang')) {
+      url.searchParams.set('lang', next);
+      window.history.replaceState(window.history.state, '', url);
+    }
+    applyLang(next);
   }
 
   function onLangChange(fn) {
@@ -193,7 +199,14 @@
     if (header) {
       const linksHtml = NAV_ITEMS.map((n) => `<li><a href="${n.href}" ${n.key === activeKey ? 'aria-current="page"' : ''}>${isEn ? n.en : n.ar}</a></li>`).join('');
       const drawerHtml = NAV_ITEMS.map((n) => `<a href="${n.href}" ${n.key === activeKey ? 'aria-current="page"' : ''}><span>${isEn ? n.en : n.ar}</span>${icon('chevronRight', 16)}</a>`).join('');
+      const referenceHome = document.body.classList.contains('p2-reference-home');
       header.className = 'ptt-header';
+      const localeControls = `
+            <button id="pttLangBtn" class="icon-btn" type="button" aria-label="${isEn ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'}">
+              ${icon('globe', 16)}<span>${isEn ? 'عربي' : 'EN'}</span>
+            </button>
+            <button id="pttThemeBtn" class="icon-btn" type="button" aria-label="${isEn ? 'Toggle theme' : 'تبديل المظهر'}">${document.documentElement.getAttribute('data-theme') === 'dark' ? icon('sun', 17) : icon('moon', 17)}</button>
+      `;
       header.innerHTML = `
         <a class="skip-link" href="#mainContent">${isEn ? 'Skip to main content' : 'الانتقال مباشرة للمحتوى الرئيسي'}</a>
         <div class="container ptt-nav-inner">
@@ -208,21 +221,19 @@
             <ul class="ptt-nav-links">${linksHtml}</ul>
           </nav>
           <div class="ptt-nav-actions">
-            <button id="pttLangBtn" class="icon-btn" type="button" aria-label="${isEn ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'}">
-              ${icon('globe', 16)}<span>${isEn ? 'عربي' : 'EN'}</span>
-            </button>
-            <button id="pttThemeBtn" class="icon-btn" type="button" aria-label="${isEn ? 'Toggle theme' : 'تبديل المظهر'}">${document.documentElement.getAttribute('data-theme') === 'dark' ? icon('sun', 17) : icon('moon', 17)}</button>
+            ${referenceHome ? '' : localeControls}
             <a href="/#free-audit" class="btn btn-primary ptt-nav-cta-desktop">${isEn ? 'Analyze Free' : 'حلّل مشروعك مجانًا'}</a>
-            <button id="pttMenuBtn" class="icon-btn ptt-mobile-toggle" type="button" aria-label="${isEn ? 'Open navigation menu' : 'فتح القائمة'}" aria-expanded="false">${icon('menu', 20)}</button>
+            <button id="pttMenuBtn" class="icon-btn ptt-mobile-toggle" type="button" aria-label="${isEn ? 'Open navigation menu' : 'فتح القائمة'}" aria-expanded="false" aria-controls="pttMobileDrawer">${referenceHome ? '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h10"/></svg>' : icon('menu', 20)}</button>
           </div>
         </div>
         <div id="pttDrawerBackdrop" class="ptt-drawer-backdrop"></div>
-        <aside id="pttMobileDrawer" class="ptt-mobile-drawer" aria-label="${isEn ? 'Mobile navigation' : 'قائمة الجوال'}">
+        <aside id="pttMobileDrawer" class="ptt-mobile-drawer" inert aria-hidden="true" aria-label="${isEn ? 'Mobile navigation' : 'قائمة الجوال'}">
           <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--ptt-border);">
             <strong style="font-family:var(--font-en);">P2<span style="color:var(--ptt-primary);">Tech</span></strong>
             <button id="pttDrawerClose" class="icon-btn" type="button" aria-label="${isEn ? 'Close menu' : 'إغلاق القائمة'}">${icon('x', 18)}</button>
           </div>
           <div class="ptt-drawer-links">${drawerHtml}</div>
+          ${referenceHome ? `<div style="display:flex;gap:8px;">${localeControls}</div>` : ''}
           <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1px solid var(--ptt-border);">
             <a href="/#free-audit" class="btn btn-primary">${isEn ? 'Analyze Your Business Free' : 'حلّل مشروعك مجانًا'}</a>
             <a href="/contact/" class="btn btn-secondary">${isEn ? 'Contact Sales' : 'تواصل مع المبيعات'}</a>
@@ -230,7 +241,10 @@
         </aside>
       `;
 
-      document.getElementById('pttLangBtn')?.addEventListener('click', toggleLang);
+      document.getElementById('pttLangBtn')?.addEventListener('click', () => {
+        toggleLang();
+        if (referenceHome) document.getElementById('pttMenuBtn')?.focus();
+      });
       document.getElementById('pttThemeBtn')?.addEventListener('click', () => {
         const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
         applyTheme(next, 'ptt_theme_public');
@@ -241,15 +255,31 @@
       const backdrop = document.getElementById('pttDrawerBackdrop');
       const closeBtn = document.getElementById('pttDrawerClose');
       const setDrawer = (open) => {
+        const changed = drawer?.classList.contains('open') !== open;
+        if (changed && !open && drawer?.contains(document.activeElement)) menuBtn?.focus();
         drawer?.classList.toggle('open', open);
         backdrop?.classList.toggle('open', open);
         menuBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (drawer) {
+          drawer.inert = !open;
+          drawer.setAttribute('aria-hidden', String(!open));
+          if (changed && open) closeBtn?.focus();
+        }
       };
       menuBtn?.addEventListener('click', () => setDrawer(!drawer.classList.contains('open')));
       backdrop?.addEventListener('click', () => setDrawer(false));
       closeBtn?.addEventListener('click', () => setDrawer(false));
       drawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setDrawer(false)));
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setDrawer(false); });
+      header.onkeydown = (event) => {
+        if (!drawer?.classList.contains('open')) return;
+        if (event.key === 'Escape') { event.preventDefault(); setDrawer(false); return; }
+        if (event.key !== 'Tab') return;
+        const focusable = Array.from(drawer.querySelectorAll('a[href],button:not([disabled])'));
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      };
     }
 
     const footer = document.getElementById('pttFooter');
@@ -487,6 +517,7 @@
   }
 
   function initPage(activeKey, defaultTheme = 'light') {
+    document.body.dataset.pttPublicPage = activeKey;
     applyTheme(getTheme(defaultTheme), defaultTheme === 'dark' ? 'ptt_theme_app' : 'ptt_theme_public');
     currentActiveKey = activeKey;
     applyLang(getLang());

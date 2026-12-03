@@ -10,48 +10,33 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/ptt-design-system.css" />
+  <link rel="stylesheet" href="/assets/p2-reference-home.css" />
 </head>
-<body class="has-mobile-cta">
+<body class="p2-reference-home">
   <header id="pttHeader"></header>
 
   <main id="mainContent">
-    <!-- SECTION 1 — HERO -->
-    <section class="hero">
-      <div class="container hero-grid">
-        <div>
-          <span class="badge badge-primary" data-i18n-ar="منصة SaaS للتسويق والمبيعات الذكية في مصر" data-i18n-en="AI Marketing & Sales SaaS for Egyptian SMBs">منصة SaaS للتسويق والمبيعات الذكية في مصر</span>
-          <h1 class="display-title" style="margin-top:16px;" data-i18n-html data-i18n-ar="خلّي مشروعك يشتغل بذكاء.<br/>وسوّق لعملائك بسهولة." data-i18n-en="Run your business smarter.<br/>Market to customers effortlessly.">خلّي مشروعك يشتغل بذكاء.<br/>وسوّق لعملائك بسهولة.</h1>
-          <p class="lead" style="margin-top:18px;max-width:560px;" data-i18n-ar="من تنظيم المحتوى وإدارة العملاء إلى أتمتة عمليات التسويق، اجمع أدوات نمو مشروعك في منصة واحدة بأسعار واضحة بالجنيه المصري وبدون تعقيد تقني." data-i18n-en="From structured social content and lead tracking to compliant AI customer communication — run your entire growth workflow from one transparent EGP platform.">من تنظيم المحتوى وإدارة العملاء إلى أتمتة عمليات التسويق، اجمع أدوات نمو مشروعك في منصة واحدة بأسعار واضحة بالجنيه المصري وبدون تعقيد تقني.</p>
-
-          <div class="hero-ctas">
-            <a href="#free-audit" class="btn btn-primary btn-lg" data-i18n-ar="حلّل مشروعك مجانًا" data-i18n-en="Analyze Your Business Free">حلّل مشروعك مجانًا</a>
-            <a href="#product-demo" class="btn btn-secondary btn-lg" data-i18n-ar="شاهد تجربة حقيقية" data-i18n-en="View Live Demo">شاهد تجربة حقيقية</a>
-          </div>
-
-          <div class="hero-proof">
-            <span><span class="status-dot dot-success"></span><span data-i18n-ar="تقييم جاهزية مجاني خلال دقيقة" data-i18n-en="1-minute free readiness audit">تقييم جاهزية مجاني خلال دقيقة</span></span>
-            <span><span class="status-dot dot-primary"></span><span data-i18n-ar="مساحة عملاء معزولة بأسعارك فقط" data-i18n-en="Isolated workspace with your verified prices">مساحة عملاء معزولة بأسعارك فقط</span></span>
-            <span><span class="status-dot dot-success"></span><span data-i18n-html data-i18n-ar="استجابة <span class='bidi-ltr'>24/7</span> على شات الموقع" data-i18n-en="<span class='bidi-ltr'>24/7</span> Website AI availability">استجابة <span class="bidi-ltr">24/7</span> على شات الموقع</span></span>
-          </div>
-        </div>
-
-        <!-- Authentic Interactive Product Preview (Intercom + Linear Inspired) -->
-        <div class="product-frame" aria-label="Product preview">
-          <div class="product-frame-bar">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <div class="window-dots"><i></i><i></i><i></i></div>
-              <span class="bidi-ltr" style="font-weight:600;color:var(--ptt-text);">P2Tech Workspace</span>
-            </div>
-            <span class="badge badge-demo">INTERACTIVE DEMO</span>
-          </div>
-          <div class="product-tabs" role="tablist" aria-label="Workspace preview tabs">
-            <button class="tab-pill active" type="button" role="tab" aria-selected="true" data-hero-tab="inbox" data-i18n-ar="صندوق العملاء الذكي" data-i18n-en="AI Customer Inbox">صندوق العملاء الذكي</button>
-            <button class="tab-pill" type="button" role="tab" aria-selected="false" data-hero-tab="calendar" data-i18n-ar="موافقات المحتوى" data-i18n-en="Content Approvals">موافقات المحتوى</button>
-            <button class="tab-pill" type="button" role="tab" aria-selected="false" data-hero-tab="crm" data-i18n-ar="متابعة المبيعات CRM" data-i18n-en="Sales CRM">متابعة المبيعات CRM</button>
-          </div>
-          <div class="product-frame-body" id="heroPreviewBody"></div>
-        </div>
-      </div>
+    <!-- P2Tech home hero: reference-led, RTL by default -->
+    <section class="p2-home-hero" aria-labelledby="p2HeroTitle">
+      <span class="p2-hero-tag" lang="en" dir="ltr">Intelligent Business Solutions</span>
+      <h1 id="p2HeroTitle" data-i18n-html data-i18n-ar="بيزنس<br/>أذكى." data-i18n-en="Smarter<br/>business.">بيزنس<br/>أذكى.</h1>
+      <p class="p2-hero-lead" data-i18n-ar="فريق ذكي يدير تسويقك ومبيعاتك، بينما تركز أنت على تطوير مشروعك." data-i18n-en="A smart team runs your marketing and sales, so you can focus on growing your business.">فريق ذكي يدير تسويقك ومبيعاتك، بينما تركز أنت على تطوير مشروعك.</p>
+      <a class="p2-start-btn" href="#free-audit" data-i18n-ar="ابدأ تجربتك المجانية" data-i18n-en="Start your free trial">ابدأ تجربتك المجانية</a>
+      <img class="p2-hero-art" src="/assets/p2-glass-hero.svg" width="840" height="472" alt="" fetchpriority="high" />
+      <nav class="p2-hero-capabilities" data-aria-ar="حلول P2Tech" data-aria-en="P2Tech solutions" aria-label="حلول P2Tech">
+        <a href="/services/#marketing">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 11 17-5v12L3 14v-3Zm3 4 2 4c.6 1.2 2.7.8 2.7-.6v-2.6"/></svg>
+          <span data-i18n-ar="التسويق" data-i18n-en="Marketing">التسويق</span>
+        </a>
+        <a href="/services/#automation">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M7 11v3a3 3 0 0 0 3 3h3"/></svg>
+          <span data-i18n-ar="الأتمتة" data-i18n-en="Automation">الأتمتة</span>
+        </a>
+        <a href="/services/#sales">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-5 4V6a2 2 0 0 1 2-2Zm13 7h3a2 2 0 0 1 2 2v8l-4-3h-5a2 2 0 0 1-2-2"/></svg>
+          <span data-i18n-ar="المبيعات" data-i18n-en="Sales">المبيعات</span>
+        </a>
+      </nav>
     </section>
 
     <!-- SECTION 2 — TRUST (VERIFIABLE FACTS ONLY, ZERO FAKE LOGOS/TESTIMONIALS) -->
@@ -143,6 +128,23 @@
           <span class="eyebrow" data-i18n-ar="تجربة حقيقية قبل الاشتراك" data-i18n-en="Real Product Walkthrough">تجربة حقيقية قبل الاشتراك</span>
           <h2 data-i18n-ar="شاهد المنصة والفيديو التسويقي الفعلي — ثم حلّل مشروعك مجانًا" data-i18n-en="Explore live demos, real video output, and your instant readiness audit">شاهد المنصة والفيديو التسويقي الفعلي — ثم حلّل مشروعك مجانًا</h2>
         </div>
+
+        <div class="p2-workspace-demo"><!-- Authentic Interactive Product Preview (Intercom + Linear Inspired) -->
+        <div class="product-frame" aria-label="Product preview">
+          <div class="product-frame-bar">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="window-dots"><i></i><i></i><i></i></div>
+              <span class="bidi-ltr" style="font-weight:600;color:var(--ptt-text);">P2Tech Workspace</span>
+            </div>
+            <span class="badge badge-demo">INTERACTIVE DEMO</span>
+          </div>
+          <div class="product-tabs" role="tablist" aria-label="Workspace preview tabs">
+            <button class="tab-pill active" type="button" role="tab" aria-selected="true" data-hero-tab="inbox" data-i18n-ar="صندوق العملاء الذكي" data-i18n-en="AI Customer Inbox">صندوق العملاء الذكي</button>
+            <button class="tab-pill" type="button" role="tab" aria-selected="false" data-hero-tab="calendar" data-i18n-ar="موافقات المحتوى" data-i18n-en="Content Approvals">موافقات المحتوى</button>
+            <button class="tab-pill" type="button" role="tab" aria-selected="false" data-hero-tab="crm" data-i18n-ar="متابعة المبيعات CRM" data-i18n-en="Sales CRM">متابعة المبيعات CRM</button>
+          </div>
+          <div class="product-frame-body" id="heroPreviewBody"></div>
+        </div></div>
 
         <div class="grid-3" style="margin-bottom:36px;">
           <article class="card card-interactive">

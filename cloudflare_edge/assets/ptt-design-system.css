@@ -589,3 +589,41 @@ html[dir="rtl"] .detail-drawer { transform: translateX(-105%); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+
+/* P2Tech public pages: carry the landing page's blue glass identity through
+   to the product journey while retaining the visitor's light/dark setting. */
+[data-ptt-public-page] {
+  --r-md: 12px;
+  --r-lg: 20px;
+  --r-xl: 24px;
+}
+[data-theme="dark"] [data-ptt-public-page] {
+  --ptt-bg: #0d1320;
+  --ptt-surface: #151e2e;
+  --ptt-surface-subtle: #202d3e;
+  --ptt-surface-hover: #28374c;
+  --ptt-accent: #9ec1fb;
+  --ptt-primary: #a7c7ff;
+  --ptt-primary-hover: #c8ddff;
+  --ptt-primary-fg: #10223e;
+  --ptt-primary-soft: #233655;
+  --ptt-nav-bg: rgba(13, 19, 32, .93);
+}
+[data-ptt-public-page]:not([data-ptt-public-page="home"]) #mainContent > section:first-child .section-head {
+  max-width: none;
+  padding: clamp(1.4rem, 5vw, 3.8rem);
+  border: 1px solid #263550;
+  border-radius: clamp(18px, 3vw, 32px);
+  background: radial-gradient(ellipse at 17% 0%, #26395d 0%, #131e31 42%, #0d1320 82%);
+}
+[data-ptt-public-page]:not([data-ptt-public-page="home"]) #mainContent > section:first-child .section-head h1,
+[data-ptt-public-page]:not([data-ptt-public-page="home"]) #mainContent > section:first-child .section-head h2 { color: #f7f9ff; }
+[data-ptt-public-page]:not([data-ptt-public-page="home"]) #mainContent > section:first-child .section-head .eyebrow { color: #adcaff; }
+[data-ptt-public-page]:not([data-ptt-public-page="home"]) #mainContent > section:first-child .section-head :is(.lead, .muted, .small) { color: #c3d0e3; }
+[data-ptt-public-page] .ptt-mobile-drawer[inert] { visibility: hidden; }
+[data-ptt-public-page] .skip-link { color: var(--ptt-primary-fg); }
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-ptt-public-page]) { scroll-behavior: auto; }
+  [data-ptt-public-page] :is(.ptt-mobile-drawer,.ptt-drawer-backdrop,.card-interactive,.btn) { transition: none; }
+}
