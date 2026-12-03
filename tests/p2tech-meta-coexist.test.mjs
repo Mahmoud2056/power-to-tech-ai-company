@@ -7,7 +7,7 @@ globalThis.crypto ||= webcrypto;
 const syntheticSecret = 'fake-meta-app-credential';
 const syntheticVerify = 'fake-meta-verify-credential';
 const fakeWa = '123456789012345', fakePhone = '123456789099999';
-const pageId = '61597328244287', previousPage = '999999999999999';
+const pageId = '1476777775520022', publicProfileId = '61597328244287', previousPage = '999999999999999';
 const web = 'https://unit-test.invalid/api/webhooks/coexist/';
 function envFor(options = {}) {
   const writes = [];
@@ -67,10 +67,11 @@ test('Facebook receipts are signed and scoped to the new Page, never the legacy 
   const env=envFor();
   assert.equal((await invoke(sign('facebook',page(),'wrong'),env,'facebook')).status,403);
   assert.equal((await invoke(sign('facebook',page(previousPage)),env,'facebook')).status,403);
+  assert.equal((await invoke(sign('facebook',page(publicProfileId)),env,'facebook')).status,403);
   assert.equal((await invoke(sign('facebook',page()),env,'facebook')).status,200);
   assert.equal(env.DB.writes.length,1);
   assert.equal(env.DB.writes[0][0],'facebook');
-  assert.doesNotMatch(JSON.stringify(env.DB.writes),/SYNTHETIC_PERSONAL|fake-meta|61597328244287/);
+  assert.doesNotMatch(JSON.stringify(env.DB.writes),/SYNTHETIC_PERSONAL|fake-meta|1476777775520022|61597328244287/);
 });
 
 test('WhatsApp requires the exact new account and phone IDs without recording either', async (t) => {

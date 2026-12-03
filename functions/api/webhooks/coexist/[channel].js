@@ -1,5 +1,6 @@
 // Candidate coexistence lane. No outbound calls, no payload storage, no legacy configuration changes.
-const NEW_P2TECH_PAGE_ID = '61597328244287';
+// Messenger API Settings identifies this Page by its Graph asset ID, not its public profile URL.
+const NEW_P2TECH_PAGE_ID = '1476777775520022';
 const MAX_BYTES = 256 * 1024;
 const textEncoder = new TextEncoder();
 
