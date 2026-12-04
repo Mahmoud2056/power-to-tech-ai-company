@@ -813,8 +813,8 @@ def send_video_to_telegram(
         return {"raw": out[:300]}
 
 
-def run_hager_qa_and_ceo_signoff(mp4_path: Path, duration: float) -> dict[str, Any]:
-    """Automated QA Gate (Hager EMP-028 + Reem EMP-029 + CEO Omar EMP-001 autonomous sign-off)."""
+def run_technical_qa(mp4_path: Path, duration: float) -> dict[str, Any]:
+    """Check container, dimensions, audio stream and video duration only."""
     size = mp4_path.stat().st_size if mp4_path.exists() else 0
     probe = subprocess.check_output(
         ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", str(mp4_path)],
@@ -832,31 +832,28 @@ def run_hager_qa_and_ceo_signoff(mp4_path: Path, duration: float) -> dict[str, A
     passed = all(checks.values())
     return {
         "qa_passed": passed,
-        "qa_owner": "EMP-028 Hager + EMP-029 Reem",
-        "executive_signoff": "EMP-001 Omar (CEO Autonomous Sign-Off)" if passed else "BLOCKED_BY_QA",
+        "qa_scope": "technical_file_checks_only",
+        "independent_editorial_review": "not_attested",
         "checks": checks,
     }
 
 
-def _graph_json(url: str, token: str, form: dict[str, str] | None = None, timeout: int = 30) -> dict[str, Any]:
-    import urllib.parse
-    headers = {"Authorization": f"Bearer {token}"}
-    data = urllib.parse.urlencode(form).encode("utf-8") if form is not None else None
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
-
 
 def publish_reel_via_cloudflare_bridge(mp4_path: Path, script: dict[str, Any]) -> dict[str, Any]:
-    """Publishes verified 30fps MP4 Reel to P2Tech (1476777775520022) via Cloudflare Pages secure bridge."""
-    key = os.environ.get("P2TECH_REEL_PUBLISH_KEY", "").strip()
+    """Submit once to the scoped P2Tech Pages bridge; only the bridge can verify publication."""
+    video_state = os.environ.get("P2TECH_REEL_STATE", "PUBLISHED").strip().upper()
+    if video_state not in ("DRAFT", "PUBLISHED"):
+        return {"status": "invalid_reel_state"}
+    key_name = "P2TECH_REEL_PUBLISH_KEY" if video_state == "PUBLISHED" else "P2TECH_DRAFT_TEST_KEY"
+    key = os.environ.get(key_name, "").strip()
     if not key:
         return {"status": "skipped_missing_cloudflare_publish_key"}
-    base_url = os.environ.get("P2TECH_CLOUD_BASE_URL", "https://power-to-tech-ai-company.pages.dev").rstrip("/")
+    base_url = "https://power-to-tech-ai-company.pages.dev"
     caption = str(script.get("caption_ar") or script.get("title_ar") or "P2Tech")
     title = str(script.get("title_ar") or "P2Tech Autonomous Reel")
     slot = os.environ.get("REEL_SLOT", "auto").strip()
-    video_state = os.environ.get("P2TECH_REEL_STATE", "PUBLISHED").strip().upper()
+    run_id = os.environ.get("GITHUB_RUN_ID", "").strip()
+    idem = {"X-Reel-Idempotency-Key": "github-run-" + run_id} if run_id.isdigit() and len(run_id) <= 30 else {}
     mp4_bytes = mp4_path.read_bytes()
     req = urllib.request.Request(
         f"{base_url}/api/ops/p2tech-publish-reel",
@@ -869,104 +866,25 @@ def publish_reel_via_cloudflare_bridge(mp4_path: Path, script: dict[str, Any]) -
             "X-Reel-Title-B64": base64.b64encode(title.encode("utf-8")).decode("ascii"),
             "X-Reel-Slot": slot,
             "X-Reel-State": video_state,
+            **idem,
         },
         method="POST",
     )
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
     try:
-        with urllib.request.urlopen(req, timeout=110) as r:
+        with urllib.request.build_opener(NoRedirect()).open(req, timeout=110) as r:
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="ignore")
-        return {"status": f"cloudflare_bridge_http_{e.code}", "detail": body[:300]}
-    except Exception as e:
-        return {"status": "cloudflare_bridge_error", "detail": str(e)[:240]}
+        return {"status": f"cloudflare_bridge_http_{e.code}", "automatic_resend": False}
+    except Exception:
+        return {"status": "cloudflare_bridge_unconfirmed", "automatic_resend": False}
 
 
 def publish_video_to_facebook(mp4_path: Path, script: dict[str, Any]) -> dict[str, Any]:
-    """Native Facebook Reels API v27.0 publisher strictly pinned to P2Tech Page 1476777775520022.
-    Prefers scoped Cloudflare Pages bridge when P2TECH_REEL_PUBLISH_KEY is configured so Meta Page tokens
-    never need to leave Cloudflare Secrets, and falls back to direct Graph API when P2TECH_PAGE_ACCESS_TOKEN matches 1476777775520022.
-    """
-    if os.environ.get("P2TECH_REEL_PUBLISH_KEY", "").strip():
-        return publish_reel_via_cloudflare_bridge(mp4_path, script)
-
-    import time
-    token = os.environ.get("P2TECH_PAGE_ACCESS_TOKEN", "").strip()
-    if not token:
-        return {"status": "skipped_missing_p2tech_page_token", "page_id": P2TECH_PAGE_ID}
-
-    # 1. Verify token belongs strictly to P2Tech (1476777775520022) — NEVER publish to legacy page!
-    me = _graph_json("https://graph.facebook.com/v27.0/me?fields=id,name", token)
-    if str(me.get("id", "")) != P2TECH_PAGE_ID:
-        return {"status": "blocked_wrong_page_token", "expected_page_id": P2TECH_PAGE_ID, "resolved_id": me.get("id")}
-
-    # 2. Start native video_reels upload session
-    started = _graph_json(
-        f"https://graph.facebook.com/v27.0/{P2TECH_PAGE_ID}/video_reels",
-        token,
-        {"upload_phase": "start"},
-    )
-    video_id = str(started.get("video_id", ""))
-    upload_url = str(started.get("upload_url", ""))
-    if not video_id or not upload_url.startswith("https://rupload.facebook.com/"):
-        return {"status": "reel_start_failed", "response": started}
-
-    # 3. Upload MP4 bytes to rupload.facebook.com
-    mp4_bytes = mp4_path.read_bytes()
-    up_req = urllib.request.Request(
-        upload_url,
-        data=mp4_bytes,
-        headers={
-            "Authorization": f"OAuth {token}",
-            "Content-Type": "application/octet-stream",
-            "offset": "0",
-            "file_size": str(len(mp4_bytes)),
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(up_req, timeout=90) as r:
-        up_res = json.loads(r.read().decode("utf-8"))
-    if not up_res.get("success"):
-        return {"status": "reel_upload_failed", "video_id": video_id, "response": up_res}
-
-    # 4. Finish & publish native Reel (CEO Omar EMP-001 autonomous sign-off -> PUBLISHED)
-    video_state = os.environ.get("P2TECH_REEL_STATE", "PUBLISHED").strip().upper()
-    if video_state not in ("PUBLISHED", "DRAFT"):
-        video_state = "PUBLISHED"
-    caption = str(script.get("caption_ar") or script.get("title_ar") or "P2Tech — الحل الذكي لمشروعك في مصر")
-    finished = _graph_json(
-        f"https://graph.facebook.com/v27.0/{P2TECH_PAGE_ID}/video_reels",
-        token,
-        {
-            "upload_phase": "finish",
-            "video_id": video_id,
-            "video_state": video_state,
-            "description": caption[:2000],
-        },
-    )
-
-    # 5. Poll processing status briefly so we return verified state
-    final_status = {}
-    for _ in range(8):
-        time.sleep(5)
-        try:
-            final_status = _graph_json(f"https://graph.facebook.com/v27.0/{video_id}?fields=id,status", token)
-            st = final_status.get("status", {})
-            if st.get("video_status") == "ready" or st.get("processing_phase", {}).get("status") in ("complete", "completed"):
-                break
-        except Exception:
-            break
-
-    reel_url = f"https://www.facebook.com/reel/{video_id}"
-    return {
-        "status": "published_live_verified" if video_state == "PUBLISHED" else "draft_verified",
-        "page_id": P2TECH_PAGE_ID,
-        "video_id": video_id,
-        "post_id": finished.get("post_id"),
-        "video_state": video_state,
-        "reel_url": reel_url,
-        "meta_status": final_status.get("status"),
-    }
+    return publish_reel_via_cloudflare_bridge(mp4_path, script)
 
 
 def main() -> int:
@@ -984,8 +902,8 @@ def main() -> int:
     size_mb = mp4_path.stat().st_size / (1024 * 1024)
     print(f"[RENDERED] {mp4_path} ({size_mb:.2f} MB, {dur:.1f}s, voice={voice_used}, nano_banana_imgs={custom_imgs})")
 
-    qa = run_hager_qa_and_ceo_signoff(mp4_path, dur)
-    print("[QA & CEO SIGNOFF]", json.dumps(qa, ensure_ascii=False))
+    qa = run_technical_qa(mp4_path, dur)
+    print("[TECHNICAL QA]", json.dumps(qa, ensure_ascii=False))
 
     fb_res: dict[str, Any] = {"status": "blocked_by_qa_gate"}
     if publish_fb and qa["qa_passed"]:
@@ -995,9 +913,12 @@ def main() -> int:
         fb_res = {"status": "publish_disabled_by_input"}
 
     # Deliver Executive Results + Live Reel Link to Founder Telegram
-    if fb_res.get("reel_url"):
+    if (fb_res.get("status") == "published_live_verified"
+            and fb_res.get("page_id") == P2TECH_PAGE_ID
+            and fb_res.get("evidence") == "meta_authenticated_readback"
+            and fb_res.get("reel_url")):
         script = dict(script)
-        script["caption_ar"] = f"✅ تم النشر التلقائي على صفحة P2Tech (بتوقيع عمر EMP-001 وجنى EMP-012):\n{fb_res['reel_url']}\n\n{script.get('caption_ar', '')}"
+        script["caption_ar"] = f"تم التأكد من النشر على صفحة P2Tech:\n{fb_res['reel_url']}\n\n{script.get('caption_ar', '')}"
     tg_res = send_video_to_telegram(mp4_path, script, dur, voice_used, custom_imgs)
     print("[TELEGRAM]", json.dumps(tg_res, ensure_ascii=False)[:400])
 
@@ -1013,7 +934,7 @@ def main() -> int:
         "fps": 30,
         "voice_engine": voice_used,
         "custom_nano_banana_images": custom_imgs,
-        "qa_signoff": qa,
+        "technical_qa": qa,
         "script": script,
         "telegram_ok": bool(tg_res.get("ok")),
         "facebook_result": fb_res,
