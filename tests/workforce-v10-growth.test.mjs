@@ -19,3 +19,8 @@ test('prioritizes an existing inbound request, then the actual funnel bottleneck
  assert.equal(decideOrganicGrowth({today:facts({trackedVisits:30}),prior:facts()}).next.action,'test_demo_cta');
  assert.equal(decideOrganicGrowth({today:facts({heldDemos:1}),prior:facts()}).next.action,'review_demo_to_paid');
 });
+test('verified aged inbound gets priority without laundering unknown targets into zeros',()=>{
+ const x=decideOrganicGrowth({today:{verified:true,counts:{openInbound:3}}});
+ assert.equal(x.next.action,'triage_eligible_inbound');assert.equal(x.current.netOptIns,null);
+ assert.equal(x.current.netPaidPiastres,null);assert.equal(x.current.demoRequests,null);
+});

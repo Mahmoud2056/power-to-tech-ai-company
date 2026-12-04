@@ -28,10 +28,10 @@ export function decideOrganicGrowth({today,prior,daysElapsed}={}){
  const needed={optIns:current.netOptIns===null?null:Math.max(0,GROWTH_GOALS.netOptIns-current.netOptIns),
   paidPiastres:current.netPaidPiastres===null?null:Math.max(0,GROWTH_GOALS.netPaidPiastres-current.netPaidPiastres)};
  let next;
- if(today?.verified!==true||Object.values(current).some(v=>v===null))
-  next=work('analytics','restore_measurement','إيصالات سليمة للأرقام الناقصة من غير تخمين');
- else if(current.openInbound>0)
+ if(current.openInbound>0)
   next=work('sales','triage_eligible_inbound','فرز الطلبات اللي بدأت من العميل وتسجيل خطوة تالية لكل طلب');
+ else if(today?.verified!==true||Object.values(current).some(v=>v===null))
+  next=work('analytics','restore_measurement','إيصالات سليمة للأرقام الناقصة من غير تخمين');
  else if((delta.heldDemos??0)>0&&delta.netPaidPiastres!==null&&delta.netPaidPiastres<=0)
   next=work('sales','review_demo_to_paid','سبب موثق لاعتراض واحد وتحسين واحد في العرض المعتمد');
  else if((delta.demoRequests??0)>=2&&delta.heldDemos===0)
