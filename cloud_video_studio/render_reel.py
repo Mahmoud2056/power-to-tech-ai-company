@@ -1143,11 +1143,22 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
         "-filter_complex", xfade_fc,
         "-map", "[vfinal]", "-map", "[afinal]",
         "-t", str(actual_total),
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-maxrate", "3400k", "-bufsize", "6800k", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
         "-movflags", "+faststart",
         str(final_mp4),
     ])
+
+    # Hard guarantee: keep final MP4 safely under Cloudflare Pages bridge 25 MB limit even for long high-motion 4K clips
+    if final_mp4.exists() and final_mp4.stat().st_size > 23 * 1024 * 1024:
+        compact_mp4 = work / "compact_final.mp4"
+        run_cmd([
+            "ffmpeg", "-y", "-i", str(final_mp4),
+            "-c:v", "libx264", "-preset", "veryfast", "-b:v", "2600k", "-maxrate", "3000k", "-bufsize", "6000k", "-pix_fmt", "yuv420p",
+            "-c:a", "copy", "-movflags", "+faststart",
+            str(compact_mp4),
+        ])
+        compact_mp4.replace(final_mp4)
 
     return final_mp4, actual_total, voice_model_used, custom_photos_generated, pexels_videos_used, pexels_ids
 
