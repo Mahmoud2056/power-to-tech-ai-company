@@ -59,7 +59,7 @@ function buildCloudflareSecretsChecklist(env) {
         { name: 'P2TECH_NEXT_WA_WEBHOOK_ENABLED', set: env?.P2TECH_NEXT_WA_WEBHOOK_ENABLED === 'true', purpose: 'Enables signed Meta WhatsApp webhook lane' },
         { name: 'P2TECH_NEXT_WABA_ID', set: has('P2TECH_NEXT_WABA_ID'), purpose: 'WhatsApp Business Account ID (Test or Coexistence)' },
         { name: 'P2TECH_NEXT_WA_PHONE_ID', set: has('P2TECH_NEXT_WA_PHONE_ID'), purpose: 'WhatsApp Cloud Phone Number ID' },
-        { name: 'P2TECH_NEXT_WA_APP_SECRET', set: has('P2TECH_NEXT_WA_APP_SECRET'), purpose: 'Meta App Secret for WhatsApp webhook HMAC-SHA256 verification' },
+        { name: 'P2TECH_NEXT_WA_APP_SECRET', set: has('P2TECH_NEXT_WA_APP_SECRET') || has('P2TECH_NEXT_FB_APP_SECRET'), purpose: 'Meta App Secret for WhatsApp webhook HMAC-SHA256 verification (shares App 1872749660528296 secret)' },
         { name: 'P2TECH_NEXT_WA_VERIFY_TOKEN', set: has('P2TECH_NEXT_WA_VERIFY_TOKEN'), purpose: 'Verify token entered in WhatsApp Webhook configuration' },
         { name: 'P2TECH_WA_ACCESS_TOKEN', set: has('P2TECH_WA_ACCESS_TOKEN') || has('WHATSAPP_CLOUD_ACCESS_TOKEN'), purpose: 'WhatsApp Cloud API System User / Permanent Access Token' },
         { name: 'P2TECH_WA_AI_ENABLED', set: env?.P2TECH_WA_AI_ENABLED === 'true', purpose: 'Enables AI employee triage & reply drafting on inbound WhatsApp messages' },

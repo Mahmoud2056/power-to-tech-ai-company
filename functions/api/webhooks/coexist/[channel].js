@@ -18,7 +18,7 @@ function configFor(channel, env) {
     const asset = env.P2TECH_NEXT_WABA_ID, phone = env.P2TECH_NEXT_WA_PHONE_ID;
     if (!/^\d{5,30}$/.test(asset || '') || !/^\d{5,30}$/.test(phone || '')) return null;
     return {
-      appSecret: env.P2TECH_NEXT_WA_APP_SECRET,
+      appSecret: env.P2TECH_NEXT_WA_APP_SECRET || env.P2TECH_NEXT_FB_APP_SECRET,
       verifyToken: env.P2TECH_NEXT_WA_VERIFY_TOKEN,
       object: 'whatsapp_business_account',
       asset,
