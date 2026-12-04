@@ -242,7 +242,7 @@ export async function verifyP2TechPageIdentity(token) {
   try {
     const resp = await fetch(`${META_GRAPH_V27}/me?fields=id,name,followers_count,fan_count`, {
       headers: { Authorization: `Bearer ${token}` },
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(10000),
     });
     const data = await resp.json().catch(() => ({}));
@@ -272,7 +272,7 @@ async function sendP2TechMessengerReply(token, recipientPsid, text) {
     const resp = await fetch(`${META_GRAPH_V27}/${P2TECH_PAGE_ID}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(12000),
       body: JSON.stringify({
         messaging_type: 'RESPONSE',
@@ -304,7 +304,7 @@ async function sendP2TechWhatsAppReply(env, recipientWaId, text) {
     const resp = await fetch(`https://graph.facebook.com/v22.0/${phoneId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(12000),
       body: JSON.stringify({
         messaging_product: 'whatsapp',
@@ -640,7 +640,7 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
         method: 'POST',
         headers: { Authorization: `Bearer ${pageToken}` },
         body: form,
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(15000),
       });
       const data = await resp.json().catch(() => ({}));
@@ -649,7 +649,7 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
         // Verify publish state back from Graph API
         const vResp = await fetch(`${META_GRAPH_V27}/${assetId}?fields=id,is_published`, {
           headers: { Authorization: `Bearer ${pageToken}` },
-          redirect: 'error',
+          redirect: 'manual',
           signal: AbortSignal.timeout(10000),
         });
         const vData = await vResp.json().catch(() => ({}));
@@ -686,7 +686,7 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
     try {
       const fResp = await fetch(`${META_GRAPH_V27}/${P2TECH_PAGE_ID}/feed?fields=id,comments.limit(5){id,from,message,created_time}&limit=3`, {
         headers: { Authorization: `Bearer ${pageToken}` },
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(10000),
       });
       if (fResp.ok) {
@@ -710,7 +710,7 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
                 method: 'POST',
                 headers: { Authorization: `Bearer ${pageToken}` },
                 body: new URLSearchParams({ message: reply.replyAr.slice(0, 400) }),
-                redirect: 'error',
+                redirect: 'manual',
                 signal: AbortSignal.timeout(10000),
               });
               const rData = await rResp.json().catch(() => ({}));

@@ -24,7 +24,7 @@ async function authorized(request, configured) {
 async function graph(path, token, fields) {
   const options = {
     headers: { Authorization: 'Bearer ' + token },
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(15000),
   };
   if (fields) {
@@ -149,7 +149,7 @@ export async function onRequest({ request, env, params }) {
           Authorization: 'OAuth ' + token, 'Content-Type': 'application/octet-stream',
           offset: '0', file_size: String(file.byteLength),
         },
-        body: file, redirect: 'error', signal: AbortSignal.timeout(60000),
+        body: file, redirect: 'manual', signal: AbortSignal.timeout(60000),
       });
       if (!response.ok || (await response.json()).success !== true) throw Error('Upload failed');
       await update('reel_uploaded');

@@ -264,7 +264,7 @@ async function runP2TechNewPageGrowthCron(env, db, cairo, slotLabel) {
   try {
     const idResp = await fetch('https://graph.facebook.com/v27.0/me?fields=id,name,followers_count,fan_count', {
       headers: { Authorization: 'Bearer ' + token },
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(10000),
     });
     const me = await idResp.json().catch(() => ({}));
@@ -308,7 +308,7 @@ async function runP2TechNewPageGrowthCron(env, db, cairo, slotLabel) {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token },
       body: new URLSearchParams({ message: caption, published: livePublish ? 'true' : 'false' }),
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(15000),
     });
     const fData = await fResp.json().catch(() => ({}));
@@ -316,7 +316,7 @@ async function runP2TechNewPageGrowthCron(env, db, cairo, slotLabel) {
       const assetId = fData.id;
       const vResp = await fetch(`https://graph.facebook.com/v27.0/${assetId}?fields=id,is_published`, {
         headers: { Authorization: 'Bearer ' + token },
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(10000),
       });
       const vData = await vResp.json().catch(() => ({}));

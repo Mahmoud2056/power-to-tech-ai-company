@@ -84,7 +84,7 @@ export async function onRequest({ request, env }) {
     ).bind(body.mid, Date.now() - 86400000).first();
     if (!row || body.approved_reply !== row.reply) return json(409, { state: 'draft_changed_or_expired' });
     const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
-    const identity = await fetch(GRAPH + '/me?fields=id', { headers, redirect: 'error', signal: AbortSignal.timeout(10000) });
+    const identity = await fetch(GRAPH + '/me?fields=id', { headers, redirect: 'manual', signal: AbortSignal.timeout(10000) });
     if (!identity.ok || (await identity.json()).id !== PAGE_ID) return json(409, { state: 'wrong_page' });
     const claimed = await db.prepare(
       "UPDATE p2tech_messenger_test SET state = 'sending' WHERE mid = ? AND state = 'draft' AND reply = ? AND received_ms > ?"
@@ -92,7 +92,7 @@ export async function onRequest({ request, env }) {
     if (claimed.meta.changes !== 1) return json(409, { state: 'draft_changed_or_expired' });
     try {
       const response = await fetch(GRAPH + '/' + PAGE_ID + '/messages', {
-        method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(12000),
+        method: 'POST', headers, redirect: 'manual', signal: AbortSignal.timeout(12000),
         body: JSON.stringify({
           recipient: { id: env.P2TECH_MESSENGER_TEST_PSID },
           messaging_type: 'RESPONSE', message: { text: row.reply },
