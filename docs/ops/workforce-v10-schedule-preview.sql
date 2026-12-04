@@ -1,0 +1,4 @@
+-- Preview only; never use shared production data for a synthetic test.
+CREATE TABLE IF NOT EXISTS p2v10_schedule_runs(slot TEXT PRIMARY KEY,objective TEXT,managed INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL,owner TEXT,lease_until INTEGER NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,next_attempt INTEGER NOT NULL DEFAULT 0,updated INTEGER NOT NULL,receipt TEXT);
+CREATE TABLE IF NOT EXISTS p2v10_schedule_ai_budget(id TEXT PRIMARY KEY,request_id TEXT NOT NULL UNIQUE,account_id TEXT NOT NULL,utc_day TEXT NOT NULL,role TEXT NOT NULL,digest TEXT NOT NULL,neurons INTEGER NOT NULL,tokens INTEGER NOT NULL,policy_evidence TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(account_id,role,digest));
+CREATE INDEX IF NOT EXISTS p2v10_schedule_ai_day ON p2v10_schedule_ai_budget(account_id,utc_day);

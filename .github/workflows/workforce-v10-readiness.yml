@@ -1,0 +1,28 @@
+name: P2Tech Workforce draft runner readiness
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13,43 * * * *'
+permissions: {}
+concurrency:
+  group: p2tech-workforce-readiness
+  cancel-in-progress: true
+jobs:
+  probe:
+    if: ${{ vars.P2TECH_WORKFORCE_READINESS_MODE == 'ready_probe_only' }}
+    timeout-minutes: 2
+    runs-on: ubuntu-latest
+    env:
+      RUNNER_KEY: ${{ secrets.P2TECH_WORKFORCE_V10_RUNNER_KEY }}
+      ORIGIN: ${{ vars.P2TECH_WORKFORCE_READINESS_ORIGIN }}
+    steps:
+      - name: Probe configured owned Pages endpoint without writing
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ORIGIN" =~ ^https://([a-z0-9-]+\.)?power-to-tech-ai-company\.pages\.dev$ ]] || exit 2
+          [[ "$RUNNER_KEY" =~ ^[a-zA-Z0-9_-]{43,128}$ ]] || exit 2
+          response=$(printf 'header = "Authorization: Bearer %s"\n' "$RUNNER_KEY" |
+            curl --config - --silent --show-error --fail --max-time 10 "$ORIGIN/api/ops/workforce-v10-scheduled")
+          jq -e '.scope=="internal_draft_only" and .external_tools==false and .ready==true' <<<"$response" >/dev/null
+          echo "Private scheduler readiness verified; no operation invoked."
