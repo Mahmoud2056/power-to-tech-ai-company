@@ -53,7 +53,11 @@ export async function probePreviewWorkersFree({accountId,billingReadToken,expect
  if(!page||page.page!==1||page.count!==rows.length||page.total_count!==rows.length||!Number.isSafeInteger(page.per_page)||
     page.per_page<rows.length||page.per_page>50||rows.length>50||
     (page.total_pages!=null&&page.total_pages!==1)||page.next_cursor||page.cursor||response.headers.get('link')?.includes('rel="next"'))
-   return failed('subscription_list_completeness_unverified');
+   return {...failed('subscription_list_completeness_unverified'),pagination_checks:{
+     has_info:!!page, on_first_page:page?.page===1, count_matches:page?.count===rows.length,
+     total_matches:page?.total_count===rows.length, size_in_bounds:Number.isSafeInteger(page?.per_page)&&page.per_page>=rows.length&&page.per_page<=50,
+     total_pages_valid:page?.total_pages==null||page.total_pages===1, next_present:!!(page?.next_cursor||page?.cursor||response.headers.get('link')?.includes('rel=\"next\"'))
+   }};
  if(rows.some(x=>!x?.rate_plan||typeof x.rate_plan.public_name!=='string'||typeof x.rate_plan.id!=='string'||!knownStates.has(x.state)))
    return failed('subscription_rows_unrecognized');
  const workerRows=rows.filter(x=>/worker/i.test(x.rate_plan.public_name+' '+x.rate_plan.id+' '+(x.rate_plan.scope||''))).filter(x=>!terminal.has(x.state));
