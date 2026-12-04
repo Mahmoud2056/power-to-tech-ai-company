@@ -170,7 +170,7 @@ async function callChannelGemini(env, systemPrompt, userPrompt, history = []) {
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(16000),
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents,

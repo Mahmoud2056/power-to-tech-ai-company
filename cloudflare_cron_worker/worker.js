@@ -168,39 +168,53 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
   let reportedTokens = 0;
   let usageReported = false;
   for (const model of models) {
-    try {
-      const cfg = {
-        temperature: opts.temperature ?? 0.4,
-        maxOutputTokens: opts.maxTokens ?? 900,
-      };
-      if (!model.includes('lite')) cfg.thinkingConfig = { thinkingLevel: 'low' };
-      if (opts.jsonMode) cfg.responseMimeType = 'application/json';
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-        signal: AbortSignal.timeout(model.includes('lite') ? 6000 : 9500),
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: cfg,
-        }),
-      });
-      if (r.ok) {
-        const j = await r.json();
-        const tokens = j?.usageMetadata?.totalTokenCount;
-        if (Number.isSafeInteger(tokens) && tokens >= 0) {
-          reportedTokens += tokens;
-          usageReported = true;
+    const maxAttempts = model === 'gemini-3.5-flash-lite' ? 2 : 1;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const cfg = {
+          temperature: opts.temperature ?? 0.4,
+          maxOutputTokens: opts.maxTokens ?? 1400,
+        };
+        if (!model.includes('lite')) cfg.thinkingConfig = { thinkingLevel: 'low' };
+        if (opts.jsonMode) cfg.responseMimeType = 'application/json';
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+          signal: AbortSignal.timeout(model.includes('lite') ? 18000 : 12000),
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: promptText }] }],
+            generationConfig: cfg,
+          }),
+        });
+        if (r.ok) {
+          const j = await r.json();
+          const tokens = j?.usageMetadata?.totalTokenCount;
+          if (Number.isSafeInteger(tokens) && tokens >= 0) {
+            reportedTokens += tokens;
+            usageReported = true;
+          }
+          const cand = j?.candidates?.[0] || {};
+          const finishReason = cand.finishReason || '';
+          const parts = cand?.content?.parts || [];
+          const txt = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
+          if (txt) {
+            if (finishReason && finishReason !== 'STOP') break;
+            return { text: txt, model, usageTokens: usageReported ? reportedTokens : null };
+          }
+          break;
         }
-        const cand = j?.candidates?.[0] || {};
-        const finishReason = cand.finishReason || '';
-        const parts = cand?.content?.parts || [];
-        const txt = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
-        if (txt) {
-          if (finishReason && finishReason !== 'STOP') continue;
-          return { text: txt, model, usageTokens: usageReported ? reportedTokens : null };
+        if (r.status === 429 && attempt < maxAttempts) {
+          await new Promise((res) => setTimeout(res, 2500));
+          continue;
+        }
+        break;
+      } catch (_) {
+        if (attempt < maxAttempts) {
+          await new Promise((res) => setTimeout(res, 1500));
+          continue;
         }
       }
-    } catch (_) {}
+    }
   }
   return usageReported ? { text: null, model: null, usageTokens: reportedTokens } : null;
 }
@@ -722,7 +736,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
             const m = await getLiveBriefingMetrics(db);
             await notifyTelegram(
               env,
-              `📊 ملخص Power To Tech 6.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: 0.00 ج.م (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
+              `📊 ملخص P2Tech 6.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: 0.00 ج.م (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
             );
           }
         } catch (slotErr) {
@@ -763,7 +777,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
       const gTask = await callGeminiSmartCron(
         env,
         cronPrompt,
-        { maxTokens: 900, temperature: 0.42 }
+        { maxTokens: 1400, temperature: 0.42 }
       );
       usageTokens = gTask?.usageTokens ?? null;
       if (gTask?.text) {
@@ -779,7 +793,8 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
   }
   if (recoveredErrors.length) {
     await db.prepare('UPDATE daily_quotas SET recovered_errors = recovered_errors + ? WHERE date_cairo = ?').bind(recoveredErrors.length, cairo.date).run().catch(() => {});
-    await inventTechnicalAlternativeCron(env, db, cairo, recoveredErrors, true).catch(() => {});
+    const isTransientOnly = recoveredErrors.every((e) => e === 'gemini_cascade_fallback');
+    await inventTechnicalAlternativeCron(env, db, cairo, recoveredErrors, !isTransientOnly).catch(() => {});
   }
 
   // A scheduler tick is not proof that an employee completed an actual deliverable.
