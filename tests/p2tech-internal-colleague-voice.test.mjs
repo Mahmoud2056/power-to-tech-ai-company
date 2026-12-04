@@ -110,3 +110,43 @@ test('legacy meeting uses same role-aware style but does not save an invented bi
   assert.match(JSON.stringify(body),/أنا مساعد ذكي/);
   assert.equal(outbound.length,0);
 });
+
+test('a publication timing question in founder chat or Telegram cannot launch publisher or model',async t=>{
+  const {prompts,outbound} = redirectNetwork(t,[]);
+  const question = 'هتتنشر امتى؟';
+  const auth={'X-Founder-Token':env.FOUNDER_AUTH_TOKEN};
+  const body=await (await api('founder/command',{command_ar:question},auth)).json();
+  assert.equal(body.status,'read_only');
+  assert.equal(body.output.mode,'publication_status');
+  assert.match(body.output.summary_ar,/مفيش عندي ميعاد مؤكد/);
+  assert.match(body.output.summary_ar,/مسار الريلز المجدولة منفصل/);
+  assert.match(body.output.summary_ar,/الخطوة على جنى/);
+  assert.doesNotMatch(body.output.summary_ar, /محتاج موافقتك|Approve|هننشره فورًا/);
+  const update = {message:{chat:{id:1234},from:{username:'fixture'},text:question}};
+  assert.equal((await api('webhooks/telegram',update,{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET})).status,200);
+  assert.equal(prompts.length,0);
+  assert.equal(outbound.length,1);
+  assert.equal(outbound[0].text,body.output.summary_ar);
+});
+
+test('status separates scoped owned Page records even when they share the same topic',async()=>{
+  const {isOwnPagePublicationQuestion, ownPagePublicationStatus} = await import('../functions/_internal-colleague-voice.js');
+  assert.equal(isOwnPagePublicationQuestion('انشر البوست دلوقتي'),false);
+  assert.equal(isOwnPagePublicationQuestion('امتى البوست هيتنشر؟'),true);
+  const page='10000000';
+  const draft={publish_status:'meta_draft_verified_unpublished',approval_status:'pending_founder_approval',meta_asset_id:page+'_42'};
+  const live={publish_status:'published_live_verified',meta_asset_id:page+'_45',updated_at:'2026-12-04 07:00'};
+  const queued={publish_status:'queued_in_d1',approval_status:'auto_approved_growth_schedule'};
+  const map={'P2P-ABCDEFAA':draft,'P2P-ABCDEFAF':live,'P2P-ABCDEFA0':queued};
+  const db={prepare(sql) {assert.match(sql,/^SELECT /); return {bind(...params) {return {first:async()=> {
+    if (sql.includes('COUNT')) {assert.deepEqual(params,[page]); return {n:2};}
+    assert.equal(params[1],page);
+    return map[params[0]] || null;
+  }};}};}};
+  const ambiguous=await ownPagePublicationStatus(db,'هتتنشر امتى؟',page);
+  assert.match(ambiguous,/2 سجل بوست/);
+  assert.doesNotMatch(ambiguous,/P2P-|facebook\.com/);
+  assert.match(await ownPagePublicationStatus(db,'هتتنشر امتى P2P-ABCDEFAA',page),/لسه ما اتنشرتش/);
+  assert.match(await ownPagePublicationStatus(db,'هتتنشر امتى P2P-ABCDEFAF',page),/facebook\.com\/10000000_45/);
+  assert.match(await ownPagePublicationStatus(db,'هتتنشر امتى P2P-ABCDEFA0',page),/من غير طلب موافقة جديدة/);
+});

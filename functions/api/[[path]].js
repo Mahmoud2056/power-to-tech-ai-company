@@ -4,7 +4,7 @@
 // Official Meta Graph API v22.0, WhatsApp Business Cloud API, Founder Telegram Control Center, Gemini Live/TTS Voice Abstraction.
 import { SEED_DATA } from '../_data.js';
 import { pilotTurn } from '../_meeting-turn-pilot.js';
-import { internalColleagueStyle, isColleagueConversation, gateInternalColleagueIdentity } from '../_internal-colleague-voice.js';
+import { internalColleagueStyle, isColleagueConversation, gateInternalColleagueIdentity, isOwnPagePublicationQuestion, ownPagePublicationStatus } from '../_internal-colleague-voice.js';
 import {
   NEW_P2TECH_PAGE_ID,
   NEW_P2TECH_APP_ID,
@@ -2558,6 +2558,13 @@ export async function onRequest(context) {
       const b = await request.json();
       const cmd = String(b.command_ar || '');
       if (hasInjection(cmd)) return jsonRes({ detail: 'Reem (EMP-029) blocked prompt injection attempt.' }, 403);
+      if (isOwnPagePublicationQuestion(cmd)) {
+        const summaryAr = await ownPagePublicationStatus(db, cmd, NEW_P2TECH_PAGE_ID);
+        return jsonRes({
+          assigned_employee_id: 'EMP-012', status: 'read_only', objective: cmd,
+          output: { summary_ar: summaryAr, execution_scope: 'read_only', mode: 'publication_status' },
+        });
+      }
       let history = [];
       if (db) {
         const prevTasks = (await db.prepare("SELECT objective, output_json FROM tasks WHERE requester_employee_id IN ('FOUNDER', 'FOUNDER_TELEGRAM') ORDER BY created_at DESC LIMIT 6").all().catch(() => ({ results: [] }))).results || [];
@@ -3339,6 +3346,9 @@ export async function onRequest(context) {
       }
       else if (hasInjection(text)) {
         replyAr = '🛑 ريم (EMP-029 — الأمان والامتثال): تم رصد وإيقاف محاولة تجاوز الصلاحيات أو كشف مفاتيح سرية.';
+      }
+      else if (isOwnPagePublicationQuestion(text)) {
+        replyAr = await ownPagePublicationStatus(db, text, NEW_P2TECH_PAGE_ID);
       }
       else {
         // Load recent 6 Telegram conversation turns for continuous memory!
