@@ -105,6 +105,7 @@
     speakingEmpId: null,
     liveCaption: '',
     meetingBusy: false,
+    meetingDraft: '', meetingNotice: '', meetingReplies: [], meetingActions: [], meetingPending: null, meetingOptionsOpen: false,
   };
 
   let recognition = null;
@@ -118,7 +119,7 @@
     if (founderToken) headers['X-Founder-Token'] = founderToken;
     const res = await fetch(`/api/${path}`, { ...opts, headers });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    if (!res.ok) { const error = new Error(data.detail || `HTTP ${res.status}`); error.status = res.status; throw error; }
     return data;
   }
 
@@ -291,32 +292,230 @@
     } catch (_) { return t.completion_evidence || t.objective || ''; }
   }
 
-  async function speakText(text, voice = 'Charon', empId = null) {
-    state.liveCaption = text;
-    state.speakingEmpId = empId;
-    render();
-    if (state.meetingMuted || !text) return;
-    if (currentAudio) { try { currentAudio.pause(); } catch (_) {} currentAudio = null; }
-    try {
-      const tts = await api('voice/tts', { method: 'POST', body: JSON.stringify({ text_ar: text.slice(0, 380), voice }) });
-      if (tts.mode === 'gemini_tts_live' && tts.audio_base64) {
-        currentAudio = new Audio(`data:${tts.mime_type || 'audio/wav'};base64,${tts.audio_base64}`);
-        currentAudio.onended = () => { state.speakingEmpId = null; render(); };
-        await currentAudio.play();
-        return;
+  const meetingOrb='<svg class="orbimg" viewBox="0 0 300 300" role="presentation" aria-hidden="true"><defs><radialGradient id="core" cx=".37" cy=".4" r=".61"><stop stop-color="#050915"/><stop offset=".55" stop-color="#070d28"/><stop offset=".84" stop-color="#172468"/><stop offset=".94" stop-color="#2062c5"/><stop offset="1" stop-color="#63c3fb"/></radialGradient><radialGradient id="blue" cx=".95" cy=".42" r=".8"><stop stop-color="#aaf0ff" stop-opacity=".93"/><stop offset=".38" stop-color="#268aff" stop-opacity=".53"/><stop offset=".75" stop-color="#2259ff" stop-opacity=".05"/><stop offset="1" stop-color="#061437" stop-opacity="0"/></radialGradient><linearGradient id="film" x1=".04" y1=".9" x2=".9" y2=".12" gradientUnits="objectBoundingBox"><stop stop-color="#beefff"/><stop offset=".17" stop-color="#925cff"/><stop offset=".36" stop-color="#1947e7"/><stop offset=".59" stop-color="#3c54db" stop-opacity=".2"/><stop offset=".79" stop-color="#78bcfa"/><stop offset="1" stop-color="#e1ffff"/></linearGradient><linearGradient id="ribbon" x1="0" x2="1"><stop stop-color="#e0faff"/><stop offset=".25" stop-color="#766bff" stop-opacity=".85"/><stop offset=".55" stop-color="#2f75ff" stop-opacity=".12"/><stop offset=".86" stop-color="#37bfff" stop-opacity=".56"/><stop offset="1" stop-color="#ecffff"/></linearGradient><filter id="soft"><feGaussianBlur stdDeviation="7"/></filter><filter id="blur"><feGaussianBlur stdDeviation="2.2"/></filter><clipPath id="planet"><circle cx="150" cy="151" r="99"/></clipPath></defs><circle cx="150" cy="151" r="101" fill="#326cff" opacity=".58" filter="url(#soft)"/><g clip-path="url(#planet)"><circle cx="150" cy="151" r="99" fill="url(#core)"/><circle cx="150" cy="151" r="99" fill="url(#blue)"/><path d="M55 134C102 139 136 105 156 79c23-31 53-24 71 5 56 91-88 142-120 157 50 25 124-9 143-68 18-51-8-102-44-120-42-23-97 6-129 44z" fill="url(#film)" opacity=".52" filter="url(#blur)"/><path d="M64 130C118 120 128 104 160 73c20-21 49-17 66 10 39 61-49 111-75 132-13 10-21 18-30 33m-16-14c21-21 66-35 97-47 41-17 59-38 54-66" fill="none" stroke="url(#ribbon)" stroke-width="6" filter="url(#soft)"/><path d="M64 132C114 121 129 108 158 75c20-22 50-20 68 8 37 62-46 109-75 130-14 10-26 21-27 32m-20-9c18-20 67-35 99-48 43-17 58-39 52-69" fill="none" stroke="url(#ribbon)" stroke-width="2.2"/><path d="M57 149c21-20 58-24 89-25 42-1 67-15 65-45M78 205c24-28 70-52 116-66" fill="none" stroke="#3448ba" stroke-width="1.1" opacity=".53"/></g><circle cx="150" cy="151" r="99" fill="none" stroke="url(#film)" stroke-width="1.7"/></svg>';
+  function meetingPortrait(p){return '<span class="portrait"><svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" fill="'+p.bg+'"/><circle cx="51" cy="23" r="39" fill="#f7d9f1" opacity=".12"/><path d="M2 80c3-21 19-26 30-27h16c13 0 28 8 31 27z" fill="'+p.top+'"/><path d="M31 47v12l9 6 9-6V47z" fill="'+p.skin+'"/><path d="M22 31c0-17 8-23 20-23 11 0 20 7 20 22l-4 12-35 2z" fill="'+p.hair+'"/><path d="M28 26q5-3 14-9 3 8 13 11v10c0 11-7 19-15 19-9 0-16-8-16-19v-8z" fill="'+p.skin+'"/><path d="M28 33h5m13 0h5" stroke="'+p.hair+'" stroke-width="1.1" stroke-linecap="round"/><circle cx="32" cy="36" r="1.2" fill="#211c27"/><circle cx="48" cy="36" r="1.2" fill="#211c27"/><path d="M38 41l-1 4h4" stroke="#794e48" stroke-width=".7" fill="none"/><path d="M36 49q4 2 8 0" stroke="#7b4c4b" stroke-width=".8" fill="none"/>'+(p.style===2?'<path d="M25 40q8 14 15 14t15-14q1 18-15 20-15-2-15-20" fill="'+p.hair+'" opacity=".83"/>':p.style===3?'<path d="M20 27Q18 11 41 9q24 2 21 23l3 25-12-1q4-38-14-40-14 8-13 41l-9 1z" fill="'+p.hair+'"/>':p.style===1?'<path d="M26 34h11v6H27zm18 0h11l-1 6H44zm-7 0h7" fill="none" stroke="#172133" stroke-width="1"/>':'')+'</svg></span>'}
+
+  const meetingPalette = [
+    {bg:'#34447b',skin:'#c18361',hair:'#231a27',top:'#273a6d',style:0},
+    {bg:'#1e5d75',skin:'#b87956',hair:'#211a26',top:'#1d4c65',style:0},
+    {bg:'#605485',skin:'#d5a080',hair:'#30202c',top:'#4e3966',style:1},
+    {bg:'#36516b',skin:'#ad704c',hair:'#201926',top:'#324760',style:2},
+    {bg:'#535a9b',skin:'#e0a88c',hair:'#30243a',top:'#495384',style:3},
+  ];
+  function renderMeeting(en) {
+    const m = state.activeMeeting;
+    const active = m?.status === 'active';
+    const list = Array.isArray(m?.transcript) ? m.transcript : Array.isArray(m?.transcript_json) ? m.transcript_json : [];
+    const actions = Array.isArray(m?.action_items) ? m.action_items : [];
+    const caption = state.meetingNotice || (active ? (en ? 'Type or dictate, then send.' : 'اكتب أو أملي سؤالك، وبعد المراجعة ابعته.') : (en ? 'Open a room when you are ready.' : 'ابدأ الجلسة لما تكون جاهز.'));
+    const micSupported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    const meetUrl = normalizeMeetUrl(m?.google_meet_url || m?.meet_url || state.standup?.google_meet_url) || getSavedMeetLink();
+    const label = e => en ? (e.name_en || e.name_ar) : (e.name_ar || e.name_en);
+    const employees = state.employees.filter(e=>e && e.id);
+    const participants = Array.isArray(m?.participants) ? m.participants.map(p=>typeof p==='string' ? p : p?.id || p?.employee_id) : [];
+    const responders = state.meetingReplies.map(r=>r.speaker_id).filter(Boolean);
+    const ids = [...new Set([...responders,...participants,state.speakingEmpId].filter(Boolean))];
+    const cards = ids.map(id=>employees.find(emp=>emp.id===id)).filter(Boolean).slice(0,3);
+    const available = employees.slice(0,4);
+    const roster = [{id:'FOUNDER',name_ar:'أنت',name_en:'You',role:en?'Founder':'المؤسس'},...cards];
+    const portrait=(employee,index)=>{const n=Number(String(employee.id||'').match(/[0-9]+$/)?.[0]);return meetingPortrait(meetingPalette[employee.id==='FOUNDER'?0:1+(Number.isFinite(n)?n:index)%4]);};
+    const activeSpeaker = state.speakingEmpId;
+    const ph=en?'Ask your team anything…':'اسأل فريقك عن أي حاجة…';
+    return `
+    <section class="p2m" aria-label="${en?'Executive meeting':'غرفة الاجتماع'}"><div class="shell">
+      ${active ? `
+        <div class="room">
+          <div class="roomTitle"><div><small>P2Tech Voice · 14:00 Cairo</small><h1>${en?'Team room':'غرفة الفريق'}</h1></div><span class="state">${en?'Session open':'الجلسة مفتوحة'} · ${en?'AI room':'مساعدون آليون'}</span></div>
+          <div class="tiles">
+            ${roster.map((person,i)=>{const live=person.id==='FOUNDER' ? state.micState==='listening' : activeSpeaker===person.id;const ready=responders.includes(person.id);return `<article class="tile ${live?'speaking':ready?'selected':''}">${portrait(person,i)}<h3>${esc(label(person))}</h3><small>${esc(person.role)}</small><span class="chip">${live?(person.id==='FOUNDER'?(en?'Mic listening':'المايك يستمع'):(en?'Audio playing':'بيتكلم دلوقتي')):ready?(en?'Reply received':'رد وصل'):person.id==='FOUNDER'?(en?'Mic off':'المايك مقفول'):(en?'Session participant':'عضو في الجلسة')}</span></article>`}).join('')}
+            ${Array.from({length:Math.max(0,4-roster.length)},()=>`<div class="tile vacant"><small>${en?'No participant yet':'مكان متاح'}</small></div>`).join('')}
+          </div>
+          ${state.liveCaption ? `<p class="targets">${esc(state.liveCaption)}</p>` : ''}
+          ${state.meetingReplies.length || state.meetingActions.length ? `<div class="results" aria-label="${en?'Latest replies':'آخر الردود'}">${state.meetingReplies.map(r=>`<div><strong>${esc(r.speaker_name_ar || r.speaker_name || employees.find(p=>p.id===r.speaker_id)?.name_ar || (en?'Assistant':'مساعد'))}</strong><p>${esc(r.text_ar || r.text || '')}</p></div>`).join('')}${state.meetingActions.length?`<p>${en?'Internal actions recorded:':'إجراءات داخلية مسجّلة:'} ${state.meetingActions.length}</p>`:''}</div>` : ''}
+        </div>` : `
+        <div class="welcome">
+          <div class="orbScene ${state.micState==='listening'?'listening':''}">${meetingOrb}${available.map((p,i)=>`<div class="orbitMember">${portrait(p,i+1)}<span>${esc(label(p))}</span></div>`).join('')}</div>
+          <p class="kicker">${en?'Welcome to P2Tech Voice · 14:00 Cairo':'أهلًا بيك في غرفة P2Tech · ٢ ظهرًا القاهرة'}</p><h1>${en?'What would you like to review today?':'إيه اللي محتاج تراجعه النهارده؟'}</h1>
+          <div class="welcomeActions"><button class="sample" type="button" id="startMeetingBtn" ${state.meetingBusy?'disabled':''}>${en?'Start meeting':'ابدأ الاجتماع'}</button>${meetUrl?`<a class="sample" href="${esc(meetUrl)}" target="_blank" rel="noopener noreferrer">Google Meet ↗</a>`:''}</div>
+        </div>`}
+      <div class="bottom">
+        ${active?`<div class="dock">
+          <button class="icon" type="button" id="p2mNotesButton" aria-label="${en?'Transcript':'نص الاجتماع'}" title="${en?'Transcript':'نص الاجتماع'}">${PTT.icon('message',17)}</button>
+          <button class="icon" type="button" id="muteToggleBtn" aria-pressed="${state.meetingMuted}" aria-label="${en?'Mute replies':'اكتم صوت الردود'}" title="${en?'Mute replies':'اكتم صوت الردود'}">${PTT.icon(state.meetingMuted?'micOff':'activity',17)}</button>
+          <button class="icon end" type="button" id="endMeetingBtn" aria-label="${en?'End meeting':'أنه الاجتماع'}" title="${en?'End meeting':'أنه الاجتماع'}" ${state.meetingBusy?'disabled':''}>${PTT.icon('x',17)}</button>
+        </div>`:''}
+        <form id="meetingTurnForm">
+          <button id="micToggleBtn" type="button" aria-pressed="${state.micState==='listening'}" aria-label="${state.micState==='listening'?(en?'Stop dictation':'أوقف الإملاء'):(en?'Dictate':'أملي سؤالك')}" ${state.meetingBusy?'disabled':''}>${PTT.icon('mic',20)}</button>
+          <label class="sr" for="meetingMsgInput">${en?'Your message':'رسالة الاجتماع'}</label><input id="meetingMsgInput" maxlength="3600" autocomplete="off" enterkeyhint="send" placeholder="${ph}" value="${esc(state.meetingDraft)}">
+          <button id="p2mSend" type="submit" aria-label="${en?'Send message':'أرسل الرسالة'}" ${state.meetingBusy||state.micState==='listening'||state.micState==='starting'?'disabled':''}>${PTT.icon('send',20)}</button>
+        </form>
+        <p id="mbStatus" role="status" aria-live="polite">${esc(caption)}${!micSupported && !state.meetingNotice ? (en?' Browser dictation unavailable.':' الإملاء مش مدعوم هنا.') : ''}</p>
+        <details id="p2mSettings" ${state.meetingOptionsOpen?'open':''}><summary>${en?'Meeting options':'خيارات الاجتماع'}</summary><div class="optionGrid">
+          <label>${en?'Direct a question to':'وجّه السؤال إلى'} <select id="meetingEmpSelect" ${state.meetingBusy?'disabled':''}><option value="GROUP">${en?'Team or named agents':'الفريق أو الاسم في السؤال'}</option>${employees.map(e=>`<option value="${esc(e.id)}" ${state.meetingTargetEmp===e.id?'selected':''}>${esc(label(e))}</option>`).join('')}</select></label>
+          ${meetUrl?`<a class="sample" href="${esc(meetUrl)}" target="_blank" rel="noopener noreferrer">Google Meet ↗</a>`:''}
+          <form id="p2MeetLinkForm" class="optionGrid"><label for="p2MeetLinkInput">Google Meet</label><input id="p2MeetLinkInput" type="url" dir="ltr" autocomplete="off" placeholder="https://meet.google.com/…" /><button type="submit" class="sample">${en?'Save for this tab':'احفظ للتبويب ده'}</button><button id="p2MeetLinkRemove" type="button" class="sample" ${getSavedMeetLink()?'':'hidden'}>${en?'Remove saved link':'احذف الرابط المحفوظ'}</button></form>
+          <details><summary>${en?'Meeting history':'الاجتماعات السابقة'}</summary>${state.meetings.slice(0,8).map(x=>`<button type="button" class="sample" data-load-meeting="${esc(x.id)}" ${state.meetingBusy?'disabled':''}>${esc(x.title_ar||x.title||x.id)}</button>`).join('') || '—'}</details>${!active && list.length?`<button type="button" class="sample" id="p2mNotesButton">${en?'Open transcript':'افتح نص الاجتماع'}</button>`:''}
+        </div></details>
+      </div>
+    </div>
+      <dialog id="p2mTranscript"><header><h2>${en?'Meeting transcript':'نص الاجتماع'}</h2><button class="icon" id="p2mCloseNotes" type="button" aria-label="${en?'Close transcript':'اقفل النص'}">${PTT.icon('x',17)}</button></header><section>${list.map(t=>`<p><strong>${esc(t.speaker_name_ar || t.speaker_name || t.speaker_id)}</strong><br>${esc(t.text_ar || t.text)}</p>`).join('') || '<p>—</p>'}</section>${actions.length?`<section><h3>${en?'Recorded actions':'القرارات المسجّلة'}</h3>${actions.map(a=>`<p>${esc(a.objective_ar || a.task_id)}</p>`).join('')}</section>`:''}</dialog>
+    </section>`;
+  }
+
+  let playbackToken=0, finishPlayback=null;
+  function stopMeetingAudio() {
+    ++playbackToken;
+    if(currentAudio){try{currentAudio.pause()}catch{}currentAudio=null;}
+    if('speechSynthesis' in window){try{window.speechSynthesis.cancel()}catch{}}
+    finishPlayback?.(false);
+    state.speakingEmpId=null;
+  }
+
+  function abortMeetingMic() {
+    const previous=recognition; recognition=null;
+    if(previous){try{previous.abort()}catch{}}
+    state.micState='idle';
+  }
+  function meetingMessage(en,ar){return isEn()?en:ar;}
+
+  async function speakMeetingReplies(replies) {
+    stopMeetingAudio();
+    const token=playbackToken;
+    const valid=()=>token===playbackToken && !state.meetingMuted && state.authenticated && state.activeView==='meetings';
+    for(const r of replies) {
+      const text=String(r.text_ar||r.text||'').slice(0,380);
+      if(!valid()||!text)break;
+      // Playback is best effort; the written reply always remains visible.
+      let sound;
+      const controller=new AbortController();
+      const timeout=window.setTimeout(()=>controller.abort(),9000);
+      try {sound=await api('voice/tts',{method:'POST',signal:controller.signal,body:JSON.stringify({text_ar:text,voice:r.voice_profile?.gemini_voice||'Charon'})});}
+      catch(_){} finally{clearTimeout(timeout);}
+      if(!valid())break;
+      if(sound?.mode==='gemini_tts_live' && sound.audio_base64){
+        const played=await new Promise(resolve=>{
+          const media=currentAudio=new Audio('data:'+(sound.mime_type||'audio/wav')+';base64,'+sound.audio_base64);
+          let timer,done=false;const end=ok=>{if(done)return;done=true;clearTimeout(timer);finishPlayback=null;if(currentAudio===media)currentAudio=null;state.speakingEmpId=null;resolve(ok);if(valid())render()};
+          finishPlayback=end;
+          media.onplaying=()=>{if(!valid())return;state.speakingEmpId=r.speaker_id||null;render()};
+          media.onended=()=>end(true);media.onerror=()=>end(false);
+          timer=setTimeout(()=>{try{media.pause()}catch{}end(false)},35000);
+          try{Promise.resolve(media.play()).catch(()=>end(false));}catch{end(false);}
+        });
+        if(played||!valid())continue;
       }
-    } catch (_) {}
-    if ('speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text.slice(0, 380));
-        u.lang = PTT.getLang() === 'en' ? 'en-US' : 'ar-EG';
-        u.onend = () => { state.speakingEmpId = null; render(); };
-        window.speechSynthesis.speak(u);
-        return;
-      } catch (_) {}
+      if('speechSynthesis' in window && valid()){
+        await new Promise(resolve=>{
+          const u=new SpeechSynthesisUtterance(text);
+          u.lang=isEn()?'en-US':'ar-EG';
+          let timer;let done=false;
+          const end=(ok)=>{if(done)return;done=true;clearTimeout(timer);finishPlayback=null;state.speakingEmpId=null;resolve(ok);if(valid())render()};
+          finishPlayback=end;
+          u.onstart=()=>{if(valid()){state.speakingEmpId=r.speaker_id||null;render()}};
+          u.onend=()=>end(true);u.onerror=()=>end(false);
+          timer=setTimeout(()=>{try{window.speechSynthesis.cancel()}catch{}end(false)},35000);
+          try{window.speechSynthesis.speak(u)}catch{end(false)}
+        });
+      }
     }
-    setTimeout(() => { state.speakingEmpId = null; render(); }, 1800);
+  }
+
+  async function requireMeetingPilot() {
+    try{
+      const config=await api('meetings/pilot-status');
+      if(config?.ready===true&&config.contract==='p2tech-meeting-v10')return;
+    }catch(error){if(error.status===401)throw error;}
+    throw new Error(meetingMessage('The meeting pilot is not ready. No message was sent.','غرفة الاجتماع الجديدة مش متاحة حاليًا. مفيش رسالة اتبعتت.'));
+  }
+  function meetingError(error) {
+    if(error.status===401) {
+      stopMeetingAudio();abortMeetingMic();state.authenticated=false;
+      state.authError=meetingMessage('Sign in again to use meetings.','سجّل دخول تاني عشان تستخدم الاجتماعات.');
+    }
+    state.meetingNotice=error.message || meetingMessage('The request failed. Try again.','الطلب ما تمّش. جرّب تاني.');
+  }
+  async function openMeetingPilot(){
+    if(state.activeMeeting?.status==='active')return state.activeMeeting;
+    const m=await api('meetings/start',{method:'POST',headers:{'X-P2Tech-Meeting-Pilot':'p2tech-meeting-v10'},body:JSON.stringify({title_ar:'اجتماع 14:00 اليومي — Power To Tech',meeting_type:'daily_standup'})});
+    if(!m?.id||m.status!=='active')throw new Error(meetingMessage('No active room was returned.','الخادم ما رجّعش غرفة مفتوحة.'));
+    state.activeMeeting=m;state.meetings=[m,...state.meetings.filter(x=>x.id!==m.id)];
+    return m;
+  }
+  const makeTurnId=()=>window.crypto?.randomUUID?.() || [...window.crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
+
+  function bindMeetingEvents() {
+    const get=id=>document.getElementById(id);
+    const prompt=get('meetingMsgInput');
+    if(!prompt)return;
+    prompt.addEventListener('input',()=>{state.meetingDraft=prompt.value});
+    get('p2mSettings')?.addEventListener('toggle',e=>{state.meetingOptionsOpen=e.target.open;});
+    get('p2mNotesButton')?.addEventListener('click',()=>get('p2mTranscript')?.showModal());
+    get('p2mCloseNotes')?.addEventListener('click',()=>get('p2mTranscript')?.close());
+    get('meetingEmpSelect')?.addEventListener('change',e=>{state.meetingTargetEmp=e.target.value;});
+    get('muteToggleBtn')?.addEventListener('click',()=>{state.meetingMuted=!state.meetingMuted;if(state.meetingMuted)stopMeetingAudio();render();get('muteToggleBtn')?.focus();});
+    get('startMeetingBtn')?.addEventListener('click',async()=>{
+      if(state.meetingBusy||recognition)return;
+      state.meetingBusy=true;render();
+      try{await requireMeetingPilot();await openMeetingPilot();state.meetingNotice=meetingMessage('Room open.','الجلسة اتفتحت.');state.meetingReplies=[];state.meetingActions=[];}
+      catch(error){meetingError(error);}
+      finally{state.meetingBusy=false;render();get('meetingMsgInput')?.focus();}
+    });
+    get('endMeetingBtn')?.addEventListener('click',async()=>{
+      if(state.meetingBusy||state.activeMeeting?.status!=='active')return;
+      state.meetingBusy=true;abortMeetingMic();stopMeetingAudio();render();
+      try{await requireMeetingPilot();const id=state.activeMeeting.id;state.activeMeeting=await api('meetings/'+encodeURIComponent(id)+'/end',{method:'POST'});state.meetingReplies=[];state.meetingActions=[];state.meetingPending=null;state.liveCaption='';state.meetingNotice=meetingMessage('Meeting ended.','الاجتماع انتهى.');}
+      catch(error){meetingError(error);}
+      finally{state.meetingBusy=false;render();get('meetingMsgInput')?.focus();}
+    });
+    root.querySelectorAll('[data-load-meeting]').forEach(b=>b.addEventListener('click',async()=>{
+      if(state.meetingBusy)return;
+      abortMeetingMic();stopMeetingAudio();state.meetingBusy=true;render();
+      try{state.activeMeeting=await api('meetings/'+encodeURIComponent(b.dataset.loadMeeting));state.meetingReplies=[];state.meetingActions=[];state.meetingNotice='';state.liveCaption='';}
+      catch(error){meetingError(error);} finally{state.meetingBusy=false;render();}
+    }));
+    get('meetingTurnForm')?.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const raw=get('meetingMsgInput')?.value||'',text=raw.trim();
+      if(!text||state.meetingBusy||recognition)return;
+      state.meetingDraft=raw;state.meetingBusy=true;state.meetingNotice=meetingMessage('Sending…','جارٍ الإرسال…');
+      stopMeetingAudio();render();
+      let replies=[];
+      try{
+        await requireMeetingPilot();
+        const m=await openMeetingPilot();
+        const target=state.meetingTargetEmp==='GROUP'||/يا\s+\S+.*(?:[؟?،؛]\s*(?:و\s*)?يا\s+\S+|\sويا\s+\S+)/su.test(text)?null:state.meetingTargetEmp;
+        const prior=state.meetingPending;
+        const key=prior?.text===text && prior.target===target && prior.room===m.id?prior.key:makeTurnId();
+        state.meetingPending={text,target,room:m.id,key};
+        const body={text_ar:text,client_turn_id:key};if(target)body.target_employee_id=target;
+        const res=await api('meetings/'+encodeURIComponent(m.id)+'/turn',{method:'POST',body:JSON.stringify(body)});
+        state.activeMeeting=res.meeting || state.activeMeeting;
+        replies=Array.isArray(res.replies)?res.replies:[];
+        state.meetingReplies=replies;
+        state.meetingActions=Array.isArray(res.action_items_created)?res.action_items_created:[];
+        state.meetingNotice=res.state==='clarify' ? (res.detail || meetingMessage('Please clarify your request.','وضّح طلبك من فضلك.')) : meetingMessage('Replies are shown below.','الردود ظاهرة تحت.');
+        if(res.state!=='clarify'&&state.meetingDraft===raw)state.meetingDraft='';
+        state.meetingPending=null;
+      }catch(error){meetingError(error);}
+      finally{state.meetingBusy=false;render();if(state.activeView==='meetings')get('meetingMsgInput')?.focus();}
+      if(replies.length)speakMeetingReplies(replies).catch(()=>{});
+    });
+    get('micToggleBtn')?.addEventListener('click',()=>{
+      if(state.meetingBusy)return;
+      if(recognition){try{if(state.micState==='starting')abortMeetingMic();else recognition.stop();}catch{abortMeetingMic();}render();get('micToggleBtn')?.focus();return;}
+      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+      if(!SR){state.micState='unsupported';state.meetingNotice=meetingMessage('Browser dictation is unavailable; type your question.','الإملاء مش مدعوم هنا؛ اكتب سؤالك.');render();get('micToggleBtn')?.focus();return;}
+      stopMeetingAudio();
+      try{
+        const r=recognition=new SR();r.lang=isEn()?'en-US':'ar-EG';r.interimResults=false;
+        state.micState='starting';state.meetingNotice=meetingMessage('Waiting for microphone permission…','مستني إذن المايك…');render();
+        r.onstart=()=>{if(recognition!==r)return;state.micState='listening';state.meetingNotice=meetingMessage('Listening. Review the text before sending.','المايك يستمع. راجع النص قبل الإرسال.');render();get('micToggleBtn')?.focus();};
+        r.onresult=e=>{if(recognition!==r)return;const dictated=Array.from(e.results).slice(e.resultIndex||0).filter(x=>x.isFinal).map(x=>x[0].transcript).join(' ').trim();if(dictated){state.meetingDraft=[state.meetingDraft.trim(),dictated].filter(Boolean).join(' ');const input=get('meetingMsgInput');if(input)input.value=state.meetingDraft;}};
+        r.onerror=e=>{if(recognition!==r)return;state.micState='error';state.meetingNotice=e.error==='not-allowed'||e.error==='service-not-allowed'?meetingMessage('Microphone permission denied. You can type.','إذن المايك مرفوض. تقدر تكتب.'):meetingMessage('Dictation failed. You can type.','الإملاء ما اشتغلش. تقدر تكتب.');render();};
+        r.onend=()=>{if(recognition!==r)return;recognition=null;if(state.micState!=='error'){state.micState='idle';state.meetingNotice=meetingMessage('Review your text, then press send.','راجع النص واضغط إرسال بنفسك.');}render();get('meetingMsgInput')?.focus();};
+        r.start();
+      }catch(error){abortMeetingMic();state.micState='error';state.meetingNotice=meetingMessage('Dictation could not start.','الإملاء ما فتحش.');render();get('meetingMsgInput')?.focus();}
+    });
   }
 
   function renderMainView() {
@@ -532,119 +731,7 @@
       `;
     }
 
-    if (state.activeView === 'meetings') {
-      const m = state.activeMeeting;
-      const transcript = Array.isArray(m?.transcript) ? m.transcript : (Array.isArray(m?.transcript_json) ? m.transcript_json : []);
-      const actions = Array.isArray(m?.action_items) ? m.action_items : [];
-      const agenda = Array.isArray(m?.agenda) ? m.agenda : (state.standup?.agenda || ['مراجعة إنجازات الـ 33 موظف', 'فحص خط المبيعات والديموهات', 'حالة البديل التقني والقنوات', 'توزيع أولويات اليوم']);
-      const speakerEmp = state.employees.find((e) => e.id === state.speakingEmpId);
-      const micSupported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
-      const googleMeet = normalizeMeetUrl(m?.google_meet_url || m?.meet_url || state.standup?.google_meet_url) || getSavedMeetLink();
-      return `
-        <div class="grid-2" style="align-items:start;gap:20px;">
-          <!-- Left: Live Voice Room Controls, Avatars & Real Captions -->
-          <div style="display:flex;flex-direction:column;gap:16px;min-width:0;max-width:100%;">
-            <div class="card" style="min-width:0;max-width:100%;overflow:hidden;">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-                <div style="min-width:0;">
-                  <span class="small">${en ? 'Daily meeting · 14:00 Cairo' : 'الاجتماع اليومي · ٢ ظهرًا بتوقيت القاهرة'}</span>
-                  <h2 style="font-size:20px;margin-top:6px;">${en ? 'Executive voice meeting' : 'الاجتماع الصوتي للإدارة'}</h2>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  ${googleMeet ? `<a href="${esc(googleMeet)}" class="btn btn-primary" target="_blank" rel="noopener noreferrer">${PTT.icon('video',16)} ${en?'Join Google Meet':'انضم على Google Meet'}</a>` : ''}
-                  <button type="button" id="startMeetingBtn" class="btn ${googleMeet?'btn-secondary':'btn-primary'} btn-sm">${PTT.icon('play', 14)} ${en ? 'Start voice meeting here' : 'ابدأ الاجتماع الصوتي هنا'}</button>
-                  ${m && m.status === 'active' ? `<button type="button" id="endMeetingBtn" class="btn btn-danger btn-sm">${en ? 'End Meeting' : 'إنهاء الاجتماع'}</button>` : ''}
-                </div>
-              </div>
-
-              <!-- Real Connection & Microphone Status (Zero Fake Waveforms) -->
-              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
-                <span class="badge ${m ? 'badge-success' : 'badge-warning'}"><span class="status-dot ${m ? 'dot-success' : 'dot-warning'}"></span>${m?.status==='active' ? (en?'Session active':'الجلسة شغّالة') : (en?'Not connected':'مش متصل باجتماع')}</span>
-                <span class="badge ${state.micState === 'listening' ? 'badge-danger' : (micSupported ? 'badge-success' : 'badge-warning')}">
-                  ${state.micState === 'listening' ? (en ? 'Mic: Listening Live' : 'الميكروفون: يستمع الآن') : (micSupported ? (en ? 'Mic: Browser Speech Ready' : 'الميكروفون: جاهز للتحدث') : (en ? 'Mic: Unsupported in Browser (Use Text)' : 'الميكروفون غير مدعوم هنا (استخدم الكتابة)'))}
-                </span>
-                ${speakerEmp ? `<span class="badge badge-primary">${en ? 'Active Speaker:' : 'المتحدث الآن:'} ${esc(en ? speakerEmp.name_en : speakerEmp.name_ar)} (${esc(speakerEmp.id)})</span>` : ''}
-              </div>
-
-
-              <div class="p2-speaker">
-                ${speakerEmp ? avatarHtml(speakerEmp,66) : PTT.icon('mic',34)}
-                <strong>${speakerEmp ? esc(en?speakerEmp.name_en:speakerEmp.name_ar) : (en?'No one is speaking':'مفيش متحدث حاليًا')}</strong>
-                <span class="small">${googleMeet ? (en?'Google Meet link is available':'رابط Google Meet متاح') : (en?'No verified Google Meet link configured':'لسه مفيش رابط Google Meet متحقق منه')}</span>
-              </div>
-
-              <details class="p2-record-details">
-                <summary>${en?'Google Meet settings':'إعداد رابط Google Meet'}</summary>
-                <form id="p2MeetLinkForm" class="p2-command">
-                  <label class="small" for="p2MeetLinkInput">${en?'Google Meet URL':'رابط Google Meet'}</label>
-                  <input id="p2MeetLinkInput" class="input" type="url" dir="ltr" autocomplete="off" placeholder="https://meet.google.com/…" />
-                  <button class="btn btn-secondary" type="submit">${en?'Save for this session':'احفظ للجلسة دي'}</button>
-                  <button class="btn btn-ghost" id="p2MeetLinkRemove" type="button" ${getSavedMeetLink()?'':'hidden'}>${en?'Remove saved link':'احذف الرابط المحفوظ'}</button>
-                  <p class="small">${en?'Only stored in this browser tab.':'الرابط بيتحفظ في التبويب ده بس.'}</p>
-                </form>
-              </details>
-              <!-- Live Arabic Captions Box -->
-              <div style="padding:14px;border-radius:var(--r-md);background:var(--ptt-surface-subtle);border:1px solid var(--ptt-border);margin-bottom:14px;">
-                <div class="small" style="font-weight:700;margin-bottom:4px;">${en ? 'Live Captions' : 'الترجمة النصية الفورية (Live Captions)'}</div>
-                <div style="font-size:15px;line-height:1.7;">${esc(state.liveCaption || (en ? 'Press the microphone or send a voice/text instruction to hear live employee reports.' : 'اضغط زر الميكروفون أو اكتب توجيهك للموظف لسماع الرد بالصوت المصري ومتابعة التنفيذ الفوري.'))}</div>
-              </div>
-
-              <!-- Voice & Text Controls -->
-              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;">
-                <button type="button" id="micToggleBtn" class="btn ${state.micState === 'listening' ? 'btn-danger' : 'btn-primary'}" ${!micSupported ? 'disabled' : ''}>
-                  ${PTT.icon(state.micState === 'listening' ? 'micOff' : 'mic', 17)} ${state.micState === 'listening' ? (en ? 'Stop Listening' : 'إيقاف الاستماع') : (en ? 'Speak (Egyptian Arabic)' : 'تحدث بالمايكروفون')}
-                </button>
-                <button type="button" id="muteToggleBtn" class="btn btn-secondary">
-                  ${state.meetingMuted ? (en ? 'Unmute Voice' : 'تشغيل الصوت') : (en ? 'Mute Voice' : 'كتم الصوت')}
-                </button>
-                <select id="meetingEmpSelect" class="select" aria-label="${en?'Choose a participant':'اختر مشارك'}" style="width:100%;max-width:100%;min-width:0;flex:1 1 200px;">
-                  <option value="GROUP" ${state.meetingTargetEmp === 'GROUP' ? 'selected' : ''}>${en ? 'Group Discussion (Panel)' : 'نقاش جماعي للفريق'}</option>
-                  ${state.employees.map((e) => `<option value="${esc(e.id)}" ${state.meetingTargetEmp === e.id ? 'selected' : ''}>${esc(e.id)} — ${esc(en ? e.name_en : e.name_ar)} (${esc(e.role)})</option>`).join('')}
-                </select>
-              </div>
-
-              <form id="meetingTurnForm" style="display:flex;gap:8px;flex-wrap:wrap;">
-                <input id="meetingMsgInput" class="input" style="flex:1 1 200px;min-width:0;max-width:100%;" placeholder="${en ? 'Ask an employee or issue an executable task...' : 'وجّه سؤالاً أو قراراً تنفيذياً (يُحوّل تلقائياً لمهمة في D1)...'}" required />
-                <button type="submit" class="btn btn-primary" ${state.meetingBusy ? 'disabled' : ''}>${PTT.icon('send', 15)} ${state.meetingBusy ? (en ? 'Sending...' : 'جارٍ الرد...') : (en ? 'Send' : 'إرسال')}</button>
-              </form>
-            </div>
-
-            <!-- Live Transcript -->
-            <details class="card p2-record-details"><summary><strong>${en ? 'Meeting Transcript' : 'نص الاجتماع المباشر'}</strong></summary>
-              <div class="chat-stack" style="max-height:360px;overflow-y:auto;">
-                ${transcript.map((t) => `
-                  <div class="chat-msg ${t.speaker_id === 'FOUNDER' ? 'chat-msg-human' : 'chat-msg-customer'}">
-                    <div class="chat-meta">${esc(t.speaker_name || t.speaker_id)} • <span class="bidi-ltr">${esc(String(t.timestamp || '').slice(11, 19))}</span></div>
-                    <div style="white-space:pre-line;">${esc(t.text_ar || t.text)}</div>
-                  </div>
-                `).join('') || `<div class="empty-state">${en ? 'Transcript appears here once the meeting starts.' : 'يظهر سجل الحوار هنا فور بدء الاجتماع.'}</div>`}
-              </div>
-            </details>
-          </div>
-
-          <!-- Right: Agenda, Action Items, Reports & History -->
-          <div style="display:flex;flex-direction:column;gap:16px;min-width:0;max-width:100%;">
-            <details class="card p2-record-details"><summary><strong>${en ? 'Meeting Agenda' : 'أجندة الاجتماع اليومي'}</strong></summary>
-              <ul class="feature-list" style="margin:0;">${agenda.map((a) => `<li>${PTT.icon('check', 15)}<span>${esc(typeof a === 'string' ? a : (a.title_ar || a.topic || JSON.stringify(a)))}</span></li>`).join('')}</ul>
-            </details>
-            <details class="card p2-record-details">
-              <summary><strong>${en ? `Action Items & Decisions (${actions.length})` : `القرارات والمهام الصادرة (${actions.length})`}</strong></summary>
-              ${actions.length ? actions.map((a) => `<div style="padding:8px 0;border-bottom:1px solid var(--ptt-border);font-size:13.5px;"><strong>${esc(a.responsible_employee_id)} • ${esc(a.task_id)}</strong><div class="small">${esc(a.objective_ar)}</div></div>`).join('') : `<div class="small">${en ? 'Actionable founder instructions automatically generate D1 tasks here.' : 'أي توجيه تنفيذي في الاجتماع ينشئ مهمة حقيقية مسجلة هنا تلقائياً.'}</div>`}
-            </details>
-            <details class="card p2-record-details"><summary><strong>${en ? 'Meeting History' : 'سجل الاجتماعات السابقة'}</strong></summary>
-              <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;">
-                ${state.meetings.slice(0, 8).map((mh) => `
-                  <button type="button" class="app-nav-item ${m && m.id === mh.id ? 'active' : ''}" data-load-meeting="${esc(mh.id)}">
-                    <span>${esc(mh.title_ar || mh.id)}</span>
-                    <span class="small bidi-ltr">${esc(String(mh.created_at || '').slice(0, 10))}</span>
-                  </button>
-                `).join('') || `<div class="small">—</div>`}
-              </div>
-            </details>
-          </div>
-        </div>
-      `;
-    }
+    if (state.activeView === 'meetings') return renderMeeting(en);
 
     if (state.activeView === 'crm') {
       const stageGroups = {
@@ -971,6 +1058,10 @@
 
   function renderApp() {
     const en = isEn();
+    const oldMeetingFocus=document.activeElement?.closest('.p2m') ? document.activeElement : null;
+    const oldFocusId=oldMeetingFocus?.id;
+    const oldSelection=oldFocusId==='meetingMsgInput' ? [oldMeetingFocus.selectionStart,oldMeetingFocus.selectionEnd] : null;
+    const transcriptOpen=Boolean(document.querySelector('#p2mTranscript[open]'));
     const items = NAV_GROUPS.flatMap((g) => g.items);
     const curNav = items.find((i) => i.id === state.activeView) || items[0];
     const primary = [
@@ -1040,6 +1131,9 @@
     `;
 
     bindAppEvents();
+    if(transcriptOpen) document.getElementById('p2mTranscript')?.showModal();
+    const nextFocus=oldFocusId&&document.getElementById(oldFocusId);
+    if(nextFocus && !nextFocus.disabled){nextFocus.focus({preventScroll:true});if(oldSelection) nextFocus.setSelectionRange(...oldSelection);}
   }
 
   function bindAppEvents() {
@@ -1070,7 +1164,7 @@
     });
 
     root.querySelectorAll('[data-view]').forEach((b) => {
-      b.addEventListener('click', () => { state.activeView = b.getAttribute('data-view'); state.sidebarOpen = false; history.replaceState(history.state, '', state.activeView === 'overview' ? location.pathname + location.search : '#'+state.activeView); render(); });
+      b.addEventListener('click', () => { if(state.activeView==='meetings'&&b.dataset.view!=='meetings'){abortMeetingMic();stopMeetingAudio();} state.activeView = b.getAttribute('data-view'); state.sidebarOpen = false; history.replaceState(history.state, '', state.activeView === 'overview' ? location.pathname + location.search : '#'+state.activeView); render(); });
     });
     root.querySelectorAll('[data-open-emp]').forEach((el) => {
       el.addEventListener('click', () => { state.selectedEmpId = el.getAttribute('data-open-emp'); render(); document.getElementById('closeEmpDrawer')?.focus(); });
@@ -1207,97 +1301,15 @@
       render();
     });
     document.getElementById('founderLogoutBtn')?.addEventListener('click', () => {
+      stopMeetingAudio(); abortMeetingMic();
+      state.meetingDraft=''; state.meetingPending=null; state.meetingReplies=[]; state.meetingActions=[]; state.meetingNotice=''; state.activeMeeting=null; state.liveCaption='';
       founderToken = '';
       try { sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(MEET_KEY); } catch (_) {}
       state.authenticated = false;
       render();
     });
 
-    // 14:00 Cairo Meeting Room Controls
-    document.getElementById('startMeetingBtn')?.addEventListener('click', async () => {
-      const m = await api('meetings/start', { method: 'POST', body: JSON.stringify({ title_ar: 'اجتماع 14:00 اليومي — Power To Tech (33 موظف)', meeting_type: 'daily_standup' }) });
-      state.activeMeeting = m;
-      state.meetings.unshift(m);
-      const firstLine = (m.transcript || [])[0]?.text_ar || 'أهلاً بك يا فندم في اجتماع 14:00 اليومي.';
-      await speakText(firstLine, 'Charon', 'EMP-001');
-    });
-    document.getElementById('endMeetingBtn')?.addEventListener('click', async () => {
-      if (!state.activeMeeting?.id) return;
-      state.activeMeeting = await api(`meetings/${state.activeMeeting.id}/end`, { method: 'POST' });
-      PTT.toast(isEn() ? 'Meeting ended & saved to D1' : 'تم إنهاء وحفظ محضر الاجتماع في D1');
-      render();
-    });
-    document.getElementById('muteToggleBtn')?.addEventListener('click', () => {
-      state.meetingMuted = !state.meetingMuted;
-      if (state.meetingMuted && currentAudio) { try { currentAudio.pause(); } catch (_) {} }
-      if (state.meetingMuted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-      render();
-    });
-    document.getElementById('meetingEmpSelect')?.addEventListener('change', (e) => { state.meetingTargetEmp = e.target.value; });
-    root.querySelectorAll('[data-pick-speaker]').forEach((b) => {
-      b.addEventListener('click', () => { state.meetingTargetEmp = b.getAttribute('data-pick-speaker'); render(); });
-    });
-    root.querySelectorAll('[data-load-meeting]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        state.activeMeeting = await api(`meetings/${b.getAttribute('data-load-meeting')}`);
-        render();
-      });
-    });
-
-    const sendMeetingTurn = async (text) => {
-      if (!text) return;
-      state.meetingBusy = true; render();
-      try {
-        if (!state.activeMeeting?.id || state.activeMeeting.status !== 'active') {
-          state.activeMeeting = await api('meetings/start', { method: 'POST', body: JSON.stringify({ title_ar: 'اجتماع 14:00 اليومي — Power To Tech' }) });
-        }
-        const payload = { text_ar: text, target_employee_id: state.meetingTargetEmp === 'GROUP' ? null : state.meetingTargetEmp, group_discussion: state.meetingTargetEmp === 'GROUP' };
-        const res = await api(`meetings/${state.activeMeeting.id}/turn`, { method: 'POST', body: JSON.stringify(payload) });
-        state.activeMeeting = res.meeting || await api(`meetings/${state.activeMeeting.id}`);
-        const replies = res.replies || [];
-        if (replies.length) {
-          await speakText(replies[0].text_ar, 'Charon', replies[0].speaker_id);
-        }
-      } catch (err) { PTT.toast(err.message); }
-      state.meetingBusy = false; render();
-    };
-
-    document.getElementById('meetingTurnForm')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const inp = document.getElementById('meetingMsgInput');
-      const txt = inp.value.trim();
-      inp.value = '';
-      await sendMeetingTurn(txt);
-    });
-
-    document.getElementById('micToggleBtn')?.addEventListener('click', () => {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { state.micState = 'unsupported'; render(); return; }
-      if (state.micState === 'listening' && recognition) {
-        recognition.stop();
-        state.micState = 'idle';
-        render();
-        return;
-      }
-      recognition = new SR();
-      recognition.lang = PTT.getLang() === 'en' ? 'en-US' : 'ar-EG';
-      recognition.interimResults = true;
-      recognition.onstart = () => { state.micState = 'listening'; render(); };
-      recognition.onerror = () => { state.micState = 'error'; render(); };
-      recognition.onend = () => { if (state.micState === 'listening') state.micState = 'idle'; render(); };
-      recognition.onresult = (ev) => {
-        let finalTxt = '';
-        let interim = '';
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          if (ev.results[i].isFinal) finalTxt += ev.results[i][0].transcript;
-          else interim += ev.results[i][0].transcript;
-        }
-        state.liveCaption = finalTxt || interim;
-        if (finalTxt.trim()) sendMeetingTurn(finalTxt.trim());
-        else render();
-      };
-      recognition.start();
-    });
+    bindMeetingEvents();
   }
 
   function render() {

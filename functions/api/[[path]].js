@@ -3,6 +3,7 @@
 // Interactive Voice Meetings & Meeting-to-Task automation, Organic Audience Growth Engine, Free Value Tools,
 // Official Meta Graph API v22.0, WhatsApp Business Cloud API, Founder Telegram Control Center, Gemini Live/TTS Voice Abstraction.
 import { SEED_DATA } from '../_data.js';
+import { pilotTurn } from '../_meeting-turn-pilot.js';
 import {
   NEW_P2TECH_PAGE_ID,
   NEW_P2TECH_APP_ID,
@@ -1588,6 +1589,32 @@ export async function onRequest(context) {
   const path = url.pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
   const method = request.method.toUpperCase();
   const db = env && env.DB;
+  const pilotTurnMatch = /^meetings\/([A-Za-z0-9_-]{3,80})\/(turn|speak|message)$/.exec(path);
+  const meetingPilot = env?.P2TECH_MEETING_V10_MODE === 'pilot';
+  const pilotStatusPath = path === 'meetings/pilot-status';
+  const markedStart = path === 'meetings/start' && request.headers.get('x-p2tech-meeting-pilot') === 'p2tech-meeting-v10';
+  const privatePilotRoute = pilotStatusPath || (pilotTurnMatch && (pilotTurnMatch[2] === 'turn' || meetingPilot))
+    || (path === 'meetings/start' && (meetingPilot || markedStart));
+  if (privatePilotRoute) {
+    const token = request.headers.get('x-founder-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!env?.FOUNDER_AUTH_TOKEN || !timingSafeEqualStr(token,env.FOUNDER_AUTH_TOKEN)) return jsonRes({ detail:'دخول المؤسس مطلوب.' },401);
+    if (pilotStatusPath) {
+      if (method !== 'GET') return jsonRes({detail:'الطريقة مش مدعومة.'},405);
+      const base={contract:'p2tech-meeting-v10',enabled:meetingPilot,ready:false,schedule_cairo:'14:00',scope:'internal_d1_aggregate_only'};
+      if(!meetingPilot||!db) return jsonRes(base);
+      try {
+        const probe=await db.prepare(`SELECT
+          (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('meetings','tasks','meeting_action_items','system_controls')) AS tables_ready,
+          json_extract(json_insert('[]','$[#]',json('{"ok":1}')),'$[0].ok') AS json_ready`).first();
+        return jsonRes({...base,ready:probe?.tables_ready===4 && probe?.json_ready===1});
+      } catch {
+        return jsonRes(base);
+      }
+    }
+    if (!meetingPilot) return jsonRes({ detail:'خاصية الاجتماع التجريبية مش مفعّلة.' },404);
+    if (method!=='POST') return jsonRes({detail:'الطريقة مش مدعومة.'},405);
+    if (!db) return jsonRes({detail:'قاعدة البيانات مش متاحة.'},503);
+  }
   if (db) await ensureD1(db);
 
   // Founder Auth Protection (Section 23 & 29):
@@ -2287,6 +2314,22 @@ export async function onRequest(context) {
         return jsonRes(out);
       }
       return jsonRes(getFallback().meetings);
+    }
+
+    if (meetingPilot && pilotTurnMatch && method === 'POST') {
+      const b=await request.json().catch(()=>null);
+      if (!b || typeof b!=='object' || Array.isArray(b)) return jsonRes({detail:'المداخلة مش صالحة.'},400);
+      const [status,result]=await pilotTurn({db,meetingId:pilotTurnMatch[1],body:b,roster:SEED_DATA.employees,now:nowCairo(),hash:sha256Hex,injection:hasInjection});
+      if(status===200) result.meeting=await fetchMeetingFull(env,pilotTurnMatch[1]);
+      return jsonRes(result,status);
+    }
+
+    if (meetingPilot && path === 'meetings/start' && method === 'POST') {
+      const now=nowCairo(), id=uid('MTG');
+      await db.prepare(`INSERT INTO meetings(id,title_ar,meeting_type,scheduled_for_cairo,status,founder_attended,participants_json,agenda_json,transcript_json,decisions_json,voice_provider_used,created_at)
+        VALUES (?,?,'daily_standup',?,'active',1,'[]','[]','[]','[]','text_only',?)`)
+        .bind(id,'اجتماع P2Tech اليومي 14:00 بتوقيت القاهرة',todayCairo()+'T14:00:00',now).run();
+      return jsonRes(await fetchMeetingFull(env,id));
     }
 
     if (path === 'meetings/start' && method === 'POST') {
