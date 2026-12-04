@@ -4,6 +4,7 @@
 // Official Meta Graph API v22.0, WhatsApp Business Cloud API, Founder Telegram Control Center, Gemini Live/TTS Voice Abstraction.
 import { SEED_DATA } from '../_data.js';
 import { pilotTurn } from '../_meeting-turn-pilot.js';
+import { internalColleagueStyle, isColleagueConversation, gateInternalColleagueIdentity } from '../_internal-colleague-voice.js';
 import {
   NEW_P2TECH_PAGE_ID,
   NEW_P2TECH_APP_ID,
@@ -653,7 +654,7 @@ ${roleContract ? `عقد دورك الإلزامي (${emp.id}):\n${roleContract}
   بدلاً من ذلك: شخّص ← اعزل السبب الجذري ← اختبر البدائل الشرعية ← نفّذ ← تحقّق ← أثبت بالدليل ← استمر في كل المسارات السليمة.
 
 أسلوب الرد الإجباري (${modeHint}):
-- اتكلم بالعامية المصرية الذكية الواضحة زي شريك تنفيذي محترف في شركة P2Tech بيكلم المؤسس (محمود).
+- ${isColleagueConversation(modeHint) ? internalColleagueStyle(emp) : 'اتكلم بالعامية المصرية الذكية الواضحة زي شريك تنفيذي محترف في شركة P2Tech بيكلم المؤسس (محمود).'}
 - ممنوع الكلام الإنشائي الفاضي أو ترديد «تم استلام المهمة بنجاح». ادّي تشخيصاً دقيقاً، إجراءات منفذة أو خيارات مرقمة، الدليل/الأثر، والخطوة التالية الأذكى.
 - ممنوع تماماً اختلاق إيرادات أو عملاء وهميين أو أرباح مضمونة. اطلب رقم إيصال أو مخرج أداة قبل عبارة تم النشر أو الإرسال أو التحصيل. لو المطلوب مسودة، اكتب محتواها وقُل صراحة إنها مسودة. الواجهة والأدوات هي التي تتحقق من الصلاحية والموافقة لكل إجراء.`;
 }
@@ -1218,16 +1219,21 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
       usageReported = true;
     }
   }
-  const hasAnalysis = Boolean(llmRes?.text && !llmRes.partial);
-  let gated = hasAnalysis
-    ? enforceGovernanceAndTruthGate(emp, objective, llmRes.text, verifiedMath, opts)
-    : enforceGovernanceAndTruthGate(emp, objective, '', verifiedMath, opts);
+  const hasCandidate = Boolean(llmRes?.text && !llmRes.partial);
+  const colleagueConversation = isColleagueConversation(opts.modeHint);
+  const analysisGate = (rawText) => {
+    const guarded = enforceGovernanceAndTruthGate(emp, objective, rawText, verifiedMath, opts);
+    return colleagueConversation ? gateInternalColleagueIdentity(guarded, rawText) : guarded;
+  };
+  let gated = analysisGate(hasCandidate ? llmRes.text : '');
 
   // Automatic 1-shot self-healing retry ONLY if a concrete governance/math violation was caught
-  if (hasAnalysis && !gated.governance.qa_gate_passed && opts.allowSelfHeal !== false && env?.GEMINI_API_KEY) {
+  if (hasCandidate && !gated.governance.qa_gate_passed && opts.allowSelfHeal !== false && env?.GEMINI_API_KEY) {
     const snapshot = opts.snapshot || await buildCompanyLiveSnapshot(env);
     const sysPrompt = buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || 'executive_task');
-    const repairPrompt = `${handoffPrompt ? handoffPrompt + '\n\n' : ''}${verifiedMath?.prompt_block_ar ? verifiedMath.prompt_block_ar + '\n\n' : ''}أمر/مهمة المؤسس: ${objective}\n\n[تنبيه حارس الحوكمة والتحقق]: الرد السابق خالف القواعد التالية: ${gated.governance.qa_violations.join(', ')}.\nأعد كتابة الرد بالكامل بالعامية المصرية الاحترافية مع تصحيح كل مخالفة حرفياً: التزم بالأرقام الحتمية إن وجدت، ولا تدّعِ الموافقة أو النشر أو الإرسال أو إنشاء ديمو بدون إيصال فعلي، واذكر حالة المسودة والخطوة التالية بوضوح.`;
+    const identityRepair = gated.governance.qa_violations.includes('unverified_human_identity_or_personal_history')
+      ? ' وضّح إنك مساعد ذكي، من غير ادعاء حياة أو خبرة شخصية بشرية.' : '';
+    const repairPrompt = `${handoffPrompt ? handoffPrompt + '\n\n' : ''}${verifiedMath?.prompt_block_ar ? verifiedMath.prompt_block_ar + '\n\n' : ''}أمر/مهمة المؤسس: ${objective}\n\n[تنبيه حارس الحوكمة والتحقق]: الرد السابق خالف القواعد التالية: ${gated.governance.qa_violations.join(', ')}.\nأعد كتابة الرد بالكامل بالعامية المصرية الاحترافية مع تصحيح كل مخالفة حرفياً: التزم بالأرقام الحتمية إن وجدت، ولا تدّعِ الموافقة أو النشر أو الإرسال أو إنشاء ديمو بدون إيصال فعلي، واذكر حالة المسودة والخطوة التالية بوضوح.${identityRepair}`;
     const retryRes = await callGeminiSmart(
       env,
       sysPrompt,
@@ -1241,17 +1247,20 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
     }
     if (retryRes?.text && !retryRes.partial) {
       llmRes = { ...retryRes, usageTokens: usageReported ? totalTokens : null };
-      gated = enforceGovernanceAndTruthGate(emp, objective, retryRes.text, verifiedMath, opts);
+      gated = analysisGate(retryRes.text);
     }
   }
 
+  const identityRejected = gated.governance.qa_violations.includes('unverified_human_identity_or_personal_history');
+  const hasAnalysis = hasCandidate && !identityRejected;
   const usedModel = llmRes?.model || null;
   const status = hasAnalysis ? 'completed' : 'blocked';
   const mode = unmet.length ? 'blocked_dependency'
     : hasAnalysis ? `live_${usedModel.replace(/[^a-z0-9]/gi, '_')}`
+    : identityRejected ? 'internal_identity_unverified'
     : !env?.GEMINI_API_KEY ? 'missing_gemini_key'
     : llmRes?.partial ? 'incomplete_provider_response' : 'gemini_provider_unavailable';
-  const summaryAr = hasAnalysis ? gated.text
+  const summaryAr = (hasAnalysis || identityRejected) ? gated.text
     : unmet.length ? 'المهمة مستنية مهمة سابقة ما اكتملتش.'
     : 'المحاولة اتسجلت، لكن مزود الذكاء الاصطناعي ما رجعش بتحليل مكتمل.';
   const taskId = uid('TSK');
@@ -1383,7 +1392,7 @@ async function buildMeetingReply(env, emp, promptAr, facts, meetingTranscript = 
     `${extraContext ? extraContext + '\n\n' : ''}المؤسس سألك دلوقتي في اجتماع 13:00: ${promptAr}\nحقائق الاجتماع اللحظية: ${JSON.stringify(facts)}\nرد بذكاء عملي مباشر بالعامية المصرية (2–4 جمل حاسمة بأرقام وروابط حقيقية لو لزم).`,
     { history, maxTokens: 1200, temperature: 0.45 }
   );
-  if (live?.text) return live.text;
+  if (live?.text) return gateInternalColleagueIdentity({ text: live.text, governance: { qa_violations: [] } }, live.text).text;
   if (emp.id === 'EMP-001') return `يا فندم أنا عمر (CEO). بالأرقام الحقيقية من D1: عندنا ${facts.leads} فرصة مصرية و${facts.demos} عروض ديمو لايف و${facts.followers} متابع حقيقي على Power2Tech، والمحصل الفعلي حالياً 0 ج.م. أولويتنا إغلاق أول 6 عملاء دافعين وتفعيل توكنات Meta وWhatsApp الرسمية.`;
   if (emp.id === 'EMP-002') return `أهلاً يا فندم، أنا زياد (CTO). النظام شغال 100% على سحابة Cloudflare (Pages + D1 + Cron Worker بـ ${facts.cron_runs} جولة سحابية مسجلة) واستوديو الفيديو السحابي MP4 شغال على GitHub Actions بـ 0 جنيه.`;
   if (emp.id === 'EMP-031') return `أهلاً يا فندم، أنا عاصم (النمو العضوي). نقطة الأساس الموثقة هي ${facts.followers} متابع (+${facts.net_new} صافي)، ومعانا ${facts.experiments} تجارب و5 سلاسل مصرية لرفع المتابعين الحقيقيين لـ +100–300 صاحب مشروع بدون أي إعلانات أو أساليب محظورة.`;
@@ -3357,8 +3366,7 @@ export async function onRequest(context) {
         taskId = done.id;
         const empList = await getEmployeesMerged(env);
         const empObj = empList.find((e) => e.id === done.assigned_employee_id) || { name_ar: done.assigned_employee_id };
-        const modelLabel = done.output?.model || 'deterministic';
-        replyAr = `🧠 ${empObj.name_ar} (${done.assigned_employee_id} • ${modelLabel})\n[${taskId}]\n\n${done.output?.summary_ar || done.completion_evidence}`;
+        replyAr = `${empObj.name_ar} · [${taskId}]\n\n${done.output?.summary_ar || done.completion_evidence}`;
       }
 
       const tgSend = await sendTelegramChunked(env, chatId, replyAr);
