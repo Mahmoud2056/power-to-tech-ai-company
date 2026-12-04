@@ -20,7 +20,7 @@ function fixture(response){
  const route=createPreviewDiagnostic({clock,fetchImpl:async(url,o)=>{
    calls++;
    assert.equal(url,'https://api.cloudflare.com/client/v4/accounts/'+acct+'/subscriptions?page=1&per_page=100');
-   assert.equal(o.method,'GET');assert.equal(o.redirect,'error');
+   assert.equal(o.method,'GET');assert.equal(o.redirect,'manual');
    assert.equal(o.headers.authorization,'Bearer '+billing);
    assert.deepEqual(Object.keys(o.headers).sort(),['accept','authorization']);
    return typeof response==='function'?response():Response.json(response);
@@ -60,6 +60,8 @@ test('one GET discovers/pins only recognized metadata, then still no AI/account 
 test('provider denies, missing metadata, paid conflicting and unsafe metadata fail closed',async()=>{
  for(const [fixtureBody,want] of [
   [()=>new Response('{}',{status:403}),'provider_billing_read_denied'],
+  [()=>new Response(null,{status:302,headers:{location:'https://private-location.example.invalid'}}),'provider_redirect_blocked'],
+  [()=>new Response(null,{status:503}),'provider_service_error'],
   [{...body(),result_info:undefined},'subscription_list_completeness_unverified'],
   [body([row,{...row,rate_plan:{...plan,public_name:'Workers AI Paid'},price:6,state:'Paid'}]),'workers_subscription_missing_or_ambiguous'],
   [body([{...row,price:4}]),'workers_free_active_zero_price_not_verified'],
@@ -68,6 +70,7 @@ test('provider denies, missing metadata, paid conflicting and unsafe metadata fa
   const f=fixture(fixtureBody);
   const x=await(await f.route({request:req(),env})).json();
   assert.equal(x.subscription.reason,want);assert.equal(x.subscription.recognized_plan,undefined);assert.equal(x.model_calls,false);
+  assert.equal(f.calls(),1);assert.ok(!JSON.stringify(x).includes('private-location'));
  }
 });
 test('server composition cannot be activated via environment or missing request origin',async()=>{

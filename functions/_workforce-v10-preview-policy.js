@@ -36,14 +36,17 @@ export async function probePreviewWorkersFree({accountId,billingReadToken,expect
  if(expectedPlanId!=null&&!planIdRe.test(expectedPlanId))return failed('configured_plan_id_invalid');
  let response;
  try{
-  response=await fetchImpl(office+accountId+'/subscriptions?page=1&per_page=100',{
+  response=await fetchImpl.call(globalThis,office+accountId+'/subscriptions?page=1&per_page=100',{
     method:'GET',headers:{authorization:'Bearer '+billingReadToken,accept:'application/json'},
-    redirect:'error',signal:AbortSignal.timeout(4_500)
+    redirect:'manual',signal:AbortSignal.timeout(4_500)
   });
- }catch{return failed('provider_unreachable');}
+ }catch(error){return failed(error?.name==='AbortError'||error?.name==='TimeoutError'?'provider_timeout':'provider_unreachable');}
+ // Never follow and never expose redirect targets or provider headers.
+ if((response?.status>=300&&response?.status<400)||response?.redirected)return failed('provider_redirect_blocked');
  if(response?.status===401||response?.status===403)return failed('provider_billing_read_denied');
  if(response?.status===429)return failed('provider_rate_limited');
- if(!response?.ok||response.redirected)return failed('provider_response_unavailable');
+ if(response?.status>=500)return failed('provider_service_error');
+ if(!response?.ok)return failed('provider_response_unavailable');
  const envelope=await read(response);
  if(envelope?.success!==true||!Array.isArray(envelope.errors)||envelope.errors.length||!Array.isArray(envelope.result))return failed('provider_response_unrecognized');
  const rows=envelope.result, page=envelope.result_info;
