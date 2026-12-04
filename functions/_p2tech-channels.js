@@ -1,3 +1,5 @@
+import { channelVoiceWasDisclosed, employeeVoiceInstructions, falselyClaimsHumanIdentity, hasEmployeeAIDisclosure, plainEmployeeVoice } from './_employee-voice-eg.js';
+
 // P2Tech (by Power To Tech) — Isolated Omnichannel AI Employee Engine (Messenger + WhatsApp + Facebook Page Growth).
 // Strictly pinned to new P2Tech Graph Page ID 1476777775520022 (Meta App 1872749660528296).
 // NEVER touches or reuses credentials from legacy Power2Tech Page 146942974167044.
@@ -183,7 +185,7 @@ async function callChannelGemini(env, systemPrompt, userPrompt, history = []) {
       const parts = cand?.content?.parts || [];
       const text = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
       if (text && (!cand.finishReason || cand.finishReason === 'STOP')) {
-        return { text: text.slice(0, 580), model, usageTokens: data?.usageMetadata?.totalTokenCount ?? null };
+        return { text, model, usageTokens: data?.usageMetadata?.totalTokenCount ?? null };
       }
     } catch (_) {}
   }
@@ -209,9 +211,14 @@ export async function generateEmployeeCustomerReply(env, { channel, senderName, 
     };
   }
 
+  const dmVoice = channel === 'messenger' || channel === 'whatsapp';
+  const disclosed = dmVoice && channelVoiceWasDisclosed(history);
+  const voiceRules = dmVoice
+    ? employeeVoiceInstructions({ alreadyDisclosed: disclosed }) + ' الحد الأقصى 450 حرف.'
+    : 'اذكر بلباقة إنك مساعد ذكي في P2Tech وتكلم بالعامية المصرية المحترمة الواضحة والودودة (2 إلى 4 جمل مركزة بحد أقصى 450 حرف).';
   const systemPrompt = `أنت ${route.employeeName} (${route.employeeId} — ${route.employeeRole}) مساعد ذكي رسمي في شركة P2Tech (من Power To Tech مصر) ترد على عميل بعت رسالة بنفسه عبر ${channel}.
 القواعد الصارمة:
-1) اذكر بلباقة إنك مساعد ذكي في P2Tech وتكلم بالعامية المصرية المحترمة الواضحة والودودة (2 إلى 4 جمل مركزة بحد أقصى 450 حرف).
+1) ${voiceRules}
 2) P2Tech شركة B2B تساعد أصحاب المشاريع (خصوصاً متاجر الملابس والأنشطة التجارية في مصر) على تنظيم ردود العملاء ودليل المقاسات والمحتوى.
 3) الأسعار الرسمية المعتمدة فقط: POWER START = 999 ج.م/شهر (0 تأسيس) | POWER GROWTH = 1,999 ج.م/شهر (+ 750 تأسيس لمرة واحدة) | POWER SALES = 2,999 ج.م/شهر (+ 750 تأسيس) | POWER AUTOPILOT = 4,499 ج.م/شهر (+ 750 تأسيس).
 4) ممنوع اختراع خصومات أو وعود أرباح مضمونة أو ذكر أي قنوات غير مفعّلة أو أسرار داخلية.
@@ -222,16 +229,35 @@ export async function generateEmployeeCustomerReply(env, { channel, senderName, 
 ${route.recommendedPackage ? `الباقة الأنسب مبدئياً لو سأل عن السعر: ${route.recommendedPackage}` : ''}
 اكتب الرد النهائي الجاهز للإرسال للعميل مباشرةً بدون مقدمات أو عناوين.`;
 
+  const englishMessage = !/\p{Script=Arabic}/u.test(String(messageText || ''))
+    && /[a-z]{2}/i.test(String(messageText || ''));
   const ai = await callChannelGemini(env, systemPrompt, userPrompt, history);
-  if (ai?.text) {
-    return { replyAr: ai.text, model: ai.model, usageTokens: ai.usageTokens };
+  const unsafeIdentity = dmVoice && !!ai?.text && falselyClaimsHumanIdentity(ai.text);
+  const introduce = !disclosed || unsafeIdentity;
+  const fallbackIntro = introduce ? 'معاك مساعد P2Tech الذكي. ' : '';
+  const englishIntro = introduce ? "I'm P2Tech's AI assistant. " : '';
+  if (ai?.text && !unsafeIdentity) {
+    if (!dmVoice) return { replyAr: ai.text.slice(0, 580), model: ai.model, usageTokens: ai.usageTokens };
+    const reply = plainEmployeeVoice(ai.text);
+    const intro = introduce && !hasEmployeeAIDisclosure(reply) ? (englishMessage ? englishIntro : fallbackIntro) : '';
+    // Fall back rather than cutting a long DM mid-link or mid-quote.
+    if (reply && intro.length + reply.length <= 580) {
+      return { replyAr: intro + reply, model: ai.model, usageTokens: ai.usageTokens };
+    }
   }
+
+  const englishFallbackReply = route.intent === 'pricing_inquiry'
+    ? `${englishIntro}POWER START is EGP 999/month with no setup fee. POWER GROWTH is EGP 1,999/month plus EGP 750 one-time setup. Request a free demo: https://power-to-tech-ai-company.pages.dev/contact/`
+    : `${englishIntro}We can help with customer replies, content and size guides. What kind of business do you run? Request a free demo: https://power-to-tech-ai-company.pages.dev/contact/`;
+  const dmFallbackReply = route.intent === 'pricing_inquiry'
+    ? `${fallbackIntro}باقاتنا بتبدأ من POWER START بـ 999 ج.م/شهر من غير تأسيس، وPOWER GROWTH بـ 1,999 ج.م/شهر + 750 ج.م تأسيس مرة واحدة. لو حابب تشوفها على مشروعك، اطلب ديمو مجاني: https://power-to-tech-ai-company.pages.dev/contact/`
+    : `${fallbackIntro}نقدر نساعدك في ترتيب الردود والمحتوى ودليل المقاسات. إيه نوع نشاطك؟ ولو حابب تطلب ديمو مجاني: https://power-to-tech-ai-company.pages.dev/contact/`;
 
   const fallbackReply = route.intent === 'pricing_inquiry'
     ? `أهلاً بحضرتك في P2Tech (معاك ${route.employeeName} — مساعد ذكي). باقاتنا الرسمية بتبدأ من POWER START بـ 999 ج.م/شهر بدون تأسيس، وPOWER GROWTH بـ 1,999 ج.م/شهر + 750 ج.م تأسيس لمرة واحدة. تحب نجهزلك ديمو مجاني باسم مشروعك على https://power-to-tech-ai-company.pages.dev/contact/؟`
     : `أهلاً بحضرتك في P2Tech (معاك ${route.employeeName} — مساعد ذكي). نقدر نساعد مشروعك في تنظيم الردود ودليل المقاسات والمحتوى بشكل احترافي. تقدر تجرب أدواتنا المجانية أو تطلب ديمو باسم نشاطك من هنا: https://power-to-tech-ai-company.pages.dev/contact/ — إيه نوع نشاطك حالياً؟`;
 
-  return { replyAr: fallbackReply, model: 'deterministic_channel_fallback', usageTokens: 0 };
+  return { replyAr: dmVoice ? (englishMessage ? englishFallbackReply : dmFallbackReply) : fallbackReply, model: 'deterministic_channel_fallback', usageTokens: 0 };
 }
 
 /**
