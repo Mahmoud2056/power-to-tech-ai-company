@@ -1,6 +1,7 @@
-// Candidate coexistence lane. No outbound calls, no payload storage, no legacy configuration changes.
+// Candidate coexistence lane. Pinned strictly to verified P2Tech assets.
 // Messenger API Settings identifies this Page by its Graph asset ID, not its public profile URL.
 import { PAGE_ID, captureTestMessages } from '../../../_p2tech-messenger-test.js';
+import { processInboundChannelMessage } from '../../../_p2tech-channels.js';
 const MAX_BYTES = 256 * 1024;
 const textEncoder = new TextEncoder();
 
@@ -103,7 +104,7 @@ async function storeReceipt(db, channel) {
   ).bind(channel, new Date().toISOString()).run();
 }
 
-export async function onRequest({ request, env, params }) {
+export async function onRequest({ request, env, params, waitUntil }) {
   const channel = params?.channel;
   const config = configFor(channel, env || {});
   if (!config?.appSecret || !config?.verifyToken || !env?.DB) return respond(404, 'Not available.');
@@ -130,12 +131,52 @@ export async function onRequest({ request, env, params }) {
     return respond(400, 'Invalid JSON.');
   }
   if (!expectedAsset(payload, config)) return respond(403, 'Asset does not match this lane.');
-  // Persist provider receipt count, not unique-event count. Never store any payload fragments.
+  // Persist signed provider receipt count immediately so Meta always receives fast HTTP 200.
   try {
     await storeReceipt(env.DB, channel);
     if (channel === 'facebook') await captureTestMessages(payload, env);
   } catch {
     return respond(503, 'Receipt store unavailable.');
+  }
+
+  // Trigger P2Tech AI employee triage & drafting asynchronously (auto-sends ONLY when live_approved is explicitly enabled).
+  const scheduleWork = typeof waitUntil === 'function' ? (p) => waitUntil(p) : (p) => p;
+  if (channel === 'facebook' && (env.P2TECH_MESSENGER_AI_ENABLED === 'true' || env.P2TECH_MESSENGER_TEST_MODE === 'test' || env.P2TECH_MESSENGER_AUTO_REPLY === 'live_approved')) {
+    const events = payload.entry.flatMap((entry) => Array.isArray(entry.messaging) ? entry.messaging : []);
+    for (const ev of events) {
+      const msg = ev?.message;
+      const text = msg?.text;
+      if (!ev?.sender?.id || ev?.recipient?.id !== PAGE_ID || msg?.is_echo || typeof text !== 'string' || !text.trim()) continue;
+      if (env.P2TECH_MESSENGER_AUTO_REPLY !== 'live_approved' && env.P2TECH_MESSENGER_TEST_PSID && ev.sender.id !== env.P2TECH_MESSENGER_TEST_PSID) {
+        continue;
+      }
+      const cleanText = text.startsWith('P2TECH-TEST ') ? text.slice(12) : text;
+      scheduleWork(processInboundChannelMessage(env, {
+        channel: 'messenger',
+        externalMid: msg.mid || `fb_${ev.sender.id}_${ev.timestamp || Date.now()}`,
+        pageOrPhoneId: PAGE_ID,
+        senderId: String(ev.sender.id),
+        messageText: cleanText,
+      }).catch(() => {}));
+    }
+  } else if (channel === 'whatsapp' && (env.P2TECH_WA_AI_ENABLED === 'true' || env.P2TECH_WA_AUTO_REPLY === 'live_approved')) {
+    for (const entry of payload.entry || []) {
+      for (const ch of entry.changes || []) {
+        const val = ch?.value || {};
+        const names = Object.fromEntries((val.contacts || []).map((c) => [c.wa_id, c.profile?.name || '']));
+        for (const m of val.messages || []) {
+          if (!m?.from || !m?.text?.body) continue;
+          scheduleWork(processInboundChannelMessage(env, {
+            channel: 'whatsapp',
+            externalMid: m.id || `wa_${m.from}_${m.timestamp || Date.now()}`,
+            pageOrPhoneId: String(val?.metadata?.phone_number_id || config.phone || ''),
+            senderId: String(m.from),
+            senderName: names[m.from] || '',
+            messageText: String(m.text.body),
+          }).catch(() => {}));
+        }
+      }
+    }
   }
   return respond(200, 'Accepted.');
 }

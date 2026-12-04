@@ -1,4 +1,5 @@
 import { PAGE_ID, openInbox, testEnabled } from '../../_p2tech-messenger-test.js';
+import { routeCustomerMessage, generateEmployeeCustomerReply } from '../../_p2tech-channels.js';
 
 const GRAPH = 'https://graph.facebook.com/v27.0';
 
@@ -39,6 +40,32 @@ export async function onRequest({ request, env }) {
         "UPDATE p2tech_messenger_test SET question = '', category = NULL, reply = NULL, outgoing_id = NULL, state = 'erased' WHERE mid = ? AND state NOT IN ('erased','sending')"
       ).bind(body.mid).run();
       return json(200, { erased: result.meta.changes === 1 });
+    }
+    if (body.action === 'ai_draft') {
+      if (!operator) return json(403);
+      const row = await db.prepare(
+        "SELECT question FROM p2tech_messenger_test WHERE mid = ? AND state IN ('received','draft')"
+      ).bind(body.mid).first();
+      if (!row || !row.question) return json(409, { state: 'unavailable' });
+      const route = routeCustomerMessage(row.question);
+      const gen = await generateEmployeeCustomerReply(env, {
+        channel: 'messenger',
+        senderName: 'Test Customer',
+        messageText: row.question,
+        route,
+      });
+      const reply = String(gen.replyAr || '').trim().slice(0, 600);
+      const result = await db.prepare(
+        "UPDATE p2tech_messenger_test SET reply = ?, category = ?, state = 'draft' WHERE mid = ? AND state IN ('received','draft')"
+      ).bind(reply, route.category, body.mid).run();
+      return json(result.meta.changes === 1 ? 200 : 409, {
+        state: result.meta.changes === 1 ? 'draft' : 'unavailable',
+        assigned_employee_id: route.employeeId,
+        assigned_employee_name: route.employeeName,
+        category: route.category,
+        reply,
+        model: gen.model,
+      });
     }
     if (body.action === 'draft') {
       if (!operator) return json(403);

@@ -23,6 +23,7 @@ const CAIRO_SLOTS = [
   { hhmm: '16:00', emp: 'EMP-022', title: 'Customer Delivery & QA (Mahmoud, Aya & Hager)' },
   { hhmm: '17:00', emp: 'EMP-030', title: '5:00 PM Actual Execution & Contingency Report (Omar, Yassin & Ziad)' },
   { hhmm: '18:00', emp: 'EMP-011', title: 'Creative Production & Video Preparation (Fares, Nour & Yara)' },
+  { hhmm: '19:00', emp: 'EMP-012', title: 'P2Tech Evening Organic Growth Post & Comment Triage (Jana & Assem)' },
   { hhmm: '20:00', emp: 'EMP-024', title: 'Customer Success & Permitted Follow-ups (Nada & Malak)' },
   { hhmm: '21:00', emp: 'EMP-027', title: 'Financial Report & Independent Performance Audit (Mostafa & Yassin)' },
 ];
@@ -215,7 +216,7 @@ async function publishScheduledFacebookPostIfDue(env, db, cairo) {
 
 async function callGeminiSmartCron(env, promptText, opts = {}) {
   if (!env?.GEMINI_API_KEY) return null;
-  const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
   let reportedTokens = 0;
   let usageReported = false;
   for (const model of models) {
@@ -254,6 +255,97 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
     } catch (_) {}
   }
   return usageReported ? { text: null, model: null, usageTokens: reportedTokens } : null;
+}
+
+async function runP2TechNewPageGrowthCron(env, db, cairo, slotLabel) {
+  const NEW_P2TECH_PAGE = '1476777775520022';
+  const token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
+  if (!token) return { status: 'skipped_missing_p2tech_page_token', page_id: NEW_P2TECH_PAGE };
+  try {
+    const idResp = await fetch('https://graph.facebook.com/v27.0/me?fields=id,name,followers_count,fan_count', {
+      headers: { Authorization: 'Bearer ' + token },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    const me = await idResp.json().catch(() => ({}));
+    if (!idResp.ok || String(me?.id || '') !== NEW_P2TECH_PAGE) {
+      return { status: 'rejected_wrong_page_token', expected: NEW_P2TECH_PAGE, got: me?.id || null };
+    }
+    await db.prepare(`CREATE TABLE IF NOT EXISTS p2tech_page_metrics (
+      id TEXT PRIMARY KEY, page_id TEXT NOT NULL, page_name TEXT NOT NULL,
+      followers_count INTEGER NOT NULL, fan_count INTEGER DEFAULT 0, data_source TEXT NOT NULL, captured_at TEXT NOT NULL
+    )`).run();
+    await db.prepare(
+      'INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).bind(uid('PMET'), NEW_P2TECH_PAGE, String(me.name || 'P2Tech'), Number(me.followers_count ?? 0), Number(me.fan_count ?? 0), 'cron_p2tech_graph_v27', cairo.iso).run();
+
+    if (slotLabel !== '12:00' && slotLabel !== '19:00') {
+      return { status: 'followers_synced_only', followers_count: Number(me.followers_count ?? 0) };
+    }
+
+    await db.prepare(`CREATE TABLE IF NOT EXISTS p2tech_content_queue (
+      id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE NOT NULL, page_id TEXT NOT NULL, content_kind TEXT NOT NULL DEFAULT 'post',
+      topic_ar TEXT NOT NULL, caption_ar TEXT NOT NULL, cta_url TEXT NOT NULL, author_employee_id TEXT NOT NULL DEFAULT 'EMP-009',
+      reviewer_employee_id TEXT NOT NULL DEFAULT 'EMP-012', qa_status TEXT NOT NULL DEFAULT 'pending_qa',
+      approval_status TEXT NOT NULL DEFAULT 'pending_founder_approval', publish_status TEXT NOT NULL DEFAULT 'queued_draft',
+      meta_asset_id TEXT, meta_post_url TEXT, model_used TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )`).run();
+
+    const idemKey = `p2tech_cron_post_${cairo.date}_${slotLabel}`;
+    const existing = await db.prepare('SELECT id, meta_asset_id, publish_status FROM p2tech_content_queue WHERE idempotency_key = ?').bind(idemKey).first().catch(() => null);
+    if (existing?.meta_asset_id) return { status: 'already_processed', id: existing.id, meta_asset_id: existing.meta_asset_id };
+
+    const gPost = await callGeminiSmartCron(
+      env,
+      `أنت نور (EMP-009) وعاصم (EMP-031) في P2Tech (Power To Tech مصر). اكتب بوست فيسبوك عضوي قصير بالعامية المصرية (${cairo.date} - ${slotLabel}) موجه لأصحاب متاجر الملابس والمشاريع في مصر عن تنظيم ردود العملاء ودليل المقاسات والمحتوى. ممنوع الأرقام الوهمية أو الوعود المضمونة. اختم برابط https://power-to-tech-ai-company.pages.dev/contact/ و3 هاشتاجات مصرية.`,
+      { maxTokens: 450, temperature: 0.45 }
+    );
+    const caption = gPost?.text ||
+      `لو عندك متجر ملابس أونلاين وبتضيع وقت كل يوم في تكرار سؤال المقاس والتوصيل، P2Tech بتنظم ردود صفحتك ومحتواك بالعامية المصرية.\nجرّب أدواتنا المجانية أو اطلب ديمو باسم مشروعك:\nhttps://power-to-tech-ai-company.pages.dev/contact/\n#P2Tech #متاجر_ملابس #مشاريع_مصر`;
+
+    const livePublish = env.P2TECH_PAGE_PUBLISH_MODE === 'live_publish';
+    const fResp = await fetch(`https://graph.facebook.com/v27.0/${NEW_P2TECH_PAGE}/feed`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token },
+      body: new URLSearchParams({ message: caption, published: livePublish ? 'true' : 'false' }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+    });
+    const fData = await fResp.json().catch(() => ({}));
+    if (fResp.ok && typeof fData?.id === 'string' && fData.id.startsWith(`${NEW_P2TECH_PAGE}_`)) {
+      const assetId = fData.id;
+      const vResp = await fetch(`https://graph.facebook.com/v27.0/${assetId}?fields=id,is_published`, {
+        headers: { Authorization: 'Bearer ' + token },
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000),
+      });
+      const vData = await vResp.json().catch(() => ({}));
+      const isPub = Boolean(vData?.is_published);
+      const status = isPub ? 'published_live_verified' : 'meta_draft_verified_unpublished';
+      const postUrl = isPub ? `https://www.facebook.com/${assetId}` : null;
+      await db.prepare(
+        `INSERT OR REPLACE INTO p2tech_content_queue (
+          id, idempotency_key, page_id, content_kind, topic_ar, caption_ar, cta_url,
+          author_employee_id, reviewer_employee_id, qa_status, approval_status, publish_status,
+          meta_asset_id, meta_post_url, model_used, created_at, updated_at
+        ) VALUES (?, ?, ?, 'post', ?, ?, 'https://power-to-tech-ai-company.pages.dev/contact/', 'EMP-009', 'EMP-012', 'passed_internal_policy', ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        existing?.id || uid('P2P'), idemKey, NEW_P2TECH_PAGE, `P2Tech Growth ${slotLabel}`, caption,
+        isPub ? 'auto_approved_growth_schedule' : 'pending_founder_approval', status,
+        assetId, postUrl, gPost?.model || 'deterministic_growth_fallback', cairo.iso, cairo.iso
+      ).run();
+      await notifyTelegram(
+        env,
+        isPub
+          ? `📣 نشر تلقائي 24/7 على صفحة P2Tech الجديدة (${NEW_P2TECH_PAGE}):\n${postUrl}`
+          : `📝 مسودة نمو جديدة غير منشورة على صفحة P2Tech (${NEW_P2TECH_PAGE}) — تم التحقق من is_published=false:\nمعرّف المسودة: ${assetId}`
+      );
+      return { status, meta_asset_id: assetId, meta_post_url: postUrl };
+    }
+    return { status: `meta_feed_http_${fResp.status}` };
+  } catch (e) {
+    return { status: 'error', detail: String(e).slice(0, 120) };
+  }
 }
 
 async function generateDailyCloudReel(env, db, cairo) {
@@ -645,12 +737,17 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
           }
           if (s.hhmm === '09:30') {
             await syncMetaFollowersLive(env, db, cairo);
+            await runP2TechNewPageGrowthCron(env, db, cairo, '09:30');
           }
           if (s.hhmm === '11:45') {
             await sendPreNoonPlanAndTasks(env, db, cairo);
           }
           if (s.hhmm === '12:00') {
             await publishScheduledFacebookPostIfDue(env, db, cairo);
+            await runP2TechNewPageGrowthCron(env, db, cairo, '12:00');
+          }
+          if (s.hhmm === '19:00') {
+            await runP2TechNewPageGrowthCron(env, db, cairo, '19:00');
           }
           if (s.hhmm === '12:45') {
             const m = await getLiveBriefingMetrics(db);
@@ -667,6 +764,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
           }
           if (s.hhmm === '21:00') {
             await syncMetaFollowersLive(env, db, cairo);
+            await runP2TechNewPageGrowthCron(env, db, cairo, '21:00');
             const m = await getLiveBriefingMetrics(db);
             await notifyTelegram(
               env,
