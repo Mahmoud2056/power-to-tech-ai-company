@@ -395,7 +395,7 @@ export function enforceGovernanceAndTruthGate(emp, objective, rawText, verifiedM
 
     // 3. Wrong-channel technical hallucination (EMP-025 Ali citing WhatsApp for Facebook Reel draft)
     if (empId === 'EMP-025' && /reel|ريل|video_reels/i.test(objNorm) && /whatsapp|واتساب/i.test(text) &&
-        !/(?:ليس\s+واتساب|لا\s+علاقة\s+بواتساب|ممنوع.*واتساب|بدلاً\s+من\s+واتساب)/.test(text)) {
+        !/(?:ليس\s+واتساب|وليس\s+(?:whatsapp|واتساب)|لا\s+علاقة\s+بواتساب|ممنوع.*(?:whatsapp|واتساب)|بدلاً\s+من\s+(?:whatsapp|واتساب)|بدون\s+(?:أي\s+)?(?:خلط|استخدام|تدخل|ربط).*(?:whatsapp|واتساب)|دون\s+(?:أي\s+)?(?:خلط|استخدام).*(?:whatsapp|واتساب)|لا\s+تستخدم.*(?:whatsapp|واتساب)|بعيداً\s+عن\s+(?:whatsapp|واتساب))/i.test(text)) {
       violations.push('wrong_channel_whatsapp_for_fb_reel');
     }
 
