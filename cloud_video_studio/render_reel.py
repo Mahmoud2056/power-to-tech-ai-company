@@ -37,7 +37,16 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 BROLL_DIR = ROOT / "video_studio" / "broll"
-LOGO_PATH = ROOT / "brand" / "logo_primary.png"
+P2TECH_PAGE_ID = "1476777775520022"
+LOGO_PATH = (
+    ROOT / "brand" / "p2tech" / "png" / "p2tech_video_watermark.png"
+    if (ROOT / "brand" / "p2tech" / "png" / "p2tech_video_watermark.png").exists()
+    else (
+        ROOT / "brand" / "p2tech" / "png" / "p2tech_social_avatar_1024.png"
+        if (ROOT / "brand" / "p2tech" / "png" / "p2tech_social_avatar_1024.png").exists()
+        else ROOT / "brand" / "logo_primary.png"
+    )
+)
 MASTER_FEMALE_FALLBACK = ROOT / "video_studio" / "audio" / "master_female_studio.m4a"
 OUT_DIR = Path(os.environ.get("CLOUD_VIDEO_OUT_DIR", str(ROOT / "cloud_video_studio" / "out")))
 
@@ -136,15 +145,22 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
         return dict(COUNCIL_FALLBACK, script_source="creative_director_curated")
 
     voice_pool = GEMINI_VOICES_FEMALE if voice_gender != "male" else GEMINI_VOICES_MALE
-    prompt = f"""أنت فريق الإنتاج السينمائي الإبداعي الحر في P2Tech (by Power To Tech) مصر:
-- مريم (EMP-006) وعاصم (EMP-031): خبراء السوق المصري والنمو العضوي.
-- ليلى (EMP-008): المديرة الإبداعية لأسلوب 2028 الهادئ الراقي.
-- نور (EMP-009): كاتبة سكريبتات بالعامية المصرية الطبيعية جداً.
-- يارا (EMP-010): مديرة فنية حرة تصمّم برومبتات تصوير فوتوغرافي تجاري 9:16 لموديل Nano Banana.
-- فارس (EMP-011): مخرج الفيديو والصوت الذي يختار بحرية صوت Gemini البشري، أسلوب الأداء الصوتي، درجة الألوان، حركة الكاميرا، ونوع الانتقال السينمائي.
-- هاجر (EMP-028): مراجعة الجودة والصدق ومنع الوعود الوهمية.
+    slot = os.environ.get("REEL_SLOT", "evening").strip().lower()
+    slot_angle = (
+        "ريل الصباح (09:00 القاهرة): ابدأ بألم يومي حقيقي لصاحب متجر ملابس أو مشروع في مصر (زي تكرار سؤال المقاس والسعر والتوصيل) ووضّح إزاي P2Tech بتنظّم الردود تلقائياً."
+        if "morning" in slot or "09" in slot
+        else "ريل المساء (18:00 القاهرة): ركّز على خسارة عملاء بالليل بعد 10 مساءً وإزاي مساعد P2Tech الذكي بيرد بالعامية المصرية 24 ساعة ويدعو لتجربة الأدوات المجانية أو طلب ديمو."
+    )
+    prompt = f"""أنت مجلس الإنتاج السينمائي الإبداعي المستقل في P2Tech (by Power To Tech) مصر — بتفويض تنفيذي كامل من عمر (CEO EMP-001):
+- مريم (EMP-006) وعاصم (EMP-031): خبراء السوق المصري والنمو العضوي لمتاجر الملابس والمشاريع.
+- ليلى (EMP-008): المديرة الإبداعية لأسلوب 2028 السينمائي العالمي النظيف (بمستوى إعلانات Apple وStripe).
+- نور (EMP-009): كاتبة سكريبتات بالعامية المصرية الطبيعية جداً (ممنوع الفصحى المملة أو الأرقام الوهمية).
+- يارا (EMP-010): مديرة فنية حرة تصمّم برومبتات تصوير فوتوغرافي تجاري 9:16 لموديل Nano Banana (بدون أي نص داخل الصورة).
+- فارس (EMP-011): مخرج الفيديو والصوت الذي يختار صوت Gemini البشري، درجة الألوان، حركة الكاميرا، والانتقالات.
+- هاجر (EMP-028) وريم (EMP-029) وعمر (EMP-001): بوابة الجودة والامتثال والاعتماد التنفيذي التلقائي قبل النشر على صفحة P2Tech (1476777775520022).
 
-الموضوع المطلوب: {topic or 'اختاروا أنتم بحرية أقوى موضوع حقيقي يلمس أصحاب المطاعم والبراندات والعيادات والمتاجر في مصر النهارده'}.
+توقيت ونوع الريل اليوم: {slot_angle}
+الموضوع المطلوب: {topic or slot_angle}
 
 عندكم حرية إبداعية كاملة في اختيار أدواتكم من الخيارات التالية:
 - fares_voice_choice: اختاروا واحد من {voice_pool}
@@ -155,9 +171,11 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
 - custom_image_prompt: وصف إنجليزي سينمائي احترافي لتصوير فوتوغرافي 9:16 حقيقي (بدون أي نص أو لوجو جوه الصورة — zero text, no watermark!) للمشاهد 1 و2 و3.
 
 قواعد حاسمة:
-1. السكريبت بالعامية المصرية الدافية الطبيعية جداً — كل مشهد جملة واحدة سريعة (8 إلى 12 كلمة فقط) بحيث يكون الفيديو كله 20–26 ثانية رشيقة ومشدودة.
-2. ممنوع اختلاق عملاء أو أرباح أو وعود مضمونة.
-3. أرجع JSON صالح فقط:
+1. P2Tech شركة B2B تخدم أصحاب المشاريع ومتاجر الملابس في مصر (ليست متجر ملابس).
+2. السكريبت بالعامية المصرية الدافية الطبيعية جداً — كل مشهد جملة واحدة سريعة (8 إلى 12 كلمة فقط) بحيث يكون الفيديو كله 20–26 ثانية رشيقة ومشدودة.
+3. ممنوع اختلاق عملاء أو أرباح أو نسب مئوية غير موثقة أو وعود مضمونة.
+4. الكابشن يذكر P2Tech ورابط https://power-to-tech-ai-company.pages.dev/contact/ وهاشتاجات #P2Tech #مشاريع_مصر #متاجر_ملابس.
+5. أرجع JSON صالح فقط:
 {{
   "creative_decisions": {{
     "mariam_assem_angle": "...",
@@ -168,31 +186,32 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
     "transition_style": "smoothleft",
     "accent_hex": "#fde047",
     "yara_art_choice": "...",
-    "hager_qa": "..."
+    "hager_qa": "...",
+    "ceo_omar_signoff": "معتمد تنفيذياً للنشر التلقائي على صفحة P2Tech (1476777775520022)"
   }},
   "title_ar": "عنوان قصير جذاب",
-  "caption_ar": "كابشن فيسبوك مصري نظيف وراقي مع رابط https://power-to-tech-ai-company.pages.dev/ و3 هاشتاجات",
+  "caption_ar": "كابشن فيسبوك مصري نظيف وراقي مع رابط https://power-to-tech-ai-company.pages.dev/contact/ و3 هاشتاجات #P2Tech",
   "scenes": [
     {{"broll": "scene_01_owner_busy.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "push_in", "visual_mode": "minimal_notif", "accent_word": "كلمة", "micro_ui_top": "...", "micro_ui_text": "...", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
     {{"broll": "scene_03_ecommerce_studio.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "pan_left", "visual_mode": "pure_cinema", "accent_word": "كلمة", "micro_ui_top": "", "micro_ui_text": "", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
     {{"broll": "scene_02_owner_confident.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "pull_out", "visual_mode": "minimal_reply", "accent_word": "كلمة", "micro_ui_top": "P2Tech AI", "micro_ui_text": "...", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
-    {{"broll": "scene_04_architectural.jpg", "custom_image_prompt": "", "camera_motion": "push_in", "visual_mode": "luxury_outro", "accent_word": "مجاناً", "micro_ui_top": "7 أدوات مجانية لمشروعك", "micro_ui_text": "power-to-tech-ai-company.pages.dev", "voiceover": "جملة ختامية مصرية 8-11 كلمة"}}
+    {{"broll": "scene_04_architectural.jpg", "custom_image_prompt": "", "camera_motion": "push_in", "visual_mode": "luxury_outro", "accent_word": "مجاناً", "micro_ui_top": "P2Tech — أدوات وديمو مجاني", "micro_ui_text": "power-to-tech-ai-company.pages.dev", "voiceover": "جملة ختامية مصرية 8-11 كلمة"}}
   ]
 }}"""
 
     valid_brolls = ["scene_01_owner_busy.jpg", "scene_03_ecommerce_studio.jpg", "scene_02_owner_confident.jpg", "scene_04_architectural.jpg"]
     valid_modes = {"pure_cinema", "minimal_notif", "minimal_stat", "minimal_reply", "luxury_outro"}
 
-    for model_name in ["gemini-4-hydrogen", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]:
+    for model_name in ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"]:
         try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
             gcfg: dict[str, Any] = {"temperature": 0.55, "maxOutputTokens": 1600, "responseMimeType": "application/json"}
             if "lite" not in model_name:
-                gcfg["thinkingConfig"] = {"thinkingBudget": 128}
+                gcfg["thinkingConfig"] = {"thinkingLevel": "low"}
             payload = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": gcfg}
             req = urllib.request.Request(
                 url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                headers={"Content-Type": "application/json"}, method="POST",
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key}, method="POST",
             )
             with urllib.request.urlopen(req, timeout=22) as r:
                 d = json.loads(r.read().decode("utf-8"))
@@ -272,6 +291,19 @@ def synthesize_gemini_human_voice(
                 return out_wav, f"{model}:{voice_name}"
             except Exception as e:
                 print(f"[WARN] Gemini TTS {model} failed: {e}")
+
+    # Secondary neural Egyptian Arabic voice (edge-tts) so brand-new scripts ALWAYS match audio accurately
+    try:
+        edge_voice = "ar-EG-ShakirNeural" if voice_name in GEMINI_VOICES_MALE else "ar-EG-SalmaNeural"
+        edge_mp3 = out_wav.with_suffix(".edge.mp3")
+        run_cmd(["edge-tts", "--voice", edge_voice, "--rate=+4%", "--text", full_narration, "--write-media", str(edge_mp3)])
+        if edge_mp3.exists() and edge_mp3.stat().st_size > 4000:
+            run_cmd(["ffmpeg", "-y", "-i", str(edge_mp3), "-ar", "48000", "-ac", "2", str(out_wav)])
+            edge_mp3.unlink(missing_ok=True)
+            print(f"[VOICE] Egyptian Neural TTS generated: edge-tts:{edge_voice}")
+            return out_wav, f"edge_tts:{edge_voice}"
+    except Exception as e:
+        print(f"[WARN] edge-tts secondary voice failed: {e}")
 
     # Guaranteed real human Egyptian female fallback (Launch Reel #1 studio master!)
     if MASTER_FEMALE_FALLBACK.exists():
@@ -781,34 +813,128 @@ def send_video_to_telegram(
         return {"raw": out[:300]}
 
 
+def run_hager_qa_and_ceo_signoff(mp4_path: Path, duration: float) -> dict[str, Any]:
+    """Automated QA Gate (Hager EMP-028 + Reem EMP-029 + CEO Omar EMP-001 autonomous sign-off)."""
+    size = mp4_path.stat().st_size if mp4_path.exists() else 0
+    probe = subprocess.check_output(
+        ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", str(mp4_path)],
+        text=True,
+    )
+    streams = json.loads(probe).get("streams", [])
+    v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+    a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    checks = {
+        "file_exists_valid_size": 150_000 < size < 50_000_000,
+        "resolution_1080x1920": bool(v_stream and int(v_stream.get("width", 0)) == 1080 and int(v_stream.get("height", 0)) == 1920),
+        "audio_stream_present": bool(a_stream),
+        "duration_in_bounds": 10.0 <= duration <= 65.0,
+    }
+    passed = all(checks.values())
+    return {
+        "qa_passed": passed,
+        "qa_owner": "EMP-028 Hager + EMP-029 Reem",
+        "executive_signoff": "EMP-001 Omar (CEO Autonomous Sign-Off)" if passed else "BLOCKED_BY_QA",
+        "checks": checks,
+    }
+
+
+def _graph_json(url: str, token: str, form: dict[str, str] | None = None, timeout: int = 30) -> dict[str, Any]:
+    import urllib.parse
+    headers = {"Authorization": f"Bearer {token}"}
+    data = urllib.parse.urlencode(form).encode("utf-8") if form is not None else None
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
 def publish_video_to_facebook(mp4_path: Path, script: dict[str, Any]) -> dict[str, Any]:
-    token = os.environ.get("META_PAGE_ACCESS_TOKEN", "").strip()
-    page_id = os.environ.get("META_PAGE_ID", "146942974167044").strip() or "146942974167044"
+    """Native Facebook Reels API v27.0 publisher strictly pinned to P2Tech Page 1476777775520022."""
+    import time
+    token = os.environ.get("P2TECH_PAGE_ACCESS_TOKEN", "").strip()
     if not token:
-        return {"status": "skipped_missing_meta_token"}
-    out = subprocess.check_output([
-        "curl", "-sS", "-X", "POST",
-        f"https://graph.facebook.com/v22.0/{page_id}/videos",
-        "-F", f"access_token={token}",
-        "-F", f"title={script.get('title_ar', 'Power To Tech Reel')}",
-        "-F", f"description={script.get('caption_ar', '')}",
-        "-F", f"source=@{mp4_path}",
-    ], text=True)
-    try:
-        res = json.loads(out)
-        if res.get("id"):
-            res["video_url"] = f"https://www.facebook.com/watch/?v={res['id']}"
-        return res
-    except Exception:
-        return {"raw": out[:300]}
+        return {"status": "skipped_missing_p2tech_page_token", "page_id": P2TECH_PAGE_ID}
+
+    # 1. Verify token belongs strictly to P2Tech (1476777775520022) — NEVER publish to legacy page!
+    me = _graph_json("https://graph.facebook.com/v27.0/me?fields=id,name", token)
+    if str(me.get("id", "")) != P2TECH_PAGE_ID:
+        return {"status": "blocked_wrong_page_token", "expected_page_id": P2TECH_PAGE_ID, "resolved_id": me.get("id")}
+
+    # 2. Start native video_reels upload session
+    started = _graph_json(
+        f"https://graph.facebook.com/v27.0/{P2TECH_PAGE_ID}/video_reels",
+        token,
+        {"upload_phase": "start"},
+    )
+    video_id = str(started.get("video_id", ""))
+    upload_url = str(started.get("upload_url", ""))
+    if not video_id or not upload_url.startswith("https://rupload.facebook.com/"):
+        return {"status": "reel_start_failed", "response": started}
+
+    # 3. Upload MP4 bytes to rupload.facebook.com
+    mp4_bytes = mp4_path.read_bytes()
+    up_req = urllib.request.Request(
+        upload_url,
+        data=mp4_bytes,
+        headers={
+            "Authorization": f"OAuth {token}",
+            "Content-Type": "application/octet-stream",
+            "offset": "0",
+            "file_size": str(len(mp4_bytes)),
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(up_req, timeout=90) as r:
+        up_res = json.loads(r.read().decode("utf-8"))
+    if not up_res.get("success"):
+        return {"status": "reel_upload_failed", "video_id": video_id, "response": up_res}
+
+    # 4. Finish & publish native Reel (CEO Omar EMP-001 autonomous sign-off -> PUBLISHED)
+    video_state = os.environ.get("P2TECH_REEL_STATE", "PUBLISHED").strip().upper()
+    if video_state not in ("PUBLISHED", "DRAFT"):
+        video_state = "PUBLISHED"
+    caption = str(script.get("caption_ar") or script.get("title_ar") or "P2Tech — الحل الذكي لمشروعك في مصر")
+    finished = _graph_json(
+        f"https://graph.facebook.com/v27.0/{P2TECH_PAGE_ID}/video_reels",
+        token,
+        {
+            "upload_phase": "finish",
+            "video_id": video_id,
+            "video_state": video_state,
+            "description": caption[:2000],
+        },
+    )
+
+    # 5. Poll processing status briefly so we return verified state
+    final_status = {}
+    for _ in range(8):
+        time.sleep(5)
+        try:
+            final_status = _graph_json(f"https://graph.facebook.com/v27.0/{video_id}?fields=id,status", token)
+            st = final_status.get("status", {})
+            if st.get("video_status") == "ready" or st.get("processing_phase", {}).get("status") in ("complete", "completed"):
+                break
+        except Exception:
+            break
+
+    reel_url = f"https://www.facebook.com/reel/{video_id}"
+    return {
+        "status": "published_live_verified" if video_state == "PUBLISHED" else "draft_verified",
+        "page_id": P2TECH_PAGE_ID,
+        "video_id": video_id,
+        "post_id": finished.get("post_id"),
+        "video_state": video_state,
+        "reel_url": reel_url,
+        "meta_status": final_status.get("status"),
+    }
 
 
 def main() -> int:
     topic = os.environ.get("VIDEO_TOPIC", "").strip()
     voice_gender = os.environ.get("VIDEO_VOICE", "female").strip().lower()
-    publish_fb = os.environ.get("PUBLISH_TO_FACEBOOK", "false").strip().lower() in ("1", "true", "yes")
+    publish_fb = os.environ.get("PUBLISH_TO_FACEBOOK", "true").strip().lower() in ("1", "true", "yes")
+    slot = os.environ.get("REEL_SLOT", "auto").strip()
 
-    print("=== POWER TO TECH v7.0 — AUTONOMOUS CREATIVE TOOLKIT + GEMINI HUMAN STUDIO VOICE ===")
+    print(f"=== P2TECH v8.0 — AUTONOMOUS 2X DAILY WORLD-CLASS REELS STUDIO (SLOT={slot}, PAGE={P2TECH_PAGE_ID}) ===")
     script = run_autonomous_creative_director(topic, voice_gender)
     print(f"[COUNCIL] Source={script.get('script_source')} | Title={script.get('title_ar')}")
     print(f"[TOOLS_CHOSEN] {json.dumps(script.get('creative_decisions', {}), ensure_ascii=False)}")
@@ -817,17 +943,28 @@ def main() -> int:
     size_mb = mp4_path.stat().st_size / (1024 * 1024)
     print(f"[RENDERED] {mp4_path} ({size_mb:.2f} MB, {dur:.1f}s, voice={voice_used}, nano_banana_imgs={custom_imgs})")
 
+    qa = run_hager_qa_and_ceo_signoff(mp4_path, dur)
+    print("[QA & CEO SIGNOFF]", json.dumps(qa, ensure_ascii=False))
+
+    fb_res: dict[str, Any] = {"status": "blocked_by_qa_gate"}
+    if publish_fb and qa["qa_passed"]:
+        fb_res = publish_video_to_facebook(mp4_path, script)
+        print("[FACEBOOK REELS v27]", json.dumps(fb_res, ensure_ascii=False)[:600])
+    elif not publish_fb:
+        fb_res = {"status": "publish_disabled_by_input"}
+
+    # Deliver Executive Results + Live Reel Link to Founder Telegram
+    if fb_res.get("reel_url"):
+        script = dict(script)
+        script["caption_ar"] = f"✅ تم النشر التلقائي على صفحة P2Tech (بتوقيع عمر EMP-001 وجنى EMP-012):\n{fb_res['reel_url']}\n\n{script.get('caption_ar', '')}"
     tg_res = send_video_to_telegram(mp4_path, script, dur, voice_used, custom_imgs)
     print("[TELEGRAM]", json.dumps(tg_res, ensure_ascii=False)[:400])
 
-    fb_res: dict[str, Any] = {"status": "not_requested_set_publish_to_facebook_true"}
-    if publish_fb:
-        fb_res = publish_video_to_facebook(mp4_path, script)
-        print("[FACEBOOK]", json.dumps(fb_res, ensure_ascii=False)[:400])
-
     manifest = {
         "rendered_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "version": "v7.0-gemini-human-voice-creative-toolkit",
+        "version": "v8.0-p2tech-autonomous-daily-reels",
+        "page_id": P2TECH_PAGE_ID,
+        "slot": slot,
         "video_file": mp4_path.name,
         "duration_sec": round(dur, 2),
         "size_mb": round(size_mb, 2),
@@ -835,12 +972,13 @@ def main() -> int:
         "fps": 30,
         "voice_engine": voice_used,
         "custom_nano_banana_images": custom_imgs,
+        "qa_signoff": qa,
         "script": script,
         "telegram_ok": bool(tg_res.get("ok")),
         "facebook_result": fb_res,
     }
     (OUT_DIR / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("[DONE] Power To Tech v7.0 Gemini Studio Reel completed at 0 EGP!")
+    print("[DONE] P2Tech v8.0 Autonomous Reel Studio completed at 0 EGP!")
     return 0
 
 

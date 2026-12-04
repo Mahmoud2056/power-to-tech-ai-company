@@ -50,7 +50,7 @@ const EMPLOYEE_ROLES_33 = {
   'EMP-009': ['نور', 'كاتبة المحتوى والسكريبتات — صياغة بوستات فيسبوك وسكريبتات ريلز مصرية عالية الإقناع'],
   'EMP-010': ['يارا', 'مصممة الجرافيك والإبداع — توجيه الهوية البصرية 2028 والصور الاحترافية للمحتوى والديموهات'],
   'EMP-011': ['فارس', 'منتج فيديو AI — إخراج ريلز 1080x1920 30fps سحابية متزامنة بصوت Gemini البشري'],
-  'EMP-012': ['جنى', 'مديرة السوشيال ميديا — جدولة ونشر بوستات Power2Tech والرد على التعليقات لجمع طلبات الديمو'],
+  'EMP-012': ['جنى', 'مديرة السوشيال ميديا — جدولة ونشر بوستات وريلز P2Tech (1476777775520022) والرد التلقائي على التعليقات'],
   'EMP-013': ['مازن', 'مدير المبيعات — قيادة الإغلاق التجاري وتحويل الديموهات الجاهزة لاشتراكات مدفوعة'],
   'EMP-014': ['طارق', 'أخصائي التواصل الآمن — إدارة رسائل التواصل المصرح بها ومتابعة طلبات الديمو الحقيقية'],
   'EMP-015': ['سلمى', 'أخصائية الديموهات المخصصة — بناء ديمو تفاعلي فوري باسم نشاط العميل خلال دقائق'],
@@ -69,7 +69,7 @@ const EMPLOYEE_ROLES_33 = {
   'EMP-028': ['هاجر', 'مديرة ضمان الجودة (QA) — فحص عدم وجود أرقام وهمية أو أخطاء عربية في الفيديوهات والردود'],
   'EMP-029': ['ريم', 'مسؤولة الامتثال والأمان — ضمان الإفصاح عن AI واحترام الرفض وحماية التوكنات وعدم تجاوز قيود Meta'],
   'EMP-030': ['ياسين', 'المدقق المستقل للأداء — تقييم نتائج الفريق وتجارب النمو بصرامة وحقائق فعلية فقط'],
-  'EMP-031': ['عاصم', 'أخصائي النمو العضوي للجمهور — تتبع متابعي Power2Tech وتصميم تجارب نمو عضوية بـ 0 إعلانات'],
+  'EMP-031': ['عاصم', 'أخصائي النمو العضوي للجمهور — تتبع متابعي P2Tech (1476777775520022) وتصميم تجارب نمو عضوية بـ 0 إعلانات'],
   'EMP-032': ['عمرو', 'أخصائي التواصل متعدد القنوات — قيادة ردود Messenger وInstagram والفرص الجديدة آمنياً'],
   'EMP-033': ['بسمة', 'أخصائية المجتمع وتطوير الأعمال — بناء حضور المجتمعات والمجموعات المصرية وتوسيع شراكات السوق'],
 };
@@ -128,90 +128,38 @@ async function notifyTelegram(env, text) {
   return allOk;
 }
 
+const P2TECH_OFFICIAL_PAGE_ID = '1476777775520022';
+
 async function syncMetaFollowersLive(env, db, cairo) {
-  if (!env?.META_PAGE_ACCESS_TOKEN) return null;
-  const pageId = env.META_PAGE_ID || '146942974167044';
+  // Strictly pinned to P2Tech 1476777775520022 — legacy Power2Tech (146942974167044) completely decoupled.
+  const token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
+  if (!token) return null;
   try {
-    const resp = await fetch(`https://graph.facebook.com/v22.0/${pageId}?fields=name,followers_count,fan_count&access_token=${encodeURIComponent(env.META_PAGE_ACCESS_TOKEN)}`);
+    const resp = await fetch('https://graph.facebook.com/v27.0/me?fields=id,name,followers_count,fan_count', {
+      headers: { Authorization: 'Bearer ' + token },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
+    });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || data.followers_count === undefined) return null;
-    await db.prepare(
-      `CREATE TABLE IF NOT EXISTS audience_snapshots (
-         id TEXT PRIMARY KEY, platform TEXT NOT NULL DEFAULT 'facebook', page_id TEXT NOT NULL,
-         snapshot_date TEXT NOT NULL, followers_count INTEGER NOT NULL, net_new_followers INTEGER NOT NULL DEFAULT 0,
-         unfollows INTEGER NOT NULL DEFAULT 0, organic_reach INTEGER NOT NULL DEFAULT 0, non_follower_reach INTEGER NOT NULL DEFAULT 0,
-         engagement_rate_pct REAL NOT NULL DEFAULT 0, video_completion_rate_pct REAL NOT NULL DEFAULT 0, shares_count INTEGER NOT NULL DEFAULT 0,
-         profile_visits INTEGER NOT NULL DEFAULT 0, website_visits INTEGER NOT NULL DEFAULT 0, qualified_leads_attributed INTEGER NOT NULL DEFAULT 0,
-         paying_customers_attributed INTEGER NOT NULL DEFAULT 0, page_restrictions TEXT NOT NULL DEFAULT 'none',
-         data_source TEXT NOT NULL DEFAULT 'meta_graph_api_live', notes_ar TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
-       )`
-    ).run();
-    const baseRow = await db.prepare('SELECT followers_count FROM audience_snapshots ORDER BY created_at ASC LIMIT 1').first().catch(() => null);
-    const baseline = Number(baseRow?.followers_count ?? 46);
+    if (!resp.ok || String(data?.id || '') !== P2TECH_OFFICIAL_PAGE_ID || data.followers_count === undefined) return null;
+    await db.prepare(`CREATE TABLE IF NOT EXISTS p2tech_page_metrics (
+      id TEXT PRIMARY KEY, page_id TEXT NOT NULL, page_name TEXT NOT NULL,
+      followers_count INTEGER NOT NULL, fan_count INTEGER DEFAULT 0, data_source TEXT NOT NULL, captured_at TEXT NOT NULL
+    )`).run();
     const count = Number(data.followers_count);
-    const net = count - baseline;
-    const snapId = uid('SNAP');
+    const snapId = uid('PMET');
     await db.prepare(
-      `INSERT INTO audience_snapshots (id, platform, page_id, snapshot_date, followers_count, net_new_followers, data_source, notes_ar, created_at)
-       VALUES (?, 'facebook', ?, ?, ?, ?, 'cloudflare_cron_meta_live', ?, ?)`
-    ).bind(snapId, pageId, cairo.date, count, net, `Auto-synced by 24/7 Cron (${data.name || 'Power2Tech'})`, cairo.iso).run();
-    return { snapshot_id: snapId, followers_count: count, net_new_followers: net };
+      'INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).bind(snapId, P2TECH_OFFICIAL_PAGE_ID, String(data.name || 'P2Tech'), count, Number(data.fan_count ?? 0), 'cloudflare_cron_p2tech_v27', cairo.iso).run();
+    return { snapshot_id: snapId, page_id: P2TECH_OFFICIAL_PAGE_ID, followers_count: count };
   } catch (_) {
     return null;
   }
 }
 
 async function publishScheduledFacebookPostIfDue(env, db, cairo) {
-  if (!env?.META_PAGE_ACCESS_TOKEN) return null;
-  try {
-    const modeRow = await db.prepare("SELECT value FROM system_controls WHERE key = 'operation_mode'").first().catch(() => null);
-    const pubRow = await db.prepare("SELECT value FROM system_controls WHERE key = 'control_publishing'").first().catch(() => null);
-    if (pubRow && pubRow.value === 'false') return null;
-    if (modeRow && modeRow.value === 'MANUAL') return null;
-
-    await db.prepare(
-      `CREATE TABLE IF NOT EXISTS social_publications (
-         id TEXT PRIMARY KEY, content_id TEXT, platform TEXT NOT NULL DEFAULT 'facebook', post_type TEXT NOT NULL DEFAULT 'text',
-         message_ar TEXT NOT NULL, media_url TEXT DEFAULT '', external_post_id TEXT DEFAULT '', published_url TEXT DEFAULT '',
-         status TEXT NOT NULL DEFAULT 'draft', idempotency_key TEXT UNIQUE, error_message TEXT DEFAULT '', created_at TEXT NOT NULL, published_at TEXT
-       )`
-    ).run();
-
-    const queued = await db.prepare(
-      "SELECT * FROM social_publications WHERE platform = 'facebook' AND status = 'approved_scheduled' ORDER BY created_at ASC LIMIT 1"
-    ).first().catch(() => null);
-    if (!queued) return null;
-
-    const dailyIdem = `cron_fb_pub_${queued.id}`;
-    const dup = await db.prepare('SELECT idem_key FROM idempotency_keys WHERE idem_key = ?').bind(dailyIdem).first().catch(() => null);
-    if (dup) return null;
-
-    const pageId = env.META_PAGE_ID || '146942974167044';
-    let endpoint = `https://graph.facebook.com/v22.0/${pageId}/feed`;
-    let payload = { message: queued.message_ar, access_token: env.META_PAGE_ACCESS_TOKEN };
-    if (queued.post_type === 'image' && queued.media_url) {
-      endpoint = `https://graph.facebook.com/v22.0/${pageId}/photos`;
-      payload = { url: queued.media_url, caption: queued.message_ar, access_token: env.META_PAGE_ACCESS_TOKEN };
-    }
-    const resp = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-    const data = await resp.json().catch(() => ({}));
-    if (resp.ok && (data.id || data.post_id)) {
-      const extId = String(data.post_id || data.id);
-      const pubUrl = `https://www.facebook.com/${extId}`;
-      await db.prepare(
-        "UPDATE social_publications SET status = 'published', external_post_id = ?, published_url = ?, published_at = ? WHERE id = ?"
-      ).bind(extId, pubUrl, cairo.iso, queued.id).run();
-      await db.prepare('INSERT OR IGNORE INTO idempotency_keys (idem_key, action_type, result_json, created_at) VALUES (?, ?, ?, ?)')
-        .bind(dailyIdem, 'cron_meta_publish', JSON.stringify({ id: queued.id, external_post_id: extId, published_url: pubUrl }), cairo.iso).run();
-      await notifyTelegram(env, `📣 جنى (EMP-012) نشرت تلقائياً على Power2Tech (12:00 القاهرة):\nالرابط: ${pubUrl}`);
-      return { id: queued.id, external_post_id: extId, published_url: pubUrl };
-    }
-    await db.prepare("UPDATE social_publications SET error_message = ? WHERE id = ?")
-      .bind(JSON.stringify(data).slice(0, 400), queued.id).run();
-    return null;
-  } catch (_) {
-    return null;
-  }
+  // Legacy Power2Tech publishing disabled — all publishing routes through runP2TechNewPageGrowthCron (1476777775520022).
+  return null;
 }
 
 async function callGeminiSmartCron(env, promptText, opts = {}) {
@@ -410,15 +358,19 @@ async function getLiveBriefingMetrics(db) {
   let recentOpps = [];
   let recentDemos = [];
   try {
-    const snap = await db.prepare('SELECT followers_count, net_new_followers FROM audience_snapshots ORDER BY created_at DESC LIMIT 1').first().catch(() => null);
-    if (snap?.followers_count != null) { followers = Number(snap.followers_count); netNew = Number(snap.net_new_followers ?? 0); }
+    const p2Snap = await db.prepare('SELECT followers_count FROM p2tech_page_metrics WHERE page_id = ? ORDER BY captured_at DESC LIMIT 1').bind(P2TECH_OFFICIAL_PAGE_ID).first().catch(() => null);
+    const p2Base = await db.prepare('SELECT followers_count FROM p2tech_page_metrics WHERE page_id = ? ORDER BY captured_at ASC LIMIT 1').bind(P2TECH_OFFICIAL_PAGE_ID).first().catch(() => null);
+    if (p2Snap?.followers_count != null) {
+      followers = Number(p2Snap.followers_count);
+      netNew = followers - Number(p2Base?.followers_count ?? followers);
+    }
     const l = await db.prepare('SELECT COUNT(*) AS cnt FROM leads_runtime').first().catch(() => null);
     if (l) leads = Number(l.cnt || 0);
     const d = await db.prepare('SELECT COUNT(*) AS cnt FROM demos_runtime').first().catch(() => null);
     if (d) demos = Number(d.cnt || 0);
     const o = await db.prepare('SELECT COUNT(*) AS cnt FROM acquisition_opportunities').first().catch(() => null);
     if (o) opps = Number(o.cnt || 0);
-    const p = await db.prepare('SELECT COUNT(*) AS cnt FROM social_publications').first().catch(() => null);
+    const p = await db.prepare('SELECT COUNT(*) AS cnt FROM p2tech_content_queue WHERE page_id = ?').bind(P2TECH_OFFICIAL_PAGE_ID).first().catch(() => null);
     if (p) pubs = Number(p.cnt || 0);
     const t = await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first().catch(() => null);
     if (t) tasks = Number(t.cnt || 0);
@@ -482,18 +434,23 @@ async function discoverOsmOpportunitiesCron(env, db, cairo) {
 }
 
 async function checkMetaTokenHealth(env, db, cairo) {
-  if (!env?.META_PAGE_ACCESS_TOKEN) return { valid: false, reason: 'META_PAGE_ACCESS_TOKEN missing' };
+  const token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
+  if (!token) return { valid: false, reason: 'P2TECH_PAGE_ACCESS_TOKEN missing' };
   try {
-    const r = await fetch(`https://graph.facebook.com/v22.0/me?fields=id,name&access_token=${encodeURIComponent(env.META_PAGE_ACCESS_TOKEN)}`);
+    const r = await fetch('https://graph.facebook.com/v27.0/me?fields=id,name', {
+      headers: { Authorization: 'Bearer ' + token },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
+    });
     const d = await r.json().catch(() => ({}));
-    const valid = Boolean(r.ok && d.id);
+    const valid = Boolean(r.ok && String(d?.id || '') === P2TECH_OFFICIAL_PAGE_ID);
     await db.prepare(
       `CREATE TABLE IF NOT EXISTS token_health_checks (id TEXT PRIMARY KEY, provider TEXT NOT NULL, valid INTEGER NOT NULL, detail_json TEXT NOT NULL, checked_at TEXT NOT NULL)`
     ).run();
     await db.prepare('INSERT INTO token_health_checks (id, provider, valid, detail_json, checked_at) VALUES (?, ?, ?, ?, ?)')
-      .bind(uid('THK'), 'meta_graph_v22', valid ? 1 : 0, JSON.stringify({ id: d.id || null, name: d.name || null, error: d.error || null }), cairo.iso).run();
+      .bind(uid('THK'), 'p2tech_graph_v27', valid ? 1 : 0, JSON.stringify({ id: d.id || null, name: d.name || null, error: d.error || null }), cairo.iso).run();
     if (!valid) {
-      await notifyTelegram(env, `⚠️ تنبيه أمان (علي EMP-025): توكن فيسبوك Power2Tech يحتاج إعادة ربط! الخطأ: ${JSON.stringify(d.error || {}).slice(0, 200)}`);
+      await notifyTelegram(env, `⚠️ تنبيه أمان (علي EMP-025): توكن صفحة P2Tech (${P2TECH_OFFICIAL_PAGE_ID}) يحتاج مراجعة! الخطأ: ${JSON.stringify(d.error || {}).slice(0, 200)}`);
     }
     return { valid, page_id: d.id || null };
   } catch (e) {
@@ -507,19 +464,16 @@ async function inventTechnicalAlternativeCron(env, db, cairo, blockers = [], sen
   ).run();
 
   const activeIssues = [...blockers];
-  if (!env?.WHATSAPP_CLOUD_ACCESS_TOKEN || !env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) {
-    activeIssues.push('WhatsApp Cloud API غير مهيأ في بيئة التشغيل؛ سبب حالة حساب Meta يحتاج تحققاً منفصلاً');
+  if (!env?.P2TECH_PAGE_ACCESS_TOKEN && !env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN) {
+    activeIssues.push('P2TECH_PAGE_ACCESS_TOKEN غير مضبوط لصفحة P2Tech 1476777775520022');
   }
-  if (!env?.META_PAGE_ACCESS_TOKEN) {
-    activeIssues.push('META_PAGE_ACCESS_TOKEN غير مضبوط');
-  }
-  const issueTxt = activeIssues.length ? activeIssues.join(' | ') : 'متابعة استقرار القنوات والبحث عن تحسين تقني استباقي';
+  const issueTxt = activeIssues.length ? activeIssues.join(' | ') : 'متابعة استقرار قنوات P2Tech (1476777775520022) والبحث عن تحسين تقني استباقي';
 
-  let planAr = `البديل التقني النشط (زياد EMP-002 وعلي EMP-025):\n1) تحويل العملاء فوراً لمسار الموقع (/free-tools/ و/contact/) + ديموهات سلمى الخاصة بدل انتظار WhatsApp.\n2) الاعتماد على نشر فيسبوك Power2Tech التلقائي (12:00) + صيد OpenStreetMap التلقائي (08:15) + الريلز السحابية.\n3) تفعيل طابور التواصل اليدوي المعتمد في مركز الموافقات لحين فك قيد Meta رسمياً.`;
+  let planAr = `البديل التقني النشط (زياد EMP-002 وعلي EMP-025):\n1) تشغيل النشر التلقائي 24/7 والـ 2 ريلز اليومية (09:00 و18:00) على صفحة P2Tech (${P2TECH_OFFICIAL_PAGE_ID}) وردود Messenger الفورية.\n2) تحويل الزوار إلى مسار الموقع (/free-tools/ و/contact/) وديموهات سلمى الخاصة.\n3) استمرار صيد OpenStreetMap التلقائي (08:15) لحين انتهاء توثيق Meta Business لـ WhatsApp Cloud API.`;
   if (env?.GEMINI_API_KEY) {
     const gAlt = await callGeminiSmartCron(
       env,
-      `أنت زياد (EMP-002 — CTO) وعلي (EMP-025 — Integration Engineer) في شركة Power To Tech مصر.\nالعائق/العطل المكتشف الآن (${cairo.iso}): ${issueTxt}\n\nابتكر بديلاً تقنياً عملياً ومشروعاً بنسبة 100% (ممنوع تماماً التحايل على قيود Meta أو فبركة نتائج) باستخدام الأدوات السليمة الشغالة لدينا الآن: موقع https://power-to-tech-ai-company.pages.dev/ (والأدوات الـ 6 المجانية + نموذج التحليل)، ديموهات سلمى الخاصة، OpenStreetMap، فيسبوك Power2Tech، بوت تليجرام، والريلز السحابية.\nاكتب تشخيص العائق + 3 خطوات تقنية بديلة قابلة للتنفيذ فوراً اليوم بالعامية المصرية.`,
+      `أنت زياد (EMP-002 — CTO) وعلي (EMP-025 — Integration Engineer) في شركة P2Tech (Power To Tech مصر).\nالعائق/العطل المكتشف الآن (${cairo.iso}): ${issueTxt}\n\nابتكر بديلاً تقنياً عملياً ومشروعاً بنسبة 100% باستخدام أنظمة P2Tech الشغالة الآن: صفحة P2Tech (${P2TECH_OFFICIAL_PAGE_ID}) بالنشر التلقائي و2 ريلز يومياً وردود Messenger، وموقع https://power-to-tech-ai-company.pages.dev/، وديموهات سلمى الخاصة، وOpenStreetMap، وتليجرام.\nاكتب تشخيص العائق + 3 خطوات تقنية بديلة قابلة للتنفيذ فوراً اليوم بالعامية المصرية.`,
       { maxTokens: 750, temperature: 0.45 }
     );
     if (gAlt?.text) planAr = gAlt.text;

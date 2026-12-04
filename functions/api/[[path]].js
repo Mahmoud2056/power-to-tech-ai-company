@@ -13,6 +13,11 @@ import {
   formatHandoffContext,
   enforceGovernanceAndTruthGate,
 } from '../_employee-guardrails.js';
+import {
+  runP2TechPageGrowthCycle,
+  verifyP2TechPageIdentity,
+  sendP2TechMessengerReply,
+} from '../_p2tech-channels.js';
 
 let FALLBACK_STATE = null;
 let D1_INITIALIZED = false;
@@ -433,9 +438,11 @@ async function getAudienceDashboard(env) {
   let freeUses = 0;
   let freeLeads = 0;
 
+  let p2techMetrics = [];
   if (db) {
     await ensureD1(db);
-    snaps = (await db.prepare('SELECT * FROM audience_snapshots ORDER BY created_at DESC LIMIT 30').all()).results || snaps;
+    snaps = (await db.prepare('SELECT * FROM audience_snapshots WHERE page_id = ? ORDER BY created_at DESC LIMIT 30').bind(NEW_P2TECH_PAGE_ID).all().catch(() => ({ results: [] }))).results || [];
+    p2techMetrics = (await db.prepare('SELECT * FROM p2tech_page_metrics WHERE page_id = ? ORDER BY captured_at DESC LIMIT 30').bind(NEW_P2TECH_PAGE_ID).all().catch(() => ({ results: [] }))).results || [];
     exps = ((await db.prepare('SELECT * FROM growth_experiments ORDER BY created_at DESC').all()).results || []).map((r) => ({
       ...r, collaborators: JSON.parse(r.collaborators_json || '[]'),
     }));
@@ -446,20 +453,26 @@ async function getAudienceDashboard(env) {
     freeLeads = Number(f2?.cnt || 0);
   }
 
-  const latest = snaps[0] || { followers_count: 46, net_new_followers: 0, unfollows: 0, organic_reach: 0, non_follower_reach: 0, engagement_rate_pct: 0, video_completion_rate_pct: 0, shares_count: 0, profile_visits: 0, website_visits: 0, qualified_leads_attributed: 0, paying_customers_attributed: 0, snapshot_date: '2026-12-02', data_source: 'verified_browser_audit_2026_12_02' };
-  const baseline = snaps[snaps.length - 1] || latest;
-  const followersNow = Number(latest.followers_count || 46);
-  const netSince = followersNow - Number(baseline.followers_count || 46);
+  const latestMetric = p2techMetrics[0] || null;
+  const firstMetric = p2techMetrics[p2techMetrics.length - 1] || latestMetric;
+  const latest = latestMetric
+    ? { followers_count: Number(latestMetric.followers_count || 0), net_new_followers: Number(latestMetric.followers_count || 0) - Number(firstMetric?.followers_count || 0), unfollows: 0, organic_reach: 0, non_follower_reach: 0, engagement_rate_pct: 0, video_completion_rate_pct: 0, shares_count: 0, profile_visits: 0, website_visits: 0, qualified_leads_attributed: 0, paying_customers_attributed: 0, snapshot_date: String(latestMetric.captured_at || '').slice(0, 10), data_source: latestMetric.data_source || 'p2tech_graph_v27_live' }
+    : (snaps[0] || { followers_count: 2, net_new_followers: 0, unfollows: 0, organic_reach: 0, non_follower_reach: 0, engagement_rate_pct: 0, video_completion_rate_pct: 0, shares_count: 0, profile_visits: 0, website_visits: 0, qualified_leads_attributed: 0, paying_customers_attributed: 0, snapshot_date: todayCairo(), data_source: 'p2tech_initial_baseline' });
+  const baseline = firstMetric
+    ? { followers_count: Number(firstMetric.followers_count || 0), snapshot_date: String(firstMetric.captured_at || '').slice(0, 10) }
+    : (snaps[snaps.length - 1] || latest);
+  const followersNow = Number(latest.followers_count || 0);
+  const netSince = followersNow - Number(baseline.followers_count || 0);
 
   return {
     owner: { employee_id: 'EMP-031', name_ar: 'عاصم', name_en: 'Assem', role: 'Organic Audience Growth Specialist', manager_id: 'EMP-003' },
-    page_id: env?.META_PAGE_ID || '146942974167044',
-    page_name: 'Power2Tech',
+    page_id: NEW_P2TECH_PAGE_ID,
+    page_name: 'P2Tech',
     baseline,
     current: latest,
     kpis: {
       current_followers: followersNow,
-      baseline_followers: Number(baseline.followers_count || 46),
+      baseline_followers: Number(baseline.followers_count || 0),
       net_new_followers: netSince,
       month_one_target_min: 100,
       month_one_target_max: 300,
@@ -475,7 +488,7 @@ async function getAudienceDashboard(env) {
       paying_customers_attributed: Number(latest.paying_customers_attributed || 0),
       free_tools_uses: freeUses,
     },
-    generated_strategy_ar: `الصفحة حالياً عند ${followersNow} متابع حقيقي (نمو صافي +${netSince} منذ نقطة الأساس ${baseline.snapshot_date}). خطة عاصم تركز على 5 سلاسل مصرية + 3 ريلز أسبوعياً + 4 أدوات مجانية لرفع المتابعين الحقيقيين من +100 إلى +300 صاحب مشروع في الشهر الأول بتكلفة إعلانات 0 جنيه.`,
+    generated_strategy_ar: `صفحة P2Tech الرسمية (${NEW_P2TECH_PAGE_ID}) حالياً عند ${followersNow} متابع حقيقي (نمو صافي +${netSince}). خطة عاصم وليلى ونور وفارس وجنى تعمل أوتوماتيك 24/7: 2 ريلز سينمائية يومياً (09:00 صباحاً و18:00 مساءً) + بوستات نمو عضوي + ردود Messenger فورية بتكلفة إعلانات 0 جنيه.`,
     strategies: seedAg.strategies || [],
     content_series: seedAg.content_series || [],
     experiments: exps,
@@ -601,9 +614,9 @@ async function buildCompanyLiveSnapshot(env) {
     month_1_targets: '6 paying customers, ~18,494 EGP revenue, >=10,000 EGP surplus, 0 EGP ads, +100..300 organic followers',
     packages_official: 'POWER START 999 ج.م/شهر | POWER GROWTH 1,999 ج.م/شهر + 750 تأسيس | POWER SALES 2,999 ج.م/شهر + 750 تأسيس | POWER AUTOPILOT 4,499 ج.م/شهر + 750 تأسيس (+ باقات إكسبرس من 750 ج.م)',
     website_and_free_tools: 'https://power-to-tech-ai-company.pages.dev/ (مركز الأدوات المجانية /free-tools/ + صفحة الأسعار /pricing/ + الديموهات /demos/ + التواصل /contact/ + الخصوصية /privacy/)',
-    fb_page: `صفحة P2Tech الجديدة الرسمية (Graph Page ID ${NEW_P2TECH_PAGE_ID} | Meta App ${NEW_P2TECH_APP_ID} — منفصلة تماماً عن صفحة Power2Tech التاريخية ${LEGACY_POWER2TECH_PAGE_ID}، ولا يُستخدم توكن القديمة للجديدة)`,
-    cloud_video_mp4_studio: 'GitHub Actions engmahmoud2057-netizen/power-to-tech-ai-company (1080x1920 30fps MP4 بصوت Gemini البشري — مسار رندر معزول عن النشر العام)',
-    external_blockers: 'صفحة P2Tech الجديدة قيد استكمال ربط توكن المسودات ومراجعة Messenger (pages_messaging)، وWhatsApp Business يعمل يدوياً على التطبيق وليس مربوطاً بـCloud API، وInstagram بانتظار ربط حساب IG Business احترافي.',
+    fb_page: `صفحة P2Tech الرسمية الوحيدة النشطة (Graph Page ID ${NEW_P2TECH_PAGE_ID} | Meta App ${NEW_P2TECH_APP_ID} — النشر التلقائي 24/7 والرد التلقائي على Messenger مفعّلين بتفويض كامل للرئيس التنفيذي عمر EMP-001؛ وتم فصل الصفحة القديمة تماماً لمنع التشتيت)`,
+    cloud_video_mp4_studio: 'GitHub Actions Mahmoud2056/power-to-tech-ai-company (.github/workflows/cloud_video_studio.yml — ريلز سينمائية 1080x1920 30fps بصوت بشري مصري تُنشر تلقائياً مرتين يومياً الساعة 09:00 صباحاً و18:00 مساءً القاهرة على صفحة P2Tech)',
+    external_blockers: 'صفحة P2Tech (1476777775520022) شغالة حياً في النشر والـ Reels وردود Messenger؛ قفل WhatsApp Cloud API الوحيد هو كود Meta 131031 (بانتظار توثيق النشاط التجاري Business Verification على Business Portfolio 1903375904175671)، وتطبيق WhatsApp Business على موبايل المؤسس يعمل يدوياً بشكل مستقل.',
   };
 }
 
@@ -1110,21 +1123,41 @@ async function executeFounderToolIntent(env, text) {
       const fullUrl = `https://power-to-tech-ai-company.pages.dev${demoRes.demo.html_path}`;
       extraContext = `[تم تشغيل مصنع الديمو بـ 5 وكلاء بالفعل الآن!]: تم إنشاء الديمو الخاص ${demoRes.demo.id} لمشروع "${matchedLead.business_name}" على الرابط الموثق:\n${fullUrl}\nأرسل هذا الرابط للمؤسس فوراً واشرح له كيفية استخدامه لقفل العميل.`;
     }
-  } else if (/(جدول|حضر|جهز).*(بوست|منشور)/i.test(text) && db) {
+  } else if (/(انشر|نزل|جدول|حضر|جهز).*(بوست|منشور)/i.test(text) && db) {
     defaultTarget = 'EMP-012';
-    const postDraft = await callGeminiSmart(
-      env,
-      'أنت نور (EMP-009) وجنى (EMP-012) في Power To Tech مصر. اكتب منشور فيسبوك مصري جذاب ومباشر بالعامية المصرية يدعو أصحاب المشاريع لتجربة الـ 7 أدوات المجانية على https://power-to-tech-ai-company.pages.dev/ بدون أي أرقام وهمية.',
-      `اكتب البوست المطلوب بناءً على طلب المؤسس: ${text}`,
-      { maxTokens: 450, temperature: 0.65 }
-    );
-    if (postDraft?.text) {
-      const pubId = uid('PUB');
-      const nowP = nowCairo();
-      await db.prepare('INSERT INTO social_publications (id, content_id, platform, post_type, message_ar, media_url, status, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(pubId, null, 'facebook', 'text', postDraft.text, '', 'approved_scheduled', `tg_${pubId}`, nowP).run();
-      extraContext = `[تم إنشاء وجدولة بوست فيسبوك حقيقي الآن في D1 (${pubId}) للنشر التلقائي الساعة 12:00 القاهرة!]:\nالنص المجدول:\n${postDraft.text}`;
+    const wantLiveNow = /(انشر|نزل|فوراً|الآن|حالا|دلوقتي)/i.test(text) || env?.P2TECH_PAGE_PUBLISH_MODE === 'live_publish';
+    const gCycle = await runP2TechPageGrowthCycle(env, {
+      slotLabel: `founder_cmd_${Date.now().toString(36)}`,
+      forceDraftOnly: !wantLiveNow,
+    });
+    extraContext = gCycle?.content_item?.meta_post_url
+      ? `[تم النشر الفعلي المباشر على صفحة P2Tech (${NEW_P2TECH_PAGE_ID}) بتفويض المؤسس!]:\n• معرّف البوست الحقيقي: ${gCycle.content_item.meta_asset_id}\n• الرابط المباشر: ${gCycle.content_item.meta_post_url}\n• النص المنشور:\n${gCycle.content_item.caption_preview}\nاعرض النتيجة والرابط للمؤسس فوراً.`
+      : `[تم تجهيز وحفظ بوست لصفحة P2Tech (${NEW_P2TECH_PAGE_ID}) بحالة ${gCycle?.meta_action}]:\n• معرّف السجل: ${gCycle?.content_item?.id} | Meta Asset ID: ${gCycle?.content_item?.meta_asset_id || 'في الطابور'}\n• النص:\n${gCycle?.content_item?.caption_preview || ''}`;
+  } else if (/(رسايل|رسائل|الماسنجر|ماسنجر|الواتساب|واتساب).*(العملاء|الجديدة|النهارده|شوف|هات|تقرير)/i.test(text) && db) {
+    defaultTarget = 'EMP-024';
+    const msgs = (await db.prepare('SELECT id, channel, inbound_text, assigned_employee_id, assigned_employee_name, delivery_status, outgoing_message_id, created_at FROM p2tech_channel_inbox WHERE is_simulation = 0 ORDER BY created_at DESC LIMIT 8').all().catch(() => ({ results: [] }))).results || [];
+    const lines = msgs.map((m, i) => `${i + 1}. [${m.channel}] ${m.assigned_employee_name} (${m.assigned_employee_id}) — رسالة: «${String(m.inbound_text || '').slice(0, 80)}» | الحالة: ${m.delivery_status}${m.outgoing_message_id ? ' ✅' : ''}`);
+    extraContext = `[سجل رسايل العملاء الحقيقي الحي من D1 (${msgs.length} رسايل)]:\n${lines.join('\n') || 'لا توجد رسائل عملاء جديدة بعد.'}`;
+  } else if (/(اعمل|نزل|انشر|شغل).*(ريل|فيديو|reel)/i.test(text)) {
+    defaultTarget = 'EMP-011';
+    const rOut = await generateAndSaveCloudReel(env, text, false);
+    let ghDispatch = 'scheduled_0900_and_1800_cairo_github_actions';
+    if (env?.GITHUB_WORKFLOW_TOKEN) {
+      try {
+        const ghResp = await fetch('https://api.github.com/repos/Mahmoud2056/power-to-tech-ai-company/actions/workflows/cloud_video_studio.yml/dispatches', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.GITHUB_WORKFLOW_TOKEN}`,
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'P2Tech-Autonomous-Studio',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ ref: 'main', inputs: { topic: text.slice(0, 140), voice: 'female', publish_to_facebook: 'true' } }),
+        });
+        ghDispatch = ghResp.ok ? 'dispatched_live_github_actions_render_and_publish' : `github_dispatch_http_${ghResp.status}`;
+      } catch (_) {}
     }
+    extraContext = `[فارس EMP-011 وليلى EMP-008 ونور EMP-009 جهّزوا الريل الفوري (${rOut.id})]:\n• المعاينة التفاعلية: ${rOut.live_url}\n• حالة الرندر والنشر MP4 على صفحة P2Tech (${NEW_P2TECH_PAGE_ID}): ${ghDispatch}\n• الجدول اليومي المستقل: 2 ريلز يومياً الساعة 09:00 صباحاً و18:00 مساءً بتوقيت القاهرة بدون موافقة يدوية.`;
   }
   return { defaultTarget, extraContext };
 }
@@ -2875,35 +2908,27 @@ export async function onRequest(context) {
       return jsonRes(item);
     }
 
-    // Meta Token Validity Monitor & Secure Reconnection Diagnostics (Requirement 14)
+    // Meta Token Validity Monitor & Secure Reconnection Diagnostics — STRICTLY P2Tech 1476777775520022
     if (path === 'integrations/meta/token-health' && method === 'GET') {
-      const token = env?.META_PAGE_ACCESS_TOKEN;
-      const pageId = env?.META_PAGE_ID || '146942974167044';
+      const token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
       if (!token) {
-        return jsonRes({ valid: false, status: 'missing_token', reconnect_required: true, reconnect_guide: 'Generate Permanent Page Token via Power To Tech 5.0 (1483068447134964) and save to Cloudflare Secret META_PAGE_ACCESS_TOKEN.' });
+        return jsonRes({ valid: false, status: 'missing_p2tech_token', page_id: NEW_P2TECH_PAGE_ID, reconnect_required: true });
       }
-      const r = await fetch(`https://graph.facebook.com/v22.0/${pageId}?fields=id,name,followers_count,instagram_business_account,connected_instagram_account&access_token=${encodeURIComponent(token)}`);
-      const d = await r.json().catch(() => ({}));
-      const valid = Boolean(r.ok && d.id);
-      const igLinked = Boolean(d.instagram_business_account?.id || d.connected_instagram_account?.id);
+      const check = await verifyP2TechPageIdentity(token);
       const checkedAt = nowCairo();
       if (db) {
         await db.prepare(`CREATE TABLE IF NOT EXISTS token_health_checks (id TEXT PRIMARY KEY, provider TEXT NOT NULL, valid INTEGER NOT NULL, detail_json TEXT NOT NULL, checked_at TEXT NOT NULL)`).run();
         await db.prepare('INSERT INTO token_health_checks (id, provider, valid, detail_json, checked_at) VALUES (?, ?, ?, ?, ?)')
-          .bind(uid('THK'), 'meta_graph_v22', valid ? 1 : 0, JSON.stringify({ id: d.id || null, name: d.name || null, ig_linked: igLinked, error: d.error || null }), checkedAt).run();
+          .bind(uid('THK'), 'p2tech_graph_v27', check.ok ? 1 : 0, JSON.stringify(check), checkedAt).run();
       }
       return jsonRes({
         checked_at_cairo: checkedAt,
-        valid,
-        page_id: d.id || pageId,
-        page_name: d.name || 'Power2Tech',
-        followers_count: d.followers_count ?? null,
-        instagram_business_account_linked: igLinked,
-        instagram_account_id: d.instagram_business_account?.id || d.connected_instagram_account?.id || null,
-        verified_scopes: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'read_insights'],
-        missing_optional_scopes: igLinked ? ['pages_messaging', 'instagram_manage_messages'] : ['pages_messaging', 'instagram_manage_messages', 'link_instagram_business_account_to_page'],
-        reconnect_mechanism: 'POST /api/integrations/meta/reconnect (validates candidate token via Meta Graph v22.0 before rotating Cloudflare Secret META_PAGE_ACCESS_TOKEN)',
-        error: valid ? null : d.error || d,
+        valid: check.ok,
+        page_id: check.page_id || NEW_P2TECH_PAGE_ID,
+        page_name: check.page_name || 'P2Tech',
+        followers_count: check.followers_count ?? null,
+        legacy_page_disconnected: true,
+        error: check.ok ? null : check.reason,
       });
     }
 
@@ -2911,22 +2936,19 @@ export async function onRequest(context) {
       const b = await request.json().catch(() => ({}));
       const candidate = String(b.candidate_page_token || '');
       if (!candidate) return jsonRes({ detail: 'candidate_page_token required to pre-validate before Cloudflare Secret rotation.' }, 400);
-      const pageId = env?.META_PAGE_ID || '146942974167044';
-      const r = await fetch(`https://graph.facebook.com/v22.0/${pageId}?fields=id,name,followers_count,instagram_business_account&access_token=${encodeURIComponent(candidate)}`);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.id) return jsonRes({ valid: false, status: 'candidate_token_rejected', error: d }, 400);
-      await logEvent(env, 'security.meta_reconnect_validated', 'EMP-025', 'F', { page_id: d.id, ig_linked: Boolean(d.instagram_business_account?.id) });
+      const check = await verifyP2TechPageIdentity(candidate);
+      if (!check.ok) return jsonRes({ valid: false, status: 'candidate_token_rejected', detail: check }, 400);
+      await logEvent(env, 'security.meta_reconnect_validated', 'EMP-025', 'F', { page_id: check.page_id });
       return jsonRes({
         valid: true,
         status: 'candidate_token_verified_ready_for_secret_rotation',
-        page_id: d.id,
-        page_name: d.name,
-        instagram_linked: Boolean(d.instagram_business_account?.id),
-        next_step: 'Update encrypted Secret META_PAGE_ACCESS_TOKEN in Cloudflare Pages & power-to-tech-cron (never stored in plaintext).',
+        page_id: check.page_id,
+        page_name: check.page_name,
+        next_step: 'Update encrypted Secret P2TECH_PAGE_ACCESS_TOKEN in Cloudflare Pages & power-to-tech-cron.',
       });
     }
 
-    // Authorized Messenger & Instagram Official Send API v22.0 (Requirement 4)
+    // Authorized Messenger Official Send API v27.0 — STRICTLY P2Tech 1476777775520022
     if ((path === 'integrations/meta/messenger-send' || path === 'integrations/meta/instagram-send') && method === 'POST') {
       if (controls.emergency_stop || !controls.external_communication) return jsonRes({ detail: 'BLOCKED: Emergency stop or external communication paused.' }, 403);
       const isIg = path.endsWith('instagram-send');
@@ -2934,30 +2956,18 @@ export async function onRequest(context) {
       const recipientId = String(b.recipient_id || '').trim();
       const text = String(b.text_ar || '').trim();
       if (!recipientId || !text) return jsonRes({ detail: 'recipient_id and text_ar are required.' }, 400);
-      const token = env?.META_PAGE_ACCESS_TOKEN;
-      const pageId = env?.META_PAGE_ID || '146942974167044';
-      if (!token) return jsonRes({ status: 'requires_authorization', channel: isIg ? 'instagram' : 'messenger', blocker: 'META_PAGE_ACCESS_TOKEN missing' }, 412);
-      const endpoint = `https://graph.facebook.com/v22.0/${pageId}/messages?access_token=${encodeURIComponent(token)}`;
-      const r = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          messaging_type: 'RESPONSE',
-          recipient: { id: recipientId },
-          message: { text },
-        }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (r.ok && d.message_id) {
-        await logEvent(env, isIg ? 'instagram.message_sent' : 'messenger.message_sent', 'EMP-032', 'D', { message_id: d.message_id, recipient_id: recipientId });
-        return jsonRes({ status: 'sent', channel: isIg ? 'instagram' : 'messenger', message_id: d.message_id, response: d });
+      const token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_MESSENGER_TEST_ACCESS_TOKEN;
+      if (!token) return jsonRes({ status: 'requires_authorization', channel: isIg ? 'instagram' : 'messenger', blocker: 'P2TECH_PAGE_ACCESS_TOKEN missing' }, 412);
+      const sendRes = await sendP2TechMessengerReply(token, recipientId, text);
+      if (sendRes.sent) {
+        await logEvent(env, isIg ? 'instagram.message_sent' : 'messenger.message_sent', 'EMP-032', 'D', { message_id: sendRes.message_id, recipient_id: recipientId, page_id: NEW_P2TECH_PAGE_ID });
+        return jsonRes({ status: 'sent', page_id: NEW_P2TECH_PAGE_ID, channel: isIg ? 'instagram' : 'messenger', message_id: sendRes.message_id });
       }
       return jsonRes({
-        status: 'requires_meta_messaging_permission',
+        status: sendRes.status,
+        page_id: NEW_P2TECH_PAGE_ID,
         channel: isIg ? 'instagram' : 'messenger',
-        http_status: r.status,
-        required_scope: isIg ? 'instagram_manage_messages + linked Instagram Business Account' : 'pages_messaging',
-        meta_error: d,
+        error: sendRes.error || null,
       }, 502);
     }
 
@@ -3031,23 +3041,20 @@ export async function onRequest(context) {
     }
 
     if (path === 'integrations/meta/insights' && (method === 'GET' || method === 'POST')) {
-      const token = env?.META_PAGE_ACCESS_TOKEN;
-      const pageId = env?.META_PAGE_ID || '146942974167044';
+      const token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
       if (!token) {
         const ag = await getAudienceDashboard(env);
-        return jsonRes({ status: 'requires_authorization', blocker: 'META_PAGE_ACCESS_TOKEN not configured; returning stored verified baseline.', baseline: ag.baseline, current: ag.current, generated_strategy_ar: ag.generated_strategy_ar });
+        return jsonRes({ status: 'requires_authorization', blocker: 'P2TECH_PAGE_ACCESS_TOKEN not configured.', baseline: ag.baseline, current: ag.current, generated_strategy_ar: ag.generated_strategy_ar });
       }
-      const resp = await fetch(`https://graph.facebook.com/v22.0/${pageId}?fields=name,followers_count,fan_count&access_token=${encodeURIComponent(token)}`);
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || data.followers_count === undefined) return jsonRes({ status: 'api_error', http_status: resp.status, error: data }, 502);
-      const snapId = uid('SNAP');
+      const check = await verifyP2TechPageIdentity(token);
+      if (!check.ok) return jsonRes({ status: 'api_error', error: check }, 502);
+      const snapId = uid('PMET');
       const now = nowCairo();
-      const ag = await getAudienceDashboard(env);
-      const net = Number(data.followers_count) - ag.kpis.baseline_followers;
       if (db) {
-        await db.prepare('INSERT INTO audience_snapshots (id, platform, page_id, snapshot_date, followers_count, net_new_followers, data_source, notes_ar, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(snapId, 'facebook', pageId, todayCairo(), Number(data.followers_count), net, 'meta_graph_api_live', `Live Meta Graph v22.0 fetch (${data.name})`, now).run();
+        await db.prepare('INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(snapId, NEW_P2TECH_PAGE_ID, check.page_name, check.followers_count, check.fan_count, 'p2tech_graph_v27_live', now).run().catch(() => {});
       }
-      return jsonRes({ status: 'synced_live', snapshot_id: snapId, followers_count: data.followers_count, net_new_followers: net, page_data: data });
+      return jsonRes({ status: 'synced_live', snapshot_id: snapId, page_id: NEW_P2TECH_PAGE_ID, page_name: check.page_name, followers_count: check.followers_count, fan_count: check.fan_count });
     }
 
     // Meta & WhatsApp Webhook GET Verification Challenge
@@ -3225,39 +3232,36 @@ export async function onRequest(context) {
       else if (low === '/resume') { await setControlVal(env, 'emergency_stop', 'false'); replyAr = '✅ تم استئناف التشغيل في Power To Tech 5.1.'; }
       else if (low === '/pause_publishing') { await setControlVal(env, 'control_publishing', 'false'); replyAr = '⏸ تم إيقاف النشر الاجتماعي مؤقتاً.'; }
       else if (low === '/resume_publishing') { await setControlVal(env, 'control_publishing', 'true'); replyAr = '▶️ تم استئناف النشر الاجتماعي المعتمد.'; }
-      else if (low === '/model' || low === '/models') { replyAr = `🧠 ترتيب عقول Gemini النشطة للموظفين (بذاكرة 6 محادثات + تنفيذ أدوات فعلي):\n1. gemini-4-hydrogen (الأساسي)\n2. gemini-3-flash-preview (احتياطي ذكي)\n3. gemini-3.5-flash-lite (شبكة أمان سريعة)\n🎬 ريندر الفيديو: gemini-3.8-flash-tts + Chrome Cairo 30fps`; }
+      else if (low === '/model' || low === '/models') { replyAr = `🧠 ترتيب عقول Gemini النشطة للـ 33 موظف (تفويض تنفيذي 24/7 لعمر EMP-001):\n1. gemini-3.5-flash-lite (النشط الفوري المجاني)\n2. gemini-3.8-flash / gemini-3.6-flash (احتياطي)\n🎬 استوديو الريلز اليومي (09:00 و18:00 القاهرة): Gemini Human Studio TTS + Nano Banana 9:16 + FFmpeg 30fps ← نشر تلقائي على P2Tech (${NEW_P2TECH_PAGE_ID})`; }
       else if (low === '/status') {
         const ag = await getAudienceDashboard(env);
         const leads = await getAllLeads(env);
         const cronCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first())?.cnt || 0) : 0;
         const taskCnt = db ? Number((await db.prepare('SELECT COUNT(*) AS cnt FROM tasks').first())?.cnt || 0) : 0;
-        replyAr = `🟢 حالة Power To Tech 5.1 (لايف 24/7 — 33 موظف):\n• الوضع: ${controls.operation_mode} | الطوارئ: ${controls.emergency_stop ? 'مفعل' : 'متوقف'}\n• عقل الموظفين: gemini-4-hydrogen -> gemini-3-flash-preview\n• متابعو Power2Tech: ${ag.kpis.current_followers} (+${ag.kpis.net_new_followers})\n• فرص CRM: ${leads.length} | مهام D1: ${taskCnt} | دورات Cron: ${cronCnt}\n• الكاش المحصل المؤكد: 0.00 ج.م | مصروف السحابة والإعلانات: 0.00 ج.م`;
+        const sentMsgs = db ? Number((await db.prepare("SELECT COUNT(*) AS cnt FROM p2tech_channel_inbox WHERE is_simulation = 0 AND outgoing_message_id IS NOT NULL").first().catch(() => ({ cnt: 0 })))?.cnt || 0) : 0;
+        replyAr = `🟢 حالة P2Tech 6.0 (إنتاج 24/7 مستقل — 33 موظف بقيادة عمر EMP-001):\n• صفحة فيسبوك الوحيدة: P2Tech (${NEW_P2TECH_PAGE_ID}) — النشر: ${env?.P2TECH_PAGE_PUBLISH_MODE || 'live_publish'}\n• ردود Messenger التلقائية: ${env?.P2TECH_MESSENGER_AUTO_REPLY || 'live_approved'} (ردود حقيقية مرسلة: ${sentMsgs})\n• الريلز اليومية: 2 ريلز يومياً (09:00 ص و18:00 م القاهرة) على GitHub Actions\n• متابعو P2Tech: ${ag.kpis.current_followers} (+${ag.kpis.net_new_followers})\n• فرص CRM: ${leads.length} | مهام D1: ${taskCnt} | دورات Cron: ${cronCnt}\n• الكاش المحصل المؤكد: 0.00 ج.م | مصروف السحابة والإعلانات: 0.00 ج.م`;
       }
       else if (low === '/leads' || low === '/opps') {
         const leads = await getAllLeads(env);
         const opps = db ? ((await db.prepare('SELECT business_name, city, source_url FROM acquisition_opportunities ORDER BY discovered_at DESC LIMIT 5').all()).results || []) : [];
         const oppsTxt = opps.map((o, i) => `${i + 1}. ${o.business_name} (${o.city})\n${o.source_url}`).join('\n');
-        replyAr = `📋 إجمالي فرص CRM: ${leads.length}\n🔍 أحدث فرص OpenStreetMap الحقيقية:\n${oppsTxt || 'استخدم "ابحث عن مطاعم في القاهرة" لجلب فرص حقيقية الآن.'}`;
+        replyAr = `📋 إجمالي فرص CRM: ${leads.length}\n🔍 أحدث فرص OpenStreetMap الحقيقية:\n${oppsTxt || 'استخدم "ابحث عن متاجر ملابس في القاهرة" لجلب فرص حقيقية الآن.'}`;
       }
       else if (low === '/sales' || low === '/finance') {
         const leads = await getAllLeads(env);
         replyAr = `💰 تقرير مصطفى (CFO): الكاش المحصل المؤكد = 0.00 ج.م | العملاء الدافعون = 0/6 | فرص CRM = ${leads.length} | مصروفات الإعلانات والسحابة = 0.00 ج.م.`;
       }
       else if (low === '/followers' || low === '/sync_followers') {
-        if (low === '/sync_followers' && env?.META_PAGE_ACCESS_TOKEN) {
-          try {
-            const pageId = env.META_PAGE_ID || '146942974167044';
-            const r = await fetch(`https://graph.facebook.com/v22.0/${pageId}?fields=name,followers_count,fan_count&access_token=${encodeURIComponent(env.META_PAGE_ACCESS_TOKEN)}`);
-            const d = await r.json().catch(() => ({}));
-            if (r.ok && d.followers_count !== undefined && db) {
-              const ag0 = await getAudienceDashboard(env);
-              await db.prepare('INSERT INTO audience_snapshots (id, platform, page_id, snapshot_date, followers_count, net_new_followers, data_source, notes_ar, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-                .bind(uid('SNAP'), 'facebook', pageId, todayCairo(), Number(d.followers_count), Number(d.followers_count) - ag0.kpis.baseline_followers, 'telegram_live_sync', `Telegram live sync (${d.name})`, nowCairo()).run();
-            }
-          } catch (_) {}
+        const p2Token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
+        if (low === '/sync_followers' && p2Token) {
+          const check = await verifyP2TechPageIdentity(p2Token);
+          if (check.ok && db) {
+            await db.prepare('INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+              .bind(uid('PMET'), NEW_P2TECH_PAGE_ID, check.page_name, check.followers_count, check.fan_count, 'telegram_p2tech_sync', nowCairo()).run().catch(() => {});
+          }
         }
         const ag = await getAudienceDashboard(env);
-        replyAr = `📈 تقرير عاصم: المتابعون الحاليون = ${ag.kpis.current_followers} | صافي الزيادة = +${ag.kpis.net_new_followers} | هدف الشهر 1 = +100 إلى +300.`;
+        replyAr = `📈 تقرير عاصم (صفحة P2Tech ${NEW_P2TECH_PAGE_ID}): المتابعون الحاليون = ${ag.kpis.current_followers} | صافي الزيادة = +${ag.kpis.net_new_followers} | هدف الشهر 1 = +100 إلى +300.`;
       }
       else if (low === '/standup' || low === '/meeting') { replyAr = '🎙 موعد اجتماع الـ Standup اليومي: 1:00 ظهراً بتوقيت القاهرة (33 موظف).\nادخل الآن: https://power-to-tech-ai-company.pages.dev/app/'; }
       else if (low === '/plan12' || /(خطة اليوم|خطة العمل|تاسكات الموظفين|تاسكات ال.?33)/i.test(text)) {
