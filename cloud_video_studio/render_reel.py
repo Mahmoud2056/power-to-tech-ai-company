@@ -35,7 +35,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
+import io
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 BROLL_DIR = ROOT / "video_studio" / "broll"
@@ -321,34 +322,140 @@ def synthesize_gemini_human_voice(
     raise RuntimeError("No Gemini human voice or studio master fallback available.")
 
 
+PIXABAY_BANNED_TAGS = {
+    "angry", "scary", "horror", "weapon", "gun", "blood", "skull", "smoke", "smoking",
+    "cigarette", "alcohol", "beer", "wine", "bikini", "underwear", "sexy", "nude",
+    "animal", "dog", "cat", "bird", "insect", "fish", "horse", "wildlife", "forest",
+    "flower", "cartoon", "anime", "weapon", "war", "fire", "explosion", "zombie",
+    "monster", "wedding", "funeral", "grave", "cry", "crying", "sad face", "scream",
+}
+
+
+def yara_vision_cast_best_video(
+    candidates: list[tuple[dict[str, Any], dict[str, Any]]],
+    scene_voiceover: str,
+    query: str,
+    scene_idx: int,
+) -> tuple[int, str]:
+    """Yara (EMP-010 Art Director) + Hager (EMP-028 QA) visually inspect a 3x2 thumbnail contact sheet
+    using free Gemini Vision (gemini-3.5-flash-lite) and cast the single best commercial video clip!"""
+    if len(candidates) <= 1:
+        return 0, "single_top_relevant_match"
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return 0, "top_relevant_no_gemini_key"
+
+    tile_w, tile_h = 320, 200
+    cols = 3
+    rows = (len(candidates) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * tile_w, rows * tile_h), (12, 16, 28))
+    draw = ImageDraw.Draw(sheet)
+    loaded_count = 0
+    tag_lines: list[str] = []
+
+    for i, (hit, var) in enumerate(candidates):
+        thumb_url = str(var.get("thumbnail") or "").strip()
+        tags = str(hit.get("tags") or "")[:90]
+        tag_lines.append(f"#{i + 1} (id={hit.get('id')}, {var.get('width')}x{var.get('height')}, {hit.get('duration')}s): {tags}")
+        r, c = divmod(i, cols)
+        x0, y0 = c * tile_w, r * tile_h
+        if thumb_url:
+            try:
+                treq = urllib.request.Request(thumb_url, headers={"User-Agent": P2TECH_UA})
+                with urllib.request.urlopen(treq, timeout=10) as resp:
+                    im = Image.open(io.BytesIO(resp.read())).convert("RGB")
+                # Center-crop & resize cleanly to tile
+                im_ratio = im.width / max(1, im.height)
+                t_ratio = tile_w / tile_h
+                if im_ratio > t_ratio:
+                    nw = int(im.height * t_ratio)
+                    im = im.crop(((im.width - nw) // 2, 0, (im.width + nw) // 2, im.height))
+                else:
+                    nh = int(im.width / t_ratio)
+                    im = im.crop((0, (im.height - nh) // 2, im.width, (im.height + nh) // 2))
+                im = im.resize((tile_w - 6, tile_h - 6), Image.Resampling.LANCZOS)
+                sheet.paste(im, (x0 + 3, y0 + 3))
+                loaded_count += 1
+            except Exception:
+                pass
+        # High-contrast yellow number badge in top-left corner of each candidate tile
+        draw.rectangle([x0 + 8, y0 + 8, x0 + 52, y0 + 44], fill=(253, 224, 71))
+        draw.text((x0 + 22, y0 + 18), str(i + 1), fill=(10, 14, 24))
+
+    if loaded_count == 0:
+        return 0, "top_relevant_no_thumbs"
+
+    buf = io.BytesIO()
+    sheet.save(buf, format="JPEG", quality=82)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+    prompt = (
+        f"أنتِ يارا (EMP-010 المديرة الفنية) وهاجر (EMP-028 QA) في شركة P2Tech مصر.\n"
+        f"نص المشهد رقم {scene_idx + 1}: «{scene_voiceover}»\n"
+        f"وصف البحث: {query}\n"
+        f"قدامك لوحة فيها {len(candidates)} لقطات فيديو مرقّمة من 1 إلى {len(candidates)}:\n"
+        + "\n".join(tag_lines)
+        + "\n\nاختاري رقم اللقطة الواحدة الأشيك والأكثر احترافية وملاءمة لإعلان بيزنس عصري (مستوى Apple/Stripe):\n"
+        "- ارفضي تماماً أي وجه قريب غريب أو عابس أو لقطة عشوائية ملهاش علاقة بالتجارة/الموبايل/المتجر/المكتب.\n"
+        "- فضّلي لقطات واضحة ونظيفة (موبايل، متجر ملابس، تغليف طلبات، صاحب مشروع مبتسم أو شغال على لابتوب/موبايل، مكتب أو مدينة مودرن).\n"
+        'أرجعي JSON فقط: {"best_index": 1, "reason_ar": "سبب قصير"}'
+    )
+    for model_name in ["gemini-3.5-flash-lite", "gemini-3.8-flash"]:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+            body = {
+                "contents": [{"role": "user", "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": b64}},
+                ]}],
+                "generationConfig": {"temperature": 0.15, "maxOutputTokens": 220, "responseMimeType": "application/json"},
+            }
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=18) as r:
+                d = json.loads(r.read().decode("utf-8"))
+            parts = d["candidates"][0]["content"]["parts"]
+            raw_txt = "\n".join(str(p.get("text", "")) for p in parts if not p.get("thought") and p.get("text"))
+            parsed = _extract_json_object(raw_txt)
+            best_idx = int(parsed.get("best_index", 1)) - 1
+            if 0 <= best_idx < len(candidates):
+                return best_idx, str(parsed.get("reason_ar") or "yara_hager_vision_selected")[:120]
+        except Exception as e:
+            print(f"[WARN] Yara Vision casting ({model_name}): {e}")
+    return 0, "top_relevant_vision_fallback"
+
+
 def fetch_pixabay_video_broll(
     query: str,
     out_mp4: Path,
     min_duration: float,
     used_ids: set[int],
     scene_idx: int = 0,
+    scene_voiceover: str = "",
 ) -> tuple[Path | None, int | None]:
-    """Yara (EMP-010) + Fares (EMP-011) search and download real moving HD/4K B-roll videos from Pixabay API (100% free forever, commercial license)."""
+    """Yara (EMP-010) + Fares (EMP-011) + Hager (EMP-028) search, visually cast via Gemini Vision,
+    and download real moving HD/4K B-roll videos from Pixabay API (100% free forever, commercial license)."""
     api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
     if not api_key:
         return None, None
     clean_q = re.sub(r"[^a-zA-Z0-9\s-]", " ", str(query or "")).strip()
     if len(clean_q) < 3:
         fallback_qs = [
-            "business smartphone shop",
-            "fashion boutique clothing",
-            "coffee shop entrepreneur laptop",
+            "smartphone typing business",
+            "clothing store fashion",
+            "entrepreneur laptop cafe",
             "modern office city night",
         ]
         clean_q = fallback_qs[scene_idx % len(fallback_qs)]
 
-    slot_seed = f"{datetime.date.today().isoformat()}:{os.environ.get('REEL_SLOT', 'auto')}:{scene_idx}:{clean_q}"
-    day_pick = int(hashlib.sha256(slot_seed.encode("utf-8")).hexdigest()[:8], 16)
-
     attempts = [
         clean_q,
         " ".join(clean_q.split()[:2]),
-        ["smartphone business", "online shopping", "entrepreneur laptop", "modern city night"][scene_idx % 4],
+        ["smartphone typing", "clothing store", "entrepreneur laptop", "modern city night"][scene_idx % 4],
     ]
     for q_try in attempts:
         if not q_try.strip():
@@ -358,7 +465,7 @@ def fetch_pixabay_video_broll(
             "q": q_try[:95],
             "video_type": "film",
             "safesearch": "true",
-            "per_page": 20,
+            "per_page": 18,
         })
         url = f"https://pixabay.com/api/videos/?{params}"
         try:
@@ -370,7 +477,8 @@ def fetch_pixabay_video_broll(
             print(f"[WARN] Pixabay video search failed ({q_try}): {e}")
             continue
 
-        ranked: list[tuple[tuple[int, int, int], dict[str, Any], dict[str, Any]]] = []
+        # Preserve Pixabay's relevance order (NEVER sort random long off-topic clips ahead of relevant hits!)
+        candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
         for h in hits:
             vid_id = int(h.get("id") or 0)
             if not vid_id or vid_id in used_ids:
@@ -378,8 +486,10 @@ def fetch_pixabay_video_broll(
             dur = int(h.get("duration") or 0)
             if dur < 3:
                 continue
+            tags_lower = str(h.get("tags") or "").lower()
+            if any(bad in tags_lower for bad in PIXABAY_BANNED_TAGS):
+                continue
             vids = h.get("videos") or {}
-            # Pick crisp HD/Full-HD variant (medium 1280/1920 or large 1920+) under fast download size
             chosen_variant = None
             for tier in ("medium", "large", "small"):
                 cand = vids.get(tier)
@@ -388,37 +498,39 @@ def fetch_pixabay_video_broll(
                     break
             if not chosen_variant:
                 continue
-            w = int(chosen_variant.get("width") or 0)
-            ht = int(chosen_variant.get("height") or 0)
-            is_port = 1 if ht >= w else 0
-            meets_dur = 1 if dur >= int(min_duration) else 0
-            ranked.append(((is_port, meets_dur, min(dur, 25)), h, chosen_variant))
+            candidates.append((h, chosen_variant))
+            if len(candidates) >= 6:
+                break
 
-        if not ranked:
+        if not candidates:
             continue
-        ranked.sort(key=lambda item: item[0], reverse=True)
-        top_pool = ranked[: min(5, len(ranked))]
-        _, chosen_hit, chosen_var = top_pool[day_pick % len(top_pool)]
-        vid_id = int(chosen_hit["id"])
-        dl_url = str(chosen_var["url"])
-        try:
-            dl_req = urllib.request.Request(dl_url, headers={"User-Agent": P2TECH_UA})
-            with urllib.request.urlopen(dl_req, timeout=45) as resp:
-                mp4_bytes = resp.read()
-            if len(mp4_bytes) < 50_000:
-                continue
-            out_mp4.write_bytes(mp4_bytes)
-            probe_dur = probe_duration(out_mp4)
-            if probe_dur >= 1.5:
-                used_ids.add(vid_id)
-                print(
-                    f"[YARA PIXABAY 4K VIDEO] Scene {scene_idx + 1} fetched: id={vid_id} "
-                    f"query=\"{q_try}\" ({chosen_var.get('width')}x{chosen_var.get('height')}, {probe_dur:.1f}s, {len(mp4_bytes) // 1024}KB)"
-                )
-                return out_mp4, vid_id
-        except Exception as e:
-            print(f"[WARN] Pixabay video download failed for id={vid_id}: {e}")
-            out_mp4.unlink(missing_ok=True)
+
+        # Let Yara (EMP-010) & Hager (EMP-028) visually inspect the 6 real thumbnails and cast the best scene!
+        best_i, cast_reason = yara_vision_cast_best_video(candidates, scene_voiceover, q_try, scene_idx)
+        ordered = [candidates[best_i]] + [c for j, c in enumerate(candidates) if j != best_i]
+
+        for chosen_hit, chosen_var in ordered[:3]:
+            vid_id = int(chosen_hit["id"])
+            dl_url = str(chosen_var["url"])
+            try:
+                dl_req = urllib.request.Request(dl_url, headers={"User-Agent": P2TECH_UA})
+                with urllib.request.urlopen(dl_req, timeout=45) as resp:
+                    mp4_bytes = resp.read()
+                if len(mp4_bytes) < 50_000:
+                    continue
+                out_mp4.write_bytes(mp4_bytes)
+                probe_dur = probe_duration(out_mp4)
+                if probe_dur >= 1.5:
+                    used_ids.add(vid_id)
+                    print(
+                        f"[YARA+HAGER VISION CAST] Scene {scene_idx + 1} selected: id={vid_id} "
+                        f"query=\"{q_try}\" ({chosen_var.get('width')}x{chosen_var.get('height')}, {probe_dur:.1f}s) "
+                        f"| reason={cast_reason}"
+                    )
+                    return out_mp4, vid_id
+            except Exception as e:
+                print(f"[WARN] Pixabay video download failed for id={vid_id}: {e}")
+                out_mp4.unlink(missing_ok=True)
 
     return None, None
 
@@ -782,9 +894,9 @@ def build_2028_minimal_overlay_html(
     padding: 14px 36px; border-radius: 999px; background: rgba(255, 255, 255, 0.12);
     border: 1.5px solid rgba(255, 255, 255, 0.28); color: #e0f2fe; font-size: 29px; font-weight: 800; direction: ltr;
   }}
-  .caption-zone {{ position: absolute; left: 68px; right: 68px; bottom: 250px; text-align: center; }}
+  .caption-zone {{ position: absolute; left: 84px; right: 120px; bottom: 430px; text-align: center; }}
   .caption-text {{
-    display: inline; font-size: 66px; font-weight: 900; line-height: 1.42; color: #ffffff;
+    display: inline; font-size: 62px; font-weight: 900; line-height: 1.44; color: #ffffff;
     text-shadow: 0 4px 14px rgba(0,0,0,0.92), 0 10px 36px rgba(0,0,0,0.78);
   }}
   .caption-text .acc {{ color: {accent_color}; text-shadow: 0 4px 18px rgba(0,0,0,0.95), 0 0 28px rgba(253,224,71,0.35); }}
@@ -901,7 +1013,14 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
     for idx, scene in enumerate(scenes):
         broll_mp4 = work / f"moving_broll_{idx}.mp4"
         video_q = str(scene.get("pexels_video_query") or "").strip()
-        got_vid, vid_id = fetch_pixabay_video_broll(video_q, broll_mp4, clip_durs[idx], used_pixabay_ids, scene_idx=idx)
+        got_vid, vid_id = fetch_pixabay_video_broll(
+            video_q,
+            broll_mp4,
+            clip_durs[idx],
+            used_pixabay_ids,
+            scene_idx=idx,
+            scene_voiceover=str(scene.get("voiceover") or ""),
+        )
         if not got_vid:
             got_vid, vid_id = fetch_pexels_video_broll(video_q, broll_mp4, clip_durs[idx], used_pexels_ids, scene_idx=idx)
         if got_vid and vid_id:
