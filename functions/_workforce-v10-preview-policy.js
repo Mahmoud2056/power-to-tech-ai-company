@@ -13,7 +13,7 @@ const MAX=65_536;
 const FREE_PROVIDER_DAILY_NEURONS=10_000;
 const MAX_BINDING_PROOF_AGE=10*60*1000;
 export const ownedPreview=/^https:\/\/[a-z0-9-]{1,63}\.power-to-tech-ai-company\.pages\.dev$/;
-const failed=reason=>({verified:false,reason});
+const failed=(reason,status)=>({verified:false,reason,...(Number.isInteger(status)&&status>=100&&status<=599&&(status<200||status>=300)?{http_status:status}:{})});
 async function read(response){
  const reader=response.body?.getReader();if(!reader)return null;
  let body='',size=0;
@@ -36,22 +36,22 @@ export async function probePreviewWorkersFree({accountId,billingReadToken,expect
  if(expectedPlanId!=null&&!planIdRe.test(expectedPlanId))return failed('configured_plan_id_invalid');
  let response;
  try{
-  response=await fetchImpl.call(globalThis,office+accountId+'/subscriptions?page=1&per_page=100',{
+  response=await fetchImpl.call(globalThis,office+accountId+'/subscriptions?page=1&per_page=50',{
     method:'GET',headers:{authorization:'Bearer '+billingReadToken,accept:'application/json'},
     redirect:'manual',signal:AbortSignal.timeout(4_500)
   });
  }catch(error){return failed(error?.name==='AbortError'||error?.name==='TimeoutError'?'provider_timeout':'provider_unreachable');}
  // Never follow and never expose redirect targets or provider headers.
- if((response?.status>=300&&response?.status<400)||response?.redirected)return failed('provider_redirect_blocked');
- if(response?.status===401||response?.status===403)return failed('provider_billing_read_denied');
- if(response?.status===429)return failed('provider_rate_limited');
- if(response?.status>=500)return failed('provider_service_error');
- if(!response?.ok)return failed('provider_response_unavailable');
+ if((response?.status>=300&&response?.status<400)||response?.redirected)return failed('provider_redirect_blocked',response?.status);
+ if(response?.status===401||response?.status===403)return failed('provider_billing_read_denied',response?.status);
+ if(response?.status===429)return failed('provider_rate_limited',response?.status);
+ if(response?.status>=500)return failed('provider_service_error',response?.status);
+ if(!response?.ok)return failed('provider_response_unavailable',response?.status);
  const envelope=await read(response);
  if(envelope?.success!==true||!Array.isArray(envelope.errors)||envelope.errors.length||!Array.isArray(envelope.result))return failed('provider_response_unrecognized');
  const rows=envelope.result, page=envelope.result_info;
  if(!page||page.page!==1||page.count!==rows.length||page.total_count!==rows.length||!Number.isSafeInteger(page.per_page)||
-    page.per_page<rows.length||page.per_page>100||rows.length>100||
+    page.per_page<rows.length||page.per_page>50||rows.length>50||
     (page.total_pages!=null&&page.total_pages!==1)||page.next_cursor||page.cursor||response.headers.get('link')?.includes('rel="next"'))
    return failed('subscription_list_completeness_unverified');
  if(rows.some(x=>!x?.rate_plan||typeof x.rate_plan.public_name!=='string'||typeof x.rate_plan.id!=='string'||!knownStates.has(x.state)))

@@ -13,13 +13,13 @@ const env={P2TECH_WORKFORCE_PREVIEW_DIAGNOSTIC_MODE:'probe_only',P2TECH_WORKFORC
  AI:{run(){assert.fail('AI MUST NOT be called by diagnostic');}},DB:{prepare(){assert.fail('D1 MUST NOT be queried by diagnostic');}}};
 const plan={id:'workers_free_fixture',public_name:'Workers Free',scope:'account',externally_managed:false,is_contract:false};
 const row={id:sub,currency:'USD',price:0,state:'Provisioned',rate_plan:plan,contact:'private-test@example.invalid'};
-const body=(rows=[row])=>({success:true,errors:[],result:rows,result_info:{page:1,count:rows.length,total_count:rows.length,per_page:100}});
+const body=(rows=[row])=>({success:true,errors:[],result:rows,result_info:{page:1,count:rows.length,total_count:rows.length,per_page:50}});
 const req=(host=origin,method='GET',key=op,query='')=>new Request(host+'/api/ops/workforce-v10-preview-diagnostic'+query,{method,headers:key?{Authorization:'Bearer '+key}:{}});
 function fixture(response){
  let calls=0;
  const route=createPreviewDiagnostic({clock,fetchImpl:async(url,o)=>{
    calls++;
-   assert.equal(url,'https://api.cloudflare.com/client/v4/accounts/'+acct+'/subscriptions?page=1&per_page=100');
+   assert.equal(url,'https://api.cloudflare.com/client/v4/accounts/'+acct+'/subscriptions?page=1&per_page=50');
    assert.equal(o.method,'GET');assert.equal(o.redirect,'manual');
    assert.equal(o.headers.authorization,'Bearer '+billing);
    assert.deepEqual(Object.keys(o.headers).sort(),['accept','authorization']);
@@ -71,6 +71,9 @@ test('provider denies, missing metadata, paid conflicting and unsafe metadata fa
   const x=await(await f.route({request:req(),env})).json();
   assert.equal(x.subscription.reason,want);assert.equal(x.subscription.recognized_plan,undefined);assert.equal(x.model_calls,false);
   assert.equal(f.calls(),1);assert.ok(!JSON.stringify(x).includes('private-location'));
+  if(want==='provider_billing_read_denied')assert.equal(x.subscription.http_status,403);
+  if(want==='provider_redirect_blocked')assert.equal(x.subscription.http_status,302);
+  if(want==='provider_service_error')assert.equal(x.subscription.http_status,503);
  }
 });
 test('server composition cannot be activated via environment or missing request origin',async()=>{

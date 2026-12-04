@@ -20,11 +20,11 @@ export function createPreviewDiagnostic({fetchImpl=globalThis.fetch,clock=Date.n
   const base={contract:'workforce_v10_preview_diagnostic',native_ai_binding_present,d1_binding_present,
       native_binding_account_verified_in_runtime:false,free_quota_headroom_verified:false,headroom_state:'not_measured',model_calls:false,external_actions:false,scheduler_enabled_by_diagnostic:false};
   if(!native_ai_binding_present||!d1_binding_present)return out(200,{...base,state:'preview_bindings_missing'});
-  const {reason,recognized,verified}=await probePreviewWorkersFree({
+  const {reason,recognized,verified,http_status}=await probePreviewWorkersFree({
     accountId:env.P2TECH_WORKFORCE_V10_CF_ACCOUNT_ID,billingReadToken:env.P2TECH_WORKFORCE_BILLING_READ_TOKEN,
     expectedPlanId:env.P2TECH_WORKFORCE_PREVIEW_WORKERS_FREE_PLAN_ID||null,fetchImpl,clock
   });
-  return out(200,{...base,provider_hard_free_limit_verified:verified,subscription:{reason,verified,...(recognized?{recognized_plan:recognized}:{})},
+  return out(200,{...base,provider_hard_free_limit_verified:verified,subscription:{reason,verified,...(http_status?{http_status}:{}),...(recognized?{recognized_plan:recognized}:{})},
     state:verified?'blocked_authoritative_native_binding_evidence':'blocked_subscription_not_verified'});
  };
 }
