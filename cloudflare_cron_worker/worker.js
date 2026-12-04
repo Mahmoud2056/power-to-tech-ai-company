@@ -3,6 +3,8 @@
 // Runs every 15 minutes on Cloudflare's Edge even when Antigravity, Chrome, and Founder's Mac are completely powered off.
 // Shares the exact same durable Cloudflare D1 Database (env.DB) as power-to-tech-ai-company.pages.dev!
 
+import { deliverFounderMeetReminder, meetReminderEnabled } from './standup-reminder.js';
+
 const CAIRO_SLOTS = [
   { hhmm: '08:00', emp: 'EMP-001', title: 'Internal CEO Automated Planning (No Founder Attendance)' },
   { hhmm: '08:15', emp: 'EMP-004', title: 'Lead Discovery & Market Research (Youssef, Karim & Mariam)' },
@@ -76,7 +78,7 @@ function getCairoNow() {
     timeZone: 'Africa/Cairo',
     year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(new Date());
   const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return {
@@ -213,19 +215,20 @@ async function publishScheduledFacebookPostIfDue(env, db, cairo) {
 
 async function callGeminiSmartCron(env, promptText, opts = {}) {
   if (!env?.GEMINI_API_KEY) return null;
-  const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
-  let bestPartial = null;
+  const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+  let reportedTokens = 0;
+  let usageReported = false;
   for (const model of models) {
     try {
       const cfg = {
         temperature: opts.temperature ?? 0.4,
         maxOutputTokens: opts.maxTokens ?? 900,
       };
-      if (!model.includes('lite')) cfg.thinkingConfig = { thinkingBudget: 128 };
+      if (!model.includes('lite')) cfg.thinkingConfig = { thinkingLevel: 'low' };
       if (opts.jsonMode) cfg.responseMimeType = 'application/json';
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`, {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
         signal: AbortSignal.timeout(model.includes('lite') ? 6000 : 9500),
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: promptText }] }],
@@ -234,21 +237,23 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
       });
       if (r.ok) {
         const j = await r.json();
+        const tokens = j?.usageMetadata?.totalTokenCount;
+        if (Number.isSafeInteger(tokens) && tokens >= 0) {
+          reportedTokens += tokens;
+          usageReported = true;
+        }
         const cand = j?.candidates?.[0] || {};
         const finishReason = cand.finishReason || '';
         const parts = cand?.content?.parts || [];
         const txt = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
         if (txt) {
-          if (finishReason === 'MAX_TOKENS' && txt.length < 260) {
-            if (!bestPartial || txt.length > bestPartial.text.length) bestPartial = { text: txt, model };
-            continue;
-          }
-          return { text: txt, model };
+          if (finishReason && finishReason !== 'STOP') continue;
+          return { text: txt, model, usageTokens: usageReported ? reportedTokens : null };
         }
       }
     } catch (_) {}
   }
-  return bestPartial;
+  return usageReported ? { text: null, model: null, usageTokens: reportedTokens } : null;
 }
 
 async function generateDailyCloudReel(env, db, cairo) {
@@ -270,7 +275,7 @@ async function generateDailyCloudReel(env, db, cairo) {
     `أنت فارس (EMP-011) ونور (EMP-009) في Power To Tech مصر. اكتب سكريبت ريلز مصري طبيعي من 4 مشاهد لتاريخ ${cairo.date} لأصحاب المشاريع في مصر بدون اختلاق أرقام. أرجع JSON فقط بهذا الشكل: {"series_name":"...","title_ar":"...","caption_ar":"... مع رابط https://power-to-tech-ai-company.pages.dev/","scenes":[{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"...","headline":"...","voiceover":"..."},{"badge":"ابدأ مجاناً","headline":"...","voiceover":"..."}]}`,
     { jsonMode: true, maxTokens: 900, temperature: 0.55 }
   );
-  if (gRes) {
+  if (gRes?.text) {
     try {
       let txt = gRes.text;
       if (txt.startsWith('```')) txt = txt.split('\n', 1)[1]?.split('```')[0]?.trim() || txt;
@@ -302,8 +307,8 @@ async function generateDailyCloudReel(env, db, cairo) {
 }
 
 async function getLiveBriefingMetrics(db) {
-  let followers = 47;
-  let netNew = 1;
+  let followers = 'غير متحقق';
+  let netNew = 'غير متحقق';
   let leads = 0;
   let demos = 0;
   let opps = 0;
@@ -314,7 +319,7 @@ async function getLiveBriefingMetrics(db) {
   let recentDemos = [];
   try {
     const snap = await db.prepare('SELECT followers_count, net_new_followers FROM audience_snapshots ORDER BY created_at DESC LIMIT 1').first().catch(() => null);
-    if (snap) { followers = Number(snap.followers_count || 47); netNew = Number(snap.net_new_followers || 0); }
+    if (snap?.followers_count != null) { followers = Number(snap.followers_count); netNew = Number(snap.net_new_followers ?? 0); }
     const l = await db.prepare('SELECT COUNT(*) AS cnt FROM leads_runtime').first().catch(() => null);
     if (l) leads = Number(l.cnt || 0);
     const d = await db.prepare('SELECT COUNT(*) AS cnt FROM demos_runtime').first().catch(() => null);
@@ -330,7 +335,7 @@ async function getLiveBriefingMetrics(db) {
     const oppRows = (await db.prepare('SELECT business_name, city, source_url FROM acquisition_opportunities ORDER BY discovered_at DESC LIMIT 3').all().catch(() => ({ results: [] }))).results || [];
     recentOpps = oppRows.map((x) => `${x.business_name} (${x.city}) ${x.source_url}`);
     const demoRows = (await db.prepare('SELECT id, data_json FROM demos_runtime ORDER BY created_at DESC LIMIT 2').all().catch(() => ({ results: [] }))).results || [];
-    recentDemos = demoRows.map((x) => { try { const j = JSON.parse(x.data_json); return `${j.business_name}: https://power-to-tech-ai-company.pages.dev${j.html_path}`; } catch (_) { return x.id; } });
+    recentDemos = demoRows.map((x) => { try { const j = JSON.parse(x.data_json); return `${j.business_name} (ديمو ${x.id})`; } catch (_) { return x.id; } });
   } catch (_) {}
   return { followers, netNew, leads, demos, opps, pubs, tasks, cronRuns, recentOpps, recentDemos };
 }
@@ -411,7 +416,7 @@ async function inventTechnicalAlternativeCron(env, db, cairo, blockers = [], sen
 
   const activeIssues = [...blockers];
   if (!env?.WHATSAPP_CLOUD_ACCESS_TOKEN || !env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) {
-    activeIssues.push('WhatsApp Cloud API محجوب حالياً (Payment disabled في Meta Business)');
+    activeIssues.push('WhatsApp Cloud API غير مهيأ في بيئة التشغيل؛ سبب حالة حساب Meta يحتاج تحققاً منفصلاً');
   }
   if (!env?.META_PAGE_ACCESS_TOKEN) {
     activeIssues.push('META_PAGE_ACCESS_TOKEN غير مضبوط');
@@ -442,7 +447,7 @@ async function inventTechnicalAlternativeCron(env, db, cairo, blockers = [], sen
 
 async function sendPreNoonPlanAndTasks(env, db, cairo) {
   const m = await getLiveBriefingMetrics(db);
-  const todayTasks = (await db.prepare('SELECT assigned_employee_id, objective FROM tasks WHERE created_at LIKE ? ORDER BY created_at DESC LIMIT 60').bind(`${cairo.date}%`).all().catch(() => ({ results: [] }))).results || [];
+  const todayTasks = (await db.prepare('SELECT assigned_employee_id, objective FROM tasks WHERE created_at LIKE ? AND LOWER(status) = ? ORDER BY created_at DESC LIMIT 60').bind(`${cairo.date}%`, 'completed').all().catch(() => ({ results: [] }))).results || [];
   const doneByEmp = {};
   for (const t of todayTasks) {
     doneByEmp[t.assigned_employee_id] = (doneByEmp[t.assigned_employee_id] || 0) + 1;
@@ -490,7 +495,7 @@ async function sendPreNoonPlanAndTasks(env, db, cairo) {
 
 async function sendFivePmProgressReport(env, db, cairo) {
   const m = await getLiveBriefingMetrics(db);
-  const todayTasks = (await db.prepare('SELECT id, assigned_employee_id, objective, status, created_at FROM tasks WHERE created_at LIKE ? ORDER BY created_at DESC LIMIT 100').bind(`${cairo.date}%`).all().catch(() => ({ results: [] }))).results || [];
+  const todayTasks = (await db.prepare('SELECT id, assigned_employee_id, objective, status, created_at FROM tasks WHERE created_at LIKE ? AND LOWER(status) = ? ORDER BY created_at DESC LIMIT 100').bind(`${cairo.date}%`, 'completed').all().catch(() => ({ results: [] }))).results || [];
   const todayCron = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions WHERE created_at LIKE ?').bind(`${cairo.date}%`).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
   const todayOpps = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM acquisition_opportunities WHERE discovered_at LIKE ?').bind(`${cairo.date}%`).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
   const todayPubs = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM social_publications WHERE created_at LIKE ?').bind(`${cairo.date}%`).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
@@ -612,7 +617,13 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
   let objective = '';
   const nowMin = cairo.hour * 60 + cairo.minute;
 
-  for (const s of CAIRO_SLOTS) {
+  const scheduledSlots = meetReminderEnabled(env)
+    ? CAIRO_SLOTS.filter((slot) => !['12:45', '13:00', '13:15'].includes(slot.hhmm)).concat(
+        { hhmm: '13:45', emp: 'EMP-001', title: 'Prepare 14:00 Founder Standup Briefing (Internal)' },
+        { hhmm: '14:15', emp: 'EMP-001', title: 'Summarize Founder Standup Decisions (Only With Verified Meeting Notes)' },
+      )
+    : CAIRO_SLOTS;
+  for (const s of scheduledSlots) {
     const [sh, sm] = s.hhmm.split(':').map(Number);
     const sMin = sh * 60 + sm;
     if (nowMin >= sMin && nowMin < sMin + 15) {
@@ -679,8 +690,9 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
   }
 
   const taskId = uid('TSK');
-  let aiSummary = `${objective} — تم التنفيذ المستقل على سحابة Cloudflare D1 بنجاح.`;
-  let execMode = 'cloudflare_cron_independent';
+  let aiSummary = null;
+  let execMode = 'missing_gemini_key';
+  let usageTokens = null;
   if (env && env.GEMINI_API_KEY) {
     const gemQuota = await getAndIncrementQuota(db, cairo.date, 'gemini_calls', MAX_DAILY_GEMINI_CALLS);
     if (gemQuota.allowed) {
@@ -701,10 +713,12 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
         cronPrompt,
         { maxTokens: 900, temperature: 0.42 }
       );
-      if (gTask) {
+      usageTokens = gTask?.usageTokens ?? null;
+      if (gTask?.text) {
         aiSummary = gTask.text;
         execMode = `cloudflare_cron_live_${gTask.model.replace(/[^a-z0-9]/gi, '_')}`;
       } else {
+        execMode = 'gemini_provider_unavailable';
         recoveredErrors.push('gemini_cascade_fallback');
       }
     } else {
@@ -716,42 +730,71 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
     await inventTechnicalAlternativeCron(env, db, cairo, recoveredErrors, true).catch(() => {});
   }
 
-  const evidence = `Cloudflare Cron Worker (${triggerSource}, ${execMode}, daily_tasks=${taskQuota.current}/${MAX_DAILY_TASKS}, recovered_errors=${recoveredErrors.length}) executed independently at ${cairo.iso} Africa/Cairo without local machine.`;
+  // A scheduler tick is not proof that an employee completed an actual deliverable.
+  // Generated reports are evidence only of analysis, never of external operations.
+  const hasAnalysis = Boolean(aiSummary);
+  const taskStatus = hasAnalysis ? 'completed' : 'blocked';
+  if (!hasAnalysis) {
+    aiSummary = `المجدول سجّل المحاولة، لكن مفيش تحليل مكتمل للموظف: ${execMode}.`;
+  }
+  const evidence = hasAnalysis
+    ? `Employee analysis generated via ${execMode} at ${cairo.iso} Africa/Cairo; no external action is verified by this record.`
+    : `Cron attempt recorded at ${cairo.iso} Africa/Cairo; no employee analysis generated (${execMode}).`;
   await db.prepare(
     `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
-     VALUES (?, ?, 'CLOUDFLARE_CRON', 'Autonomous Cloud', 'cloudflare_cron_worker', ?, ?, ?, '[]', 'completed', ?, ?)`
+     VALUES (?, ?, 'CLOUDFLARE_CRON', 'Autonomous Cloud', 'cloudflare_cron_worker', ?, ?, ?, '[]', ?, ?, ?)`
   ).bind(
     taskId, targetEmp, objective,
-    JSON.stringify({ employee: targetEmp, summary_ar: aiSummary, mode: execMode, recovered_errors: recoveredErrors }),
-    evidence, cairo.iso, cairo.iso
+    JSON.stringify({ employee: targetEmp, summary_ar: aiSummary, mode: execMode, usage_tokens_reported: usageTokens, execution_scope: hasAnalysis ? 'analysis_only' : 'attempt_only', recovered_errors: recoveredErrors }),
+    evidence, taskStatus, cairo.iso, cairo.iso
   ).run();
 
   await db.prepare(
-    `INSERT INTO employee_runtime (id, status, tasks_completed, tokens_used, updated_at) VALUES (?, 'idle', 1, 240, ?)
-     ON CONFLICT(id) DO UPDATE SET tasks_completed = tasks_completed + 1, tokens_used = tokens_used + 240, updated_at = excluded.updated_at`
-  ).bind(targetEmp, cairo.iso).run();
+    `INSERT INTO employee_runtime (id, status, tasks_completed, tokens_used, updated_at) VALUES (?, 'idle', ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET tasks_completed = tasks_completed + excluded.tasks_completed, tokens_used = tokens_used + excluded.tokens_used, updated_at = excluded.updated_at`
+  ).bind(targetEmp, hasAnalysis ? 1 : 0, usageTokens ?? 0, cairo.iso).run();
 
   await db.prepare('INSERT INTO events (event_type, actor_id, department, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
-    .bind('cron.independent_execution', targetEmp, 'F', JSON.stringify({ task_id: taskId, slot: matchedSlot, cairo_time: cairo.iso, recovered_errors: recoveredErrors }), cairo.iso).run();
+    .bind('cron.independent_execution', targetEmp, 'F', JSON.stringify({ task_id: taskId, task_status: taskStatus, slot: matchedSlot, cairo_time: cairo.iso, recovered_errors: recoveredErrors }), cairo.iso).run();
 
   const cronId = uid('CRN');
   const duration = Date.now() - t0;
-  const finalStatus = recoveredErrors.length ? 'recovered_with_fallback' : 'completed';
+  const finalStatus = !hasAnalysis ? 'blocked_model' : recoveredErrors.length ? 'completed_with_warnings' : 'completed';
   await db.prepare(
     `INSERT INTO cron_executions (id, trigger_source, cairo_time, matched_slot, tasks_executed, summary_ar, status, duration_ms, created_at)
-     VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`
-  ).bind(cronId, triggerSource, cairo.iso, matchedSlot, `${targetEmp}: ${objective}`, finalStatus, duration, cairo.iso).run();
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(cronId, triggerSource, cairo.iso, matchedSlot, hasAnalysis ? 1 : 0, `${targetEmp}: ${objective}`, finalStatus, duration, cairo.iso).run();
 
   return { id: cronId, status: finalStatus, trigger_source: triggerSource, cairo_time: cairo.iso, matched_slot: matchedSlot, employee_id: targetEmp, task_id: taskId, daily_tasks_used: taskQuota.current, max_daily_tasks: MAX_DAILY_TASKS, recovered_errors: recoveredErrors, duration_ms: duration };
 }
 
+async function validManualTrigger(request, env) {
+  const expected = env.CRON_TRIGGER_TOKEN;
+  const supplied = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!expected || !supplied) return false;
+  const encoder = new TextEncoder();
+  const [a, b] = await Promise.all(
+    [expected, supplied].map((value) => crypto.subtle.digest('SHA-256', encoder.encode(value)))
+  );
+  const left = new Uint8Array(a), right = new Uint8Array(b);
+  let difference = 0;
+  for (let i = 0; i < left.length; i++) difference |= left[i] ^ right[i];
+  return difference === 0;
+}
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runAutonomousTick(env, `cloudflare_cron:${event.cron}`));
+    if (meetReminderEnabled(env)) {
+      // Separate from employee/model budgets. Same 15-minute trigger, no new cron or paid service.
+      ctx.waitUntil(deliverFounderMeetReminder(env).catch(() => ({ status: 'reminder_state_unavailable' })));
+    }
   },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/run-now' && request.method === 'POST') {
+      if (!await validManualTrigger(request, env)) {
+        return new Response('Manual trigger is not authorized.', { status: 401 });
+      }
       const res = await runAutonomousTick(env, 'manual_cloud_trigger');
       return new Response(JSON.stringify(res), { headers: { 'content-type': 'application/json; charset=utf-8' } });
     }
@@ -759,7 +802,7 @@ export default {
     return new Response(
       JSON.stringify({
         service: 'power-to-tech-cron',
-        version: '5.0.0',
+        version: '5.0.1',
         schedule: '*/15 * * * *',
         timezone_logic: 'Africa/Cairo (DST-aware)',
         d1_bound: Boolean(env.DB),

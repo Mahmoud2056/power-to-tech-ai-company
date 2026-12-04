@@ -1,6 +1,6 @@
 // Candidate coexistence lane. No outbound calls, no payload storage, no legacy configuration changes.
 // Messenger API Settings identifies this Page by its Graph asset ID, not its public profile URL.
-const NEW_P2TECH_PAGE_ID = '1476777775520022';
+import { PAGE_ID, captureTestMessages } from '../../../_p2tech-messenger-test.js';
 const MAX_BYTES = 256 * 1024;
 const textEncoder = new TextEncoder();
 
@@ -10,7 +10,7 @@ function configFor(channel, env) {
       appSecret: env.P2TECH_NEXT_FB_APP_SECRET,
       verifyToken: env.P2TECH_NEXT_FB_VERIFY_TOKEN,
       object: 'page',
-      asset: NEW_P2TECH_PAGE_ID,
+      asset: PAGE_ID,
     };
   }
   if (channel === 'whatsapp' && env.P2TECH_NEXT_WA_WEBHOOK_ENABLED === 'true') {
@@ -133,6 +133,7 @@ export async function onRequest({ request, env, params }) {
   // Persist provider receipt count, not unique-event count. Never store any payload fragments.
   try {
     await storeReceipt(env.DB, channel);
+    if (channel === 'facebook') await captureTestMessages(payload, env);
   } catch {
     return respond(503, 'Receipt store unavailable.');
   }

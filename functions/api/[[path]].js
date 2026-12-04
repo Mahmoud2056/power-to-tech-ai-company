@@ -3,6 +3,16 @@
 // Interactive Voice Meetings & Meeting-to-Task automation, Organic Audience Growth Engine, Free Value Tools,
 // Official Meta Graph API v22.0, WhatsApp Business Cloud API, Founder Telegram Control Center, Gemini Live/TTS Voice Abstraction.
 import { SEED_DATA } from '../_data.js';
+import {
+  NEW_P2TECH_PAGE_ID,
+  NEW_P2TECH_APP_ID,
+  LEGACY_POWER2TECH_PAGE_ID,
+  P2TECH_B2B_IDENTITY_LOCK,
+  ROLE_CONTRACTS_33,
+  computeDeterministicMathAudit,
+  formatHandoffContext,
+  enforceGovernanceAndTruthGate,
+} from '../_employee-guardrails.js';
 
 let FALLBACK_STATE = null;
 let D1_INITIALIZED = false;
@@ -490,7 +500,9 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
   let bestPartial = null;
   let reportedTokens = 0;
   let usageReported = false;
+  const attempts = [];
   for (const model of SMART_GEMINI_MODELS) {
+    const t0 = Date.now();
     try {
       const generationConfig = { temperature: temp, maxOutputTokens: maxTokens };
       if (model.startsWith('gemini-3.') && !model.includes('lite')) {
@@ -502,7 +514,7 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
         {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-          signal: AbortSignal.timeout(model.includes('lite') ? 7000 : 12000),
+          signal: AbortSignal.timeout(12000),
           body: JSON.stringify({
             ...(systemPrompt ? { system_instruction: { parts: [{ text: systemPrompt }] } } : {}),
             contents,
@@ -521,6 +533,7 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
         const finishReason = cand.finishReason || '';
         const parts = cand?.content?.parts || [];
         const text = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
+        attempts.push({ model, status: resp.status, finish_reason: finishReason || 'OK', ms: Date.now() - t0 });
         if (text) {
           if (finishReason && finishReason !== 'STOP') {
             if (finishReason === 'MAX_TOKENS' && (!bestPartial || text.length > bestPartial.text.length)) {
@@ -528,12 +541,18 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
             }
             continue;
           }
-          return { text, model, partial: false, usageTokens: usageReported ? reportedTokens : null };
+          return { text, model, partial: false, usageTokens: usageReported ? reportedTokens : null, attempts };
         }
+      } else {
+        attempts.push({ model, status: resp.status, finish_reason: 'HTTP_ERROR', ms: Date.now() - t0 });
       }
-    } catch (_) {}
+    } catch (err) {
+      attempts.push({ model, status: 0, finish_reason: err?.name || 'NETWORK_OR_TIMEOUT', ms: Date.now() - t0 });
+    }
   }
-  return bestPartial ? { ...bestPartial, usageTokens: usageReported ? reportedTokens : null } : null;
+  return bestPartial
+    ? { ...bestPartial, usageTokens: usageReported ? reportedTokens : null, attempts }
+    : { text: null, model: null, partial: false, usageTokens: usageReported ? reportedTokens : null, attempts };
 }
 
 async function buildCompanyLiveSnapshot(env) {
@@ -581,23 +600,28 @@ async function buildCompanyLiveSnapshot(env) {
     paying_customers: 0,
     month_1_targets: '6 paying customers, ~18,494 EGP revenue, >=10,000 EGP surplus, 0 EGP ads, +100..300 organic followers',
     packages_official: 'POWER START 999 ج.م/شهر | POWER GROWTH 1,999 ج.م/شهر + 750 تأسيس | POWER SALES 2,999 ج.م/شهر + 750 تأسيس | POWER AUTOPILOT 4,499 ج.م/شهر + 750 تأسيس (+ باقات إكسبرس من 750 ج.م)',
-    website_and_free_tools: 'https://power-to-tech-ai-company.pages.dev/ (مركز الأدوات المجانية /free-tools/ + صفحة الأسعار /pricing/ + الديموهات /demos/)',
-    fb_page: 'Power2Tech (Asset 146942974167044 — توكن دائم شغال + نشر تلقائي)',
-    cloud_video_mp4_studio: 'GitHub Actions engmahmoud2057-netizen/power-to-tech-ai-company (1080x1920 30fps MP4 بصوت Gemini البشري كل يوم 18:00 بتوقيت 0 جنيه)',
-    external_blockers: 'WhatsApp outbound محجوب بسبب Payment is disabled في Meta Business Portfolio، وInstagram DM بانتظار ربط حساب IG Business وتفعيل pages_messaging.',
+    website_and_free_tools: 'https://power-to-tech-ai-company.pages.dev/ (مركز الأدوات المجانية /free-tools/ + صفحة الأسعار /pricing/ + الديموهات /demos/ + التواصل /contact/ + الخصوصية /privacy/)',
+    fb_page: `صفحة P2Tech الجديدة الرسمية (Graph Page ID ${NEW_P2TECH_PAGE_ID} | Meta App ${NEW_P2TECH_APP_ID} — منفصلة تماماً عن صفحة Power2Tech التاريخية ${LEGACY_POWER2TECH_PAGE_ID}، ولا يُستخدم توكن القديمة للجديدة)`,
+    cloud_video_mp4_studio: 'GitHub Actions engmahmoud2057-netizen/power-to-tech-ai-company (1080x1920 30fps MP4 بصوت Gemini البشري — مسار رندر معزول عن النشر العام)',
+    external_blockers: 'صفحة P2Tech الجديدة قيد استكمال ربط توكن المسودات ومراجعة Messenger (pages_messaging)، وWhatsApp Business يعمل يدوياً على التطبيق وليس مربوطاً بـCloud API، وInstagram بانتظار ربط حساب IG Business احترافي.',
   };
 }
 
 function buildEmployeePersonaPrompt(emp, snapshot, modeHint = 'executive') {
+  const roleContract = ROLE_CONTRACTS_33[emp.id]?.contractAr || '';
   return `أنت ${emp.name_ar} (${emp.name_en}) — الكود الوظيفي: ${emp.id} — وظيفتك: ${emp.role} في قسم ${emp.department} (مديرك: ${emp.manager_id}) في شركة P2Tech (الاسم القانوني الكامل: Power To Tech مصر).
 تنبيه هوية صارم: كودك الوظيفي الحقيقي هو ${emp.id} واسمك ${emp.name_ar} فقط — لا تستخدم أي كود موظف آخر لنفسك أبداً، والبراند العلني الرسمي هو P2Tech (by Power To Tech).
+صلاحياتك المعلنة (الحد الأدنى): ${(emp.permissions || []).join(', ') || 'internal:analysis'}.
 شخصيتك: ${emp.personality || 'خبير تنفيذي استباقي حاد الذكاء وسريع الإنجاز'}.
 مسؤولياتك الأساسية: ${(emp.responsibilities || []).join(' | ')}.
 أهدافك اليومية: ${(emp.daily_objectives || []).join(' | ')}.
 
+${P2TECH_B2B_IDENTITY_LOCK}
+
+${roleContract ? `عقد دورك الإلزامي (${emp.id}):\n${roleContract}\n` : ''}
 بيانات شركة P2Tech الحية الموثّقة الآن من قاعدة البيانات (${snapshot.cairo_now}):
 - الكاش المحصّل المؤكد: ${snapshot.verified_cash_egp} ج.م | العملاء الدافعون: ${snapshot.paying_customers}/6 | أهداف الشهر 1: ${snapshot.month_1_targets}
-- التواجد الاجتماعي (صفحة Power2Tech القديمة محفوظة + تأسيس هوية P2Tech الجديدة): ${snapshot.followers} متابع حقيقي (صافي +${snapshot.net_new_followers}) | منشورات أخيرة: ${snapshot.recent_social_pubs.join(' ; ') || 'بوست الإطلاق منشور'}
+- مؤشرات الحساب التاريخي إن وُجدت: ${snapshot.followers} متابع (صافي ${snapshot.net_new_followers}). مؤشرات صفحة P2Tech الجديدة تتطلب إثباتًا منفصلًا من الحساب الجديد. أحدث سجلات المحتوى: ${snapshot.recent_social_pubs.join(' ; ') || 'لا توجد منشورات موثقة في السجل'}
 - فرص OpenStreetMap الحقيقية المؤكدة: ${snapshot.verified_osm_opportunities.join(' ; ') || 'استخدم أداة البحث لفتح فرص جديدة'}
 - أبرز العملاء في CRM (${snapshot.leads_count}): ${snapshot.top_leads.join(' ; ')}
 - الديموهات الجاهزة (${snapshot.demos_count}): ${snapshot.top_demos.join(' ; ')}
@@ -605,7 +629,7 @@ function buildEmployeePersonaPrompt(emp, snapshot, modeHint = 'executive') {
 - الموقع والمنصة (P2Tech): ${snapshot.website_and_free_tools}
 - استوديو الفيديو السحابي MP4 (بعلامة P2Tech): ${snapshot.cloud_video_mp4_studio}
 - العوائق الخارجية الحالية: ${snapshot.external_blockers}
-- البديل التقني النشط حالياً: ${snapshot.active_contingency || 'مسارات الموقع (/free-tools/ و /contact/ و /portal/) + فيسبوك + OSM + تليجرام شغالة 100%'}
+- البديل التقني النشط حالياً: ${snapshot.active_contingency || 'راجع مسارات الموقع (/free-tools/ و /contact/ و /portal/) وأثبت كل قناة من إيصالها'}
 
 وضع الذكاء الاحترافي الاستباقي (Proactive Professional Intelligence Mode — إلزامي لجميع الـ 33 موظف):
 - القواعد الـ 10 الدائمة: (1) فكّر في قصد المؤسس التجاري قبل التنفيذ الحرفي، (2) استبق الخطوات التالية وجهّز التوابع المنطقية تلقائياً، (3) حلّ المشكلة بعمق ولا تكتفِ بالتبليغ، (4) ممنوع ادعاء الإنجاز بدون تحقق وإثبات فعلي، (5) تصرّف كمالك شركة يحمي العلامة والوقت والتكلفة، (6) استخدم حكماً تجارياً سليماً، (7) صعّد للمؤسس بذكاء فقط عند الضرورة مع التشخيص و2-3 حلول، (8) طوّر الأداء باستمرار، (9) اجعل كل مخرج مفيداً تجارياً (وصول/عملاء/ديمو/مبيعات/ربحية)، (10) اترك أثراً ودليلاً موثقاً لكل خطوة (رابط/ID/نتيجة API/سجل CRM).
@@ -617,7 +641,7 @@ function buildEmployeePersonaPrompt(emp, snapshot, modeHint = 'executive') {
 أسلوب الرد الإجباري (${modeHint}):
 - اتكلم بالعامية المصرية الذكية الواضحة زي شريك تنفيذي محترف في شركة P2Tech بيكلم المؤسس (محمود).
 - ممنوع الكلام الإنشائي الفاضي أو ترديد «تم استلام المهمة بنجاح». ادّي تشخيصاً دقيقاً، إجراءات منفذة أو خيارات مرقمة، الدليل/الأثر، والخطوة التالية الأذكى.
-- ممنوع تماماً اختلاق إيرادات أو عملاء وهميين أو أرباح مضمونة.`;
+- ممنوع تماماً اختلاق إيرادات أو عملاء وهميين أو أرباح مضمونة. اطلب رقم إيصال أو مخرج أداة قبل عبارة تم النشر أو الإرسال أو التحصيل. لو المطلوب مسودة، اكتب محتواها وقُل صراحة إنها مسودة. الواجهة والأدوات هي التي تتحقق من الصلاحية والموافقة لكل إجراء.`;
 }
 
 function buildExternalSalesPersonaPrompt(emp, snapshot, pkgHint = '') {
@@ -1112,40 +1136,103 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   const now = nowCairo();
   const dependencyIds = Array.isArray(deps) ? [...new Set(deps.map(String))] : [];
   const unmet = [];
+  const completedPredecessors = [];
   for (const id of dependencyIds) {
-    const previous = db
-      ? await db.prepare('SELECT status FROM tasks WHERE id = ?').bind(id).first()
-      : getFallback().tasks.find((task) => task.id === id);
-    if (String(previous?.status || '').toLowerCase() !== 'completed') unmet.push(id);
-    if (unmet.length) break;
+    let previous = null;
+    if (db) {
+      const row = await db.prepare('SELECT id, assigned_employee_id, objective, output_json, status, created_at FROM tasks WHERE id = ?').bind(id).first();
+      if (row) {
+        let parsedOut = null;
+        try { parsedOut = row.output_json ? JSON.parse(row.output_json) : null; } catch (_) {}
+        previous = { ...row, output: parsedOut };
+      }
+    } else {
+      previous = getFallback().tasks.find((task) => task.id === id) || null;
+    }
+    if (String(previous?.status || '').toLowerCase() !== 'completed') {
+      unmet.push(id);
+      break;
+    }
+    completedPredecessors.push(previous);
   }
 
+  const verifiedMath = computeDeterministicMathAudit(objective, emp.id);
+  const handoffPrompt = formatHandoffContext(completedPredecessors);
   let llmRes = null;
+  let totalTokens = 0;
+  let usageReported = false;
+  let attempts = [];
   if (!unmet.length && env?.GEMINI_API_KEY) {
     const snapshot = opts.snapshot || await buildCompanyLiveSnapshot(env);
+    const sysPrompt = buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || (requester === 'FOUNDER_TELEGRAM' ? 'telegram_direct' : 'executive_task'));
+    const userSegments = [
+      handoffPrompt,
+      verifiedMath?.prompt_block_ar || '',
+      opts.extraContext || '',
+      `أمر/مهمة المؤسس الآن: ${objective}`,
+    ].filter(Boolean);
+    const fullUserPrompt = userSegments.join('\n\n');
     llmRes = await callGeminiSmart(
       env,
-      buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || (requester === 'FOUNDER_TELEGRAM' ? 'telegram_direct' : 'executive_task')),
-      `${opts.extraContext ? opts.extraContext + '\n\n' : ''}أمر/مهمة المؤسس الآن: ${objective}`,
-      { history: opts.history || [], maxTokens: opts.maxTokens ?? 1000, temperature: 0.45 }
+      sysPrompt,
+      fullUserPrompt,
+      { history: opts.history || [], maxTokens: opts.maxTokens ?? 1600, temperature: opts.temperature ?? 0.35 }
     );
+    if (Array.isArray(llmRes?.attempts)) attempts = [...llmRes.attempts];
+    if (Number.isSafeInteger(llmRes?.usageTokens)) {
+      totalTokens += llmRes.usageTokens;
+      usageReported = true;
+    }
   }
   const hasAnalysis = Boolean(llmRes?.text && !llmRes.partial);
+  let gated = hasAnalysis
+    ? enforceGovernanceAndTruthGate(emp, objective, llmRes.text, verifiedMath, opts)
+    : enforceGovernanceAndTruthGate(emp, objective, '', verifiedMath, opts);
+
+  // Automatic 1-shot self-healing retry ONLY if a concrete governance/math violation was caught
+  if (hasAnalysis && !gated.governance.qa_gate_passed && opts.allowSelfHeal !== false && env?.GEMINI_API_KEY) {
+    const snapshot = opts.snapshot || await buildCompanyLiveSnapshot(env);
+    const sysPrompt = buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || 'executive_task');
+    const repairPrompt = `${handoffPrompt ? handoffPrompt + '\n\n' : ''}${verifiedMath?.prompt_block_ar ? verifiedMath.prompt_block_ar + '\n\n' : ''}أمر/مهمة المؤسس: ${objective}\n\n[تنبيه حارس الحوكمة والتحقق]: الرد السابق خالف القواعد التالية: ${gated.governance.qa_violations.join(', ')}.\nأعد كتابة الرد بالكامل بالعامية المصرية الاحترافية مع تصحيح كل مخالفة حرفياً: التزم بالأرقام الحتمية إن وجدت، ولا تدّعِ الموافقة أو النشر أو الإرسال أو إنشاء ديمو بدون إيصال فعلي، واذكر حالة المسودة والخطوة التالية بوضوح.`;
+    const retryRes = await callGeminiSmart(
+      env,
+      sysPrompt,
+      repairPrompt,
+      { maxTokens: opts.maxTokens ?? 1600, temperature: 0.2 }
+    );
+    if (Array.isArray(retryRes?.attempts)) attempts = [...attempts, ...retryRes.attempts];
+    if (Number.isSafeInteger(retryRes?.usageTokens)) {
+      totalTokens += retryRes.usageTokens;
+      usageReported = true;
+    }
+    if (retryRes?.text && !retryRes.partial) {
+      llmRes = { ...retryRes, usageTokens: usageReported ? totalTokens : null };
+      gated = enforceGovernanceAndTruthGate(emp, objective, retryRes.text, verifiedMath, opts);
+    }
+  }
+
   const usedModel = llmRes?.model || null;
   const status = hasAnalysis ? 'completed' : 'blocked';
   const mode = unmet.length ? 'blocked_dependency'
     : hasAnalysis ? `live_${usedModel.replace(/[^a-z0-9]/gi, '_')}`
     : !env?.GEMINI_API_KEY ? 'missing_gemini_key'
     : llmRes?.partial ? 'incomplete_provider_response' : 'gemini_provider_unavailable';
-  const summaryAr = hasAnalysis ? llmRes.text
+  const summaryAr = hasAnalysis ? gated.text
     : unmet.length ? 'المهمة مستنية مهمة سابقة ما اكتملتش.'
     : 'المحاولة اتسجلت، لكن مزود الذكاء الاصطناعي ما رجعش بتحليل مكتمل.';
   const taskId = uid('TSK');
-  const usageTokens = llmRes?.usageTokens ?? null;
+  const usageTokens = usageReported ? totalTokens : (llmRes?.usageTokens ?? null);
   const outputObj = {
-    employee: `${emp.name_ar} (${emp.role})`, summary_ar: summaryAr, mode, model: usedModel,
+    employee: `${emp.name_ar} (${emp.role})`,
+    summary_ar: summaryAr,
+    mode,
+    model: usedModel,
     execution_scope: hasAnalysis ? 'analysis_only' : 'attempt_only',
-    usage_tokens_reported: usageTokens, unmet_dependency_task_ids: unmet,
+    usage_tokens_reported: usageTokens,
+    unmet_dependency_task_ids: unmet,
+    handoff_from_task_ids: completedPredecessors.map((p) => p.id),
+    model_attempts: attempts,
+    ...gated.governance,
   };
   const place = db ? 'Cloudflare D1' : 'non-durable memory';
   const evidence = hasAnalysis
@@ -1777,10 +1864,29 @@ export async function onRequest(context) {
     }
 
     if (path === 'integrations/status' && method === 'GET') {
+      let inboundHealth = [];
+      let draftReceipts = [];
+      if (db) {
+        inboundHealth = (await db.prepare('SELECT channel, signed_receipt_count, last_received_at FROM p2tech_inbound_only_health').all().catch(() => ({ results: [] }))).results || [];
+        draftReceipts = (await db.prepare('SELECT run, kind, asset_id, post_id, phase FROM p2tech_draft_tests ORDER BY rowid DESC LIMIT 10').all().catch(() => ({ results: [] }))).results || [];
+      }
       return jsonRes({
         checked_at: nowCairo(),
         d1_connected: Boolean(db),
-        meta_graph_api: { api_version: 'v22.0', page_id: env?.META_PAGE_ID || '146942974167044', configured: Boolean(env?.META_PAGE_ACCESS_TOKEN), status: env?.META_PAGE_ACCESS_TOKEN ? 'authorized_ready' : 'requires_meta_page_access_token' },
+        meta_graph_api: { api_version: 'v22.0', page_id: env?.META_PAGE_ID || LEGACY_POWER2TECH_PAGE_ID, legacy_page: true, configured: Boolean(env?.META_PAGE_ACCESS_TOKEN), status: env?.META_PAGE_ACCESS_TOKEN ? 'legacy_page_separate_do_not_reuse_for_p2tech' : 'requires_meta_page_access_token' },
+        p2tech_new_channels: {
+          page_id: NEW_P2TECH_PAGE_ID,
+          meta_app_id: NEW_P2TECH_APP_ID,
+          facebook_coexist_webhook_enabled: env?.P2TECH_NEXT_FB_WEBHOOK_ENABLED === 'true',
+          facebook_draft_lane_configured: Boolean(env?.P2TECH_DRAFT_MODE === 'test' && env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN && env?.P2TECH_DRAFT_TEST_KEY && env?.P2TECH_DRAFT_TEST_RUN_ID),
+          messenger_test_inbox_configured: Boolean(env?.P2TECH_MESSENGER_TEST_MODE === 'test' && env?.P2TECH_MESSENGER_TEST_PSID && env?.P2TECH_MESSENGER_TEST_OPERATOR_KEY && env?.P2TECH_MESSENGER_TEST_APPROVAL_KEY && env?.P2TECH_MESSENGER_TEST_ACCESS_TOKEN),
+          instagram_draft_lane_configured: Boolean(env?.P2TECH_DRAFT_MODE === 'test' && env?.P2TECH_IG_PROFESSIONAL_ID && env?.P2TECH_IG_DRAFT_ACCESS_TOKEN),
+          whatsapp_coexist_webhook_enabled: env?.P2TECH_NEXT_WA_WEBHOOK_ENABLED === 'true',
+          founder_workroom_telegram_configured: Boolean(env?.PTT_WORKROOM_ENABLED === 'true' && env?.PTT_WORKROOM_WEBHOOK_SECRET && env?.PTT_WORKROOM_FOUNDER_CHAT_ID),
+          employee_rbac_portal_configured: Boolean(env?.P2TECH_EMPLOYEE_PORTAL_MODE === 'roster' && env?.P2TECH_EMPLOYEE_KEY_HASHES),
+          inbound_signed_receipts: inboundHealth,
+          draft_test_receipts: draftReceipts,
+        },
         whatsapp_cloud_api: { api_version: 'v22.0', configured: Boolean(env?.WHATSAPP_CLOUD_ACCESS_TOKEN && env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID), webhook_endpoint: '/api/webhooks/whatsapp', status: (env?.WHATSAPP_CLOUD_ACCESS_TOKEN && env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) ? 'authorized_ready' : 'webhook_ready_requires_outbound_token' },
         telegram_founder_bot: { configured: Boolean(env?.TELEGRAM_BOT_TOKEN && env?.TELEGRAM_FOUNDER_CHAT_ID), webhook_endpoint: '/api/webhooks/telegram', status: (env?.TELEGRAM_BOT_TOKEN && env?.TELEGRAM_FOUNDER_CHAT_ID) ? 'authorized_ready' : 'webhook_ready_requires_bot_token' },
         gemini_voice_and_ai: { configured: Boolean(env?.GEMINI_API_KEY), live_model: 'gemini-3.8-live', tts_model: 'gemini-3.8-flash-tts', free_tier_tts_daily_limit: 10 },
@@ -1824,7 +1930,11 @@ export async function onRequest(context) {
       const body = await request.json();
       const obj = String(body.objective || '');
       if (hasInjection(obj)) return jsonRes({ detail: 'Reem (EMP-029) blocked prompt injection.' }, 403);
-      const t = await createAndRunTask(env, body.assigned_employee_id || 'EMP-001', obj, body.requester_employee_id || 'FOUNDER', body.dependency_task_ids || []);
+      const assigned = body.assigned_employee_id || 'EMP-001';
+      if (!(await getEmployeesMerged(env)).some(employee => employee.id === assigned)) {
+        return jsonRes({ detail: 'Unknown employee.' }, 404);
+      }
+      const t = await createAndRunTask(env, assigned, obj, body.requester_employee_id || 'FOUNDER', body.dependency_task_ids || []);
       return jsonRes(t);
     }
 
