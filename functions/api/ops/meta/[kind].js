@@ -51,8 +51,9 @@ async function verify(kind, id, token) {
     return result.id === id && result.is_published === false;
   }
   const result = await graph('/' + id + '?fields=id,status', token);
+  const proc = result.status?.processing_phase?.status;
   return result.id === id && result.status?.publishing_phase?.publish_status === 'draft' &&
-    result.status?.processing_phase?.status === 'completed';
+    (proc === 'complete' || proc === 'completed');
 }
 
 export async function onRequest({ request, env, params }) {

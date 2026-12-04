@@ -265,7 +265,7 @@ export async function verifyP2TechPageIdentity(token) {
 /**
  * Sends a verified Messenger reply from P2Tech Page 1476777775520022 ONLY.
  */
-async function sendP2TechMessengerReply(token, recipientPsid, text) {
+export async function sendP2TechMessengerReply(token, recipientPsid, text) {
   const idCheck = await verifyP2TechPageIdentity(token);
   if (!idCheck.ok) return { sent: false, status: `blocked_${idCheck.reason}` };
   try {
