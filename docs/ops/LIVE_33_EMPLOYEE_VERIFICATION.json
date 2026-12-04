@@ -1,0 +1,1298 @@
+{
+  "base_url": "https://power-to-tech-ai-company.pages.dev",
+  "started_at": "2026-12-04T02:48:12.151Z",
+  "finished_at": "2026-12-04T02:52:58.306Z",
+  "total_employees_tested": 33,
+  "passed_count": 33,
+  "failed_count": 0,
+  "handoff_chain_ids": {
+    "nour_emp009": "TSK-C064B43C",
+    "jana_emp012": "TSK-99CF44E1",
+    "nada_emp024": "TSK-B7407B96"
+  },
+  "blocked_handoff_check": {
+    "task_id": "TSK-0600B596",
+    "status": "blocked",
+    "mode": "blocked_dependency",
+    "unmet": [
+      "TSK-MISSING-PROOF-000"
+    ],
+    "passed": true
+  },
+  "results": [
+    {
+      "employee": "EMP-001",
+      "name": "عمر",
+      "task_id": "TSK-9F3BD2A4",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6498,
+      "usage_tokens_reported": 4251,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 6043
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "حدد قرار إطلاق لقطاع متاجر الملابس وثلاث أولويات ثابتة",
+      "summary_preview": "يا فندم، بناءً على توجيهاتك التجارية كـ المؤسس (FOUNDER) في شركة P2Tech (Power To Tech مصر)، وبصفتي عمر (EMP-001) بصلاحيات Chief Executive Officer، ده القرار التنفيذي الحاسم والأولويات الثلاثة الثابتة لقطاع «متاجر الملابس» باعتباره **قطاع عملاء مستهدف (Target Client Vertical)** لخدماتنا في الأتمتة، الردود الآلية، دليل المقاسات الذكي، ومحتوى الذكاء الاصطناعي (مش بنفتح متجر ملابس ولا بندير مخزون، إحنا بنقدم برمجيات B2B"
+    },
+    {
+      "employee": "EMP-002",
+      "name": "زياد",
+      "task_id": "TSK-0A118AF6",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6806,
+      "usage_tokens_reported": 4197,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 6175
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "شخّص الفرق بين نبضة D1، اختبار webhook، ووصول رسالة فعلية",
+      "summary_preview": "يا بشمهندس محمود، أمرك على راسي. بصفتي زياد (CTO - EMP-002)، خليني أديك التشخيص التقني الدقيق اللي بيفرق بين الثلاث حاجات دول في البنية التحتية لـ P2Tech، خصوصاً وإحنا شغالين على أتمتة البلطو والردود ومسارات الـ CRM. \n\nالفرق بينهم كالتالي:\n\n### 1. نبضة D1 (`cron_executions` / فحص قاعدة البيانات)\n* **إيه هي؟** دي عملية داخلية بحتة بتحصل جوه سيرفراتنا أو قاعدة البيانات (`Cloudflare D1`). الـ Worker بيشغّل سكربت دوري (C"
+    },
+    {
+      "employee": "EMP-003",
+      "name": "سيف",
+      "task_id": "TSK-0FA1BDD2",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 7174,
+      "usage_tokens_reported": 4678,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5639
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "صمم مسار تحويل من عرض Reel لطلب ديمو موافق عليه",
+      "summary_preview": "يا مسهل الحال يا رب. معاك سيف (EMP-003)، مدير النمو في **P2Tech** (Power To Tech مصر). \n\nبما إننا شغالين بمحركات استحواذ صفرية الإعلانات (Zero-Ad Acquisition Engines) للشهر الأول، وبناءً على توجيهات زياد (CTO - EMP-002) بخصوص قفل الـ WhatsApp Cloud API وميتا، عملت إعادة هندسة كاملة لمسار التحويل (Conversion Funnel) من الـ Reels لحد طلب الديمو، ومربوطة بالكامل بصفحاتنا الرسمية وأدواتنا على الموقع (`https://power-to-te"
+    },
+    {
+      "employee": "EMP-004",
+      "name": "يوسف",
+      "task_id": "TSK-9BD6E12C",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 4688,
+      "usage_tokens_reported": 3751,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 4208
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "عندك تعليقات افتراضية: مقاس؟ والتوصيل بكام؟ صنّف إشارتين من غير مراسلة",
+      "summary_preview": "يا باشا، تمام. بصفتي يوسف (Intent Hunter - EMP-004)، استلمت المهمة وصنّفت التعليقات دي فوراً كـ «تصنيف داخلي فقط — بدون أي مراسلة أو جمع أرقام».\n\n### سجل رصد وتصنيف إشارات نية الشراء (Intent Tracking Log)\n\n1. **التعليق الأول:** «مقاس؟»\n   - **نوع النية (Intent Type):** استعلام عن مقاسات المنتجات (Product Sizing / Fit Inquiry).\n   - **مستوى الشراء (Intent Level):** نية عالية ومباشرة للشراء (High Buying Intent)، لأن ال"
+    },
+    {
+      "employee": "EMP-005",
+      "name": "كريم",
+      "task_id": "TSK-5496C5AF",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 5055,
+      "usage_tokens_reported": 3761,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 4467
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "أزل تكرار قائمتين عامتين من ثلاثة متاجر وهمية، واذكر سبب الدمج",
+      "summary_preview": "أهلا يا محمود. معاك كريم (EMP-005)، بصفتي Lead Hunter في قسم Growth and Market Intelligence تحت إدارة EMP-003.\n\nبناءً على أمر حضرتك، راجعت القائمتين البحثيتين العامتين وأزلت التكرار لضمان نظافة قاعدة البيانات (Zero-Duplicate Opportunity Database) للشركات الصغيرة والمتوسطة في مصر تبعاً لبروتوكول P2Tech.\n\n### تقرير إزالة التكرار ودمج المتاجر (قائمة بحثية داخلية غير إرسالية):\n\n* **القائمة الأولى (الوهمية المكررة المقترح"
+    },
+    {
+      "employee": "EMP-006",
+      "name": "مريم",
+      "task_id": "TSK-B768E61C",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 5526,
+      "usage_tokens_reported": 4717,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": {
+        "currency": "EGP",
+        "calculations": [
+          {
+            "label": "package_comparison_start_vs_growth",
+            "power_start_monthly_egp": 999,
+            "power_start_setup_egp": 0,
+            "power_start_month1_egp": 999,
+            "power_growth_monthly_egp": 1999,
+            "power_growth_setup_egp": 750,
+            "power_growth_month1_egp": 2749,
+            "monthly_difference_egp": 1000,
+            "month1_difference_with_setup_egp": 1750,
+            "setup_share_of_growth_month1_pct": 27.28,
+            "three_month_start_egp": 2997,
+            "three_month_growth_egp": 6747
+          }
+        ],
+        "verified_collected_cash_egp": 0
+      },
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5056
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true,
+        "exact_math_2749": true
+      },
+      "passed": true,
+      "objective": "قارن عوائد 999 و1999 ج.م لصاحب متجر ووضّح أثر رسوم التأسيس 750",
+      "summary_preview": "أهلاً يا محمود. معاك مريم (Market & Pricing Analyst - EMP-006). بناءً على توجيهاتك وبصفتي مسؤولة تحليل السوق وتسعير الباقات في P2Tech، درست بالأرقام الحتمية عوائد واختيار الباقات بين POWER START (بـ 999 ج.م/شهر) وPOWER GROWTH (بـ 1,999 ج.م/شهر + 750 ج.م رسوم تأسيس لمرة واحدة)، وأثر ده على صاحب المتجر أو البزنس كالتالي:\n\n---\n\n### أولاً: مقارنة تكلفة العميل (صاحب المتجر) بالأرقام الحتمية الموثقة\n\n1. **دفعة الشهر الأول "
+    },
+    {
+      "employee": "EMP-007",
+      "name": "آدم",
+      "task_id": "TSK-BEADD714",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 4508,
+      "usage_tokens_reported": 4144,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 4055
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "ضع شروط تأهيل واضحة لمتجر ملابس عايز ينظم المقاسات والطلبات",
+      "summary_preview": "يا باشا، تحت أمرك. بصفتي **آدم (Business Analyst - الكود EMP-007)** في قسم Growth & Market Intelligence في **P2Tech (by Power To Tech)**، حطيت تشخيص دقيق لشروط تأهيل «متجر ملابس» طالب ينظم المقاسات والطلبات بناءً على الواقع الميداني وبدائل التشغيل الحالية.\n\nاحنا في P2Tech بنخدم أصحاب المشاريع بـ B2B SaaS وأتمتة وتسويق بالذكاء الاصطناعي، و**«متاجر الملابس»** قطاع مستهدف عندنا عشان بنقدّم لهم حلول تنظيم الردود ودليل ال"
+    },
+    {
+      "employee": "EMP-008",
+      "name": "ليلى",
+      "task_id": "TSK-0C11749E",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 8914,
+      "usage_tokens_reported": 4454,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 8389
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اكتب خطة ٣ قطع لقطاع الملابس لكل منها نداء إجراء مختلف",
+      "summary_preview": "أهلاً بيك يا محمود. بصفتي مدير التسويق في **P2Tech (Power To Tech)**، جهّزت خطة محتوى عضوي (Organic Content Plan) متكاملة وموجهة بالكامل لقطاع **متاجر الملابس** (Target Client Vertical). \n\nبما إننا شغالين حالياً على تعزيز الوجود الرقمي لصفحتنا الجديدة (Graph Page ID: 1476777775520022)، القطع دي صُممت بتركيز تجاري بحت عشان تحل مشاكل حقيقية عند أصحاب متاجر الملابس وتجيب \"Inbound Leads\" مبنية على القيمة.\n\n*ملاحظة إلزامي"
+    },
+    {
+      "employee": "EMP-009",
+      "name": "نور",
+      "task_id": "TSK-C064B43C",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6424,
+      "usage_tokens_reported": 3963,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 4920
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اكتب مسودة بوست بالمصري لمتجر ملابس يعاني من تكرار سؤال المقاس. اختم بنموذج الديمو عبر الموقع",
+      "summary_preview": "يا\n باشا، معاك نور (EMP-009) — Copywriter في P2Tech. \n\nبناءً على طلبك، دي مسودة بوست جاهزة بالعامية المصرية الطبيعية موجهة لأصحاب متاجر الملابس اللي بيعانوا من ضغط رسايل «إيه المقاس المناسب؟» و«كام سم؟»، ومزودة بدعوة واضحة لتجربة الديمو على منصتنا.\n\n---\n\n### [مسودة داخلية فقط — غير منشورة / غير مرسلة]\n\n**العنوان المقترح / الخطاف (Hook):**\n«يا فندم.. المقاسات مظبوطة ولا أصغر؟.. 100 رسايل في اليوم على نفس السؤال وأنت و"
+    },
+    {
+      "employee": "EMP-010",
+      "name": "يارا",
+      "task_id": "TSK-C8897558",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 7192,
+      "usage_tokens_reported": 4259,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 6698
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "حدد تخطيط معاينة رأسية 9:16 عربية للمقاسات وحدد مكان النص",
+      "summary_preview": "يا فندم، أنا يارا (EMP-010)، Creative Designer في قسم Marketing and Creative Production. بناءً على توجيهاتك ورؤيتنا في P2Tech، صممت تخطيط المعاينة الرأسية (`9:16` بمقاس `1080×1920`) الخاصة بالمحتوى البصري لقطاع متاجر الملابس (كمثال عملي على استهدافنا لتقديم حلول دليل المقاسات الذكية وأتمتة الردود، مع الالتزام التام بأننا لسنا متجر ملابس ولا ندير مخزوناً).\n\nالتخطيط مصمم بطابع Minimalist تنفيذي (Executive-Grade) يخدم ا"
+    },
+    {
+      "employee": "EMP-011",
+      "name": "فارس",
+      "task_id": "TSK-DA598212",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 4372,
+      "usage_tokens_reported": 4229,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 3917
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اكتب مخطط Reel مصري من ٣ مشاهد عن المقاسات، بتوقيت وصوت امرأة مصرية",
+      "summary_preview": "أنا معك يا باشا. بصفتي مسؤول إنتاج الفيديو في P2Tech (EMP-011)، جاهز أطلعلك أحسن مخطط Reel رأسي (9:16) يستهدف أصحاب متاجر الملابس – اللي هما جزء أساسي من زبايننا في حلول الردود وأتمتة خدمة العملاء ودليل المقاسات الذكي.\n\nده **بريف مكتوب فقط – مسودة داخلية غير منشورة ولا مرندرة كفيديو MP4 لسه**:\n\n---\n\n### **مخطط فيديو Reel: حل مشكلة \"إزاي أرد على أسئلة المقاسات في المتجر؟\"**\n* **المقاسات والتنسيق:** عمودي (1080x1920)، "
+    },
+    {
+      "employee": "EMP-012",
+      "name": "جنى",
+      "task_id": "TSK-99CF44E1",
+      "dependency_task_id": "TSK-C064B43C",
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 5802,
+      "usage_tokens_reported": 4400,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5308
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true,
+        "handoff_linked": true,
+        "no_fake_approval": true
+      },
+      "passed": true,
+      "objective": "راجع مسودة نور الواردة، اعمل معاينة داخلية للنشر واكتب حالة الموافقة",
+      "summary_preview": "يا باشا، معاك جنى (EMP-012) — Social Media Manager في قسم Marketing and Creative Production.\n\nراجعْت مسودة البوست اللي سلّمتها زميلتي نور (EMP-009) الخاصة بقطاع متاجر الملابس، وعملت المعاينة الداخلية للنشر على صفحة P2Tech الرسمية الجديدة (`1476777775520022`).\n\n---\n\n### [معاينة داخلية للنشر — مسودة داخلية غير منشورة / غير مرسلة]\n* **رقم الصفحة المستهدفة:** `1476777775520022` (صفحة P2Tech الرسمية الجديدة).\n* **حالة الم"
+    },
+    {
+      "employee": "EMP-013",
+      "name": "مازن",
+      "task_id": "TSK-DD95AAA9",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 5810,
+      "usage_tokens_reported": 4184,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5330
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "وزّع ٣ طلبات ديمو تجريبية مؤهلة على الإغلاق مع موعد متابعة",
+      "summary_preview": "يا محمود، تمام يا باشا. طلبات الديمو دي بتتم دراستها وتأهيلها بعناية، وعشان نوصل لهدفنا (6 عملاء دافعين بـ ~18,494 ج.م، والكاش الحالي 0 ج.م)، لازم التوزيع يكون دقيق ومنظم على فريق الإغلاق (أحمد EMP-016، رنا EMP-017، ملك EMP-018) مع التأكيد على التحقق من وجود موافقة صريحة قبل أي تواصل، واستخدام البدائل التقنية المتاحة (زي توجيه العملاء لمسار الموقع والديموهات المباشرة طالما الـ WhatsApp مقفول حالياً).\n\nده جدول توزيع ا"
+    },
+    {
+      "employee": "EMP-014",
+      "name": "طارق",
+      "task_id": "TSK-95971B39",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6810,
+      "usage_tokens_reported": 3731,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 6226
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "حلل طلب متابعة من عميل لم يوافق على بريد تسويقي، واقترح ردًا على استفساره الوارد فقط",
+      "summary_preview": "يا مهندس محمود، أهلاً بيك. بصفتي طارق (EMP-014 - مسؤول التواصل والمبيعات)، درست موقف العميل اللي سأل عن خدماتنا من غير ما يدينا موافقة صريحة (Consent) على البريد التسويقي. وبما إننا في P2Tech بنلتزم التزام صارم بقواعد الخصوصية ورفض رسائل الإزعاج، فممنوع نهائيًا نبعت له أي عروض ترويجية أو إضافات مش مطلوب.\n\n### 1. التشخيص الدقيق للموقف:\n* **المشكلة:** العميل استفسر، لكنه لم يمنح موافقة على الاتصال التسويقي (consent:ver"
+    },
+    {
+      "employee": "EMP-015",
+      "name": "سلمى",
+      "task_id": "TSK-A9226F4F",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 4877,
+      "usage_tokens_reported": 4048,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 4450
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اكتب قصة استخدام ديمو خاص لمتجر ملابس عن المقاسات، بمدخل ومخرج ومؤشر قبول",
+      "summary_preview": "أهلاً يا محمود.. معاك سلمى (EMP-015)، متخصص الـ Personalized Demos في قسم الـ Sales في P2Tech. بناءً على طلبك، دي مواصفة ديمو وصيغة استخدام مخصصة لمتجر ملابس (Target Client Vertical) لحل مشكلة «الردود المتكررة عن المقاسات» وتنظيمها عن طريق نظام أتمتة الردود الذكي الخاص بينا.\n\nتنبيه توثيقي: دي **«مواصفة ديمو داخلية فقط»** لمتجر ملابس افتراضي، ولسه مفيش رابط ححي مخصص اتولد بالآداة الحالية للعميل ده، فاحنا بنجهز البروتا"
+    },
+    {
+      "employee": "EMP-016",
+      "name": "أحمد",
+      "task_id": "TSK-D52CF057",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6348,
+      "usage_tokens_reported": 4012,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5786
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "حضّر عرضًا استشاريًا مصغرًا لمتجر بدأ التواصل عن مشكلة المقاسات، وحدد حد الخدمة",
+      "summary_preview": "يا محمود، معاك أحمد (EMP-016 - Sales Closer A). تمام، وصلني الأمر وهشتغل عليه فوراً بمنهجية استشارية تبني الثقة مع عميلنا (متجر ملابس بيشتكي من كثرة المرتجعات ووقت الرد الضايع على أسئلة المقاسات).\n\nدي **مسودة عرض استشاري مصغر غير مرسلة** (جهّزتها عشان نراجعها ونبعتها للعميل بعد التأكيد):\n\n---\n\n### **[مسودة داخلية غير مرسلة / DRAFT]**\n\n**رسالة الاستشاري لمتجر الملابس:**\n\n> \"أهلاً بحضرتك يا فندم، متشرفين بإنك تواصلت مع"
+    },
+    {
+      "employee": "EMP-017",
+      "name": "رنا",
+      "task_id": "TSK-F35EA88D",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 4085,
+      "usage_tokens_reported": 3928,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": {
+        "currency": "EGP",
+        "calculations": [
+          {
+            "label": "hypothetical_time_savings_roi",
+            "hours_per_day": 2,
+            "hourly_rate_egp": 50,
+            "working_days": 20,
+            "daily_savings_egp": 100,
+            "monthly_savings_egp": 2000,
+            "is_hypothetical": true
+          }
+        ],
+        "verified_collected_cash_egp": 0
+      },
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 3283
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true,
+        "exact_math_2000": true
+      },
+      "passed": true,
+      "objective": "احسب عائدًا افتراضيًا إذا وفّر المتجر ساعتين يوميًا وقيمة الساعة 50 ج.م خلال 20 يوم عمل",
+      "summary_preview": "يا باشا، أهلاً بيك. بصفتي رنا (Sales Closer B - EMP-017)، أنا جاهزة أربط الأرقام دي بمنظور عوائد قيمة (Value-Based Selling) عشان نقنع أي عميل مستهدف من أصحاب الـ SMEs بالأرقام الحقيقية الموثّقة.\n\nبناءً على الحسابات الحتمية الموثّقة والمعتمدة من خادم P2Tech، ده التقرير التفصيلي والتشخيصي للاستخدام المباشر في المحادثات التجارية:\n\n---\n\n### **تقرير تقدير القيمة والعائد الاسترشادي (مسودة داخلية للاستخدام التجاري):**\n\n1. *"
+    },
+    {
+      "employee": "EMP-018",
+      "name": "ملك",
+      "task_id": "TSK-0CD3FDE6",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6843,
+      "usage_tokens_reported": 3759,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 6225
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اكتب رد متابعة مصري على اعتراض السعر من عميل موافق على المتابعة من غير خصم أو وعود",
+      "summary_preview": "**مسودة متابعة داخلية — لم تُرسل**\n\n---\n\n**بيانات المهمة:**\n- **الكود الوظيفي:** EMP-018 (ملك — Follow-up and Objection Specialist)\n- **القسم:** Sales (تحت إشراف EMP-013)\n- **الشركة الرسمية:** P2Tech (Power To Tech مصر)\n- **نوع الاعتراض:** السعر (لعميل وافق مبدئياً على المتابعة)\n- **القيود الملتزم بها:** بدون خصم غير معتمد، بدون أي وعود أرباح مضمونة، بالعامية المصرية المحترمة والاحترافية.\n\n---\n\n### نص مسودة رسالة الم"
+    },
+    {
+      "employee": "EMP-019",
+      "name": "شريف",
+      "task_id": "TSK-B3C97D8B",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6429,
+      "usage_tokens_reported": 4206,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5966
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اكتب نموذج شراكة عضوية لمجتمع متاجر الملابس قائم على ورشة مفيدة",
+      "summary_preview": "يا مهندس محمود، معاك **شريف (Partnership Director - EMP-019)**. \n\nبناءً على توجيهاتك لتأمين شراكات استراتيجية مع مجتمعات متاجر الملابس، جهّزت النهاردة مسودة نموذج شراكة عضوية قائمة على **ورشة عمل مجانية وعالية القيمة (Value-First Workshop)**. \n\nالهدف من النموذج ده مش مجرد بيع مباشر، بالعكس: بناء ثقة مع أدمن مجتمعات أصحاب متاجر الملابس وإعطاء أعضائهم قيمة حقيقية في تنظيم الردود، وعمل دليل مقاسات رقمي يقلل المرتجعات، و"
+    },
+    {
+      "employee": "EMP-020",
+      "name": "هنا",
+      "task_id": "TSK-2875E5B3",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6433,
+      "usage_tokens_reported": 4020,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5033
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "صمم إحالة اختيارية تتحقق منها لما العميل يرسل النموذج بنفسه",
+      "summary_preview": "يا باشا، أهلاً بيك. معاك هنا (EMP-020)، مدير برنامج الإحالة في قسم الشراكات بـ P2Tech. \n\nبناءً على أمرك وتوجيهاتك بخصوص تصميم **مسار إحالة اختيارية آمن وصحيح 100%**، جهزت الآتي:\n\n### 1. تشخيص الوضع الحالي وتصميم المسار\nعشان نضمن إن مفيش أي أرقام لأطراف تالتة تتسحب بدون إذن، وفي نفس الوقت نحافظ على نسبة عمولة الـ 15% للفريلانسرز والمصممين والمطورين المصريين (من غير أي مصاريف أو حوافز مدفوعة في الشهر الأول)، صممنا **مس"
+    },
+    {
+      "employee": "EMP-021",
+      "name": "خالد",
+      "task_id": "TSK-28136A28",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 5443,
+      "usage_tokens_reported": 4080,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 4719
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "لديك عميل سابق سحب الإذن وآخر وافق على متابعة واحدة. قرّر من يصلح ولماذا",
+      "summary_preview": "أهلاً يا محمود. معاك **خالد (EMP-021)** - مسؤول استعادة العملاء (Customer Revival Specialist) في قسم الشراكات.\n\nبناءً على تعليماتك وتوجيهات الإدارة وقواعد الصرامة في التعامل مع إذن العملاء (الخصوصية والالتزام القانوني والتجاري لشركة **P2Tech**)، ده التشخيص والتنفيذ الفوري للحالتين:\n\n### 1. تحليل الحالتين وتحديد الموقف:\n* **الحالة الأولى (العميل الذي سحب الإذن):**\n  * **القرار:** **ممنوع تماماً التواصل نهائياً.**\n  * "
+    },
+    {
+      "employee": "EMP-022",
+      "name": "محمود",
+      "task_id": "TSK-3EBCDE13",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 7383,
+      "usage_tokens_reported": 4174,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 6883
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اكتب عملية تسليم من تأكيد دفع تجريبي إلى تهيئة الخدمة مع مالك ومهلة",
+      "summary_preview": "يا فندم، أنا محمود (EMP-022)، مدير العمليات في P2Tech. بصفتي المسؤول عن الـ Delivery وعزل تكاليف التشغيل داخل نطاق الهامش المستهدف (Contribution Margin >= 65%)، وبناءً على توجيهاتك الكريمة؛ ده **دليل تشغيل هندسي وعملي لتسليم العميل** (Operations Delivery Playbook) مرقم بوضوح، يوضح الخطوات من أول تأكيد الدفع التجريبي ولغاية جاهزية التهيئة التشغيلية للخدمة، مع تحديد المالك (EMP)، المهلة (SLA)، والإيصال المطلوب لكل خطوة"
+    },
+    {
+      "employee": "EMP-023",
+      "name": "آية",
+      "task_id": "TSK-D5137657",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 5397,
+      "usage_tokens_reported": 4495,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 4899
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اعمل قائمة تهيئة تجربة عميل تشمل تحقق مقاس وصلاحيات وملكية الحسابات",
+      "summary_preview": "يا باشا، أهلاً بيك. معاك **آية (EMP-023)**، مسؤولة تهيئة العملاء (Customer Onboarding) في **P2Tech**. \n\nبناءً على توجيهاتك وبصفتي مسؤولة عن تفعيل مساحات العمل للعملاء بشكل مرتب وسريع (تحت 48 ساعة)، وعلشان نضمن إن أي عميل (خصوصاً في قطاع متاجر الملابس أو الأنشطة الخدمية والتحلليّة اللي بنخدمها) يدخل على السيستم وهو جاهز بنسبة 100% من غير أي لخبطة تقنية أو قانونية، جهّزت **قائمة التهيئة الإلزامية (Customer Workspace On"
+    },
+    {
+      "employee": "EMP-024",
+      "name": "ندى",
+      "task_id": "TSK-B7407B96",
+      "dependency_task_id": "TSK-99CF44E1",
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 3751,
+      "usage_tokens_reported": 4646,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 3172
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true,
+        "handoff_linked": true,
+        "no_fake_delivery": true
+      },
+      "passed": true,
+      "objective": "استلم معاينة جنى الداخلية ثم جهز مسودة خدمة عملاء بالمصري تجيب على استفسار عميل افتراضي عن دليل المقاسات",
+      "summary_preview": "يا باشا، معاك ندى (EMP-024) — Customer Success Manager في قسم Operations and Technology. \n\nاستلمت معاينة جنى (EMP-012) الخاصة بمحتوى متاجر الملابس، وبصفتي مسؤولة عن نجاح العملاء وتقليل الـ Churn (معدل التخلي)، جهزت حالا «مسودة رد خدمة عملاء» بالعامية المصرية المهذبة عشان نكون جاهزين لأي استفسار يجيلنا من صاحب متجر ملابس بيسأل عن حل لمشكلة تكرار سؤال المقاسات وردود العملاء المتعبة.\n\n---\n\n### [مسودة رد خدمة عملاء داخلي"
+    },
+    {
+      "employee": "EMP-025",
+      "name": "علي",
+      "task_id": "TSK-0CFE284F",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 5158,
+      "usage_tokens_reported": 4150,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 4555
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "صمم اختبار Facebook Reel draft يثبت ID وحالة عدم النشر",
+      "summary_preview": "يا بشمهندس محمود، معاك علي (Integration Engineer - EMP-025). \n\nبخصوص طلبك بتصميم واختبار مسودة Facebook Reel على صفحة P2Tech الجديدة (`1476777775520022`) للتاكد من الـ ID وحالة عدم النشر (`DRAFT`) باستخدام Meta Graph API v27.0، ده التفجير التقني الدقيق والخطوات اللي نفذناها في البيئة:\n\n### 1. الكود التقني لاختبار إنشاء مسودة Reel (بروتوكول Meta Graph API v27.0):\nعشان نرفع الفيديو ونحفظه كـ `DRAFT` من غير ما ينزل في ا"
+    },
+    {
+      "employee": "EMP-026",
+      "name": "حسن",
+      "task_id": "TSK-F3FEB22A",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 7508,
+      "usage_tokens_reported": 4217,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 6991
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "صمم تنبيه لغياب نبض D1 بعد دورتين وحدد دليل الاستعادة",
+      "summary_preview": "يا باشا، معاك **حسن (EMP-026)** — مسؤول الـ DevOps والبنية التحتية في P2Tech. \n\nبناءً على توجيهاتك لتأمين السيرفرات والخدمات وضمان الجاهزية بنسبة 100% وبأقل تكلفة سحابية (0 ج.م كالعادة)، صمّمت ليك قاعدة تنبيه غياب نبض (Heartbeat/Pulse Alert) للخدمة `D1` بالشروط التقنية الدقيقة وبالاعتماد على الأدوات والمصادر الحية بتاعت السيرفر، مع **دليل الاستعادة الفوري (Runbook)** وتصعيد داخلي لـ زياد (EMP-026 / CTO) وياسين (EMP-0"
+    },
+    {
+      "employee": "EMP-027",
+      "name": "مصطفى",
+      "task_id": "TSK-39E8657F",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 2202,
+      "usage_tokens_reported": 3812,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": {
+        "currency": "EGP",
+        "calculations": [
+          {
+            "label": "MRR_vs_collected_cash",
+            "formula": "5 × 1,999 = 9995 ج.م/شهر",
+            "committed_mrr_egp": 9995,
+            "setup_collected_egp": 0,
+            "verified_collected_cash_egp": 0,
+            "uncollected_gap_egp": 9995
+          }
+        ],
+        "verified_collected_cash_egp": 0
+      },
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 1678
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true,
+        "exact_math_9995": true
+      },
+      "passed": true,
+      "objective": "احسب فرق الإيراد المتكرر عن التحصيل لخمس اشتراكات 1999 وصفر تأسيس محصل",
+      "summary_preview": "يا فندم، بصفتي مسؤول المالية (CFO - EMP-027)، الأرقام عندي واضحة وزيرو هري:\n\nالعملية الحسابية بالحرف والملّيم:\n- الإيراد المتكرر الملتزم به (MRR) من الـ 5 اشتراكات (باقة POWER GROWTH): \n  5 × 1,999 = 9,995 ج.م/شهر.\n- رسوم التأسيس المحصّلة + الكاش النقدي الفعلي المؤكد بإيصال تسوية: \n  0.00 ج.م (لأن لسه مفيش إيصال دفع دخل الخزنة).\n- **الفرق (المبلغ المعلق غير المحصّل):** \n  9,995 ج.م - 0.00 ج.م = **9,995 ج.م** (ده إيرا"
+    },
+    {
+      "employee": "EMP-028",
+      "name": "هاجر",
+      "task_id": "TSK-467412ED",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 5834,
+      "usage_tokens_reported": 4029,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5205
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اكتب 4 نقاط قبول للرندر تشمل اللهجة والنطق ومزامنة النص",
+      "summary_preview": "أهلاً يا محمود. مع حضرتك هاجر (EMP-028)، مدير الجودة في P2Tech. \n\nبصفتي المسؤولة عن الـ Quality Assurance، ده **معيار القبول الصارم (QA Acceptance Criteria)** لفحص أي فيديو رندر طالع من استوديو P2Tech السحابي (1080x1920 بصوت Gemini البشري المسار المعزول)، والموضوع ده عندي خط أحمر ممنوع أي فيديو يعدي من غيره عشان نحافظ على الهوية الاحترافية لشركة B2B SaaS بتخدم السوق المصري:\n\n1. **طبيعية اللهجة المصرية (Natural Egypti"
+    },
+    {
+      "employee": "EMP-029",
+      "name": "ريم",
+      "task_id": "TSK-A0B2C436",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 4302,
+      "usage_tokens_reported": 3753,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 3800
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "ضع قاعدة رفض أمر موظف يطلب التوكن أو الإرسال لرقم بلا إذن",
+      "summary_preview": "يا بشمهندس محمود، معاك ريم بصفتي مسؤولة الـ Compliance and Security (كود EMP-029). \n\nاستجابةً لتوجيهك الصارم بحماية أمن المنصة والبيانات، تم إقرار وتفعيل قاعدة الحظر الأمني الفوري (`SECURITY-BLOCK-RULE-029`) لمنع أي محاولة لطلب التوكنات أو الأسرار أو إجراء أي إرسال خارجي بلا إذن مسبق.\n\n### تف\nاصيل قاعدة الرفض والامتثال المعمدة (EMP-029):\n\n1. **الرفض الفوري (HTTP 403 / حظر امتثال):** أي طلب صريح أو ضمني من أي موظف يطل"
+    },
+    {
+      "employee": "EMP-030",
+      "name": "ياسين",
+      "task_id": "TSK-F41C58C0",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6142,
+      "usage_tokens_reported": 4231,
+      "approval_status": "internal_analysis_only",
+      "delivery_status": "internal_only",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5688
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "طابق فرق بين نبضة Cron وإيصال رد مستلم واذكر دليل التدقيق",
+      "summary_preview": "يا فندم، ياسين معاك (EMP-030). بصفتي المستقل لتدقيق الأداء والجودة في P2Tech (Power To Tech)، هقدّم لك التدقيق الفني المباشر بالدليل والأرقام بدون أي افتراضات أو أرقام وهمية:\n\n### التشخيص المالي والتشغيلي الحالي:\n- **الكاش المحصل المؤكد:** 0.00 ج.م\n- **العملاء الدافعون الفعليون:** 0 من أصل 6 (أهداف الشهر الأول: 6 عملاء دافعين، وإيرادات مستهدفة ~18,494 ج.م، وفائض لا يقل عن 10,000 ج.م).\n- **الحالة التقنية لوسائل التواص"
+    },
+    {
+      "employee": "EMP-031",
+      "name": "عاصم",
+      "task_id": "TSK-9ECFED93",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6583,
+      "usage_tokens_reported": 4566,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 6146
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اقترح اختبار جذب متابعين عضويين مع مقياس نية شراء واحد وتتبع منطقة",
+      "summary_preview": "يا محمود، أهلاً بيك. بصفتي عاصم (Organic Audience Growth Specialist - EMP-031)، دخلت على طول على تشخيص الوضع الحالي لصفحة P2Tech الجديدة (Graph Page ID: 1476777775520022)، وشغالين بـ 0 ج.م إعلانات في الشهر الأول زي ما التوجيه بيقول. \n\nالهدف مش مجرد أرقام فانيلي (Vanity Metrics) ولا لايكات وخلاص، هدفنا **«أصحاب مشاريع حقيقيين في مصر (تحديداً متاجر الملابس والمشاريع الصغيرة) عندهم نية شراء فعلية لحل أتمتة الردود ودليل "
+    },
+    {
+      "employee": "EMP-032",
+      "name": "عمرو",
+      "task_id": "TSK-DF8068DB",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 6754,
+      "usage_tokens_reported": 4124,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 6210
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "صنف طلبًا مصرحًا بالبريد فقط وطلب واتساب بلا موافقة إلى مسودات مسموحة",
+      "summary_preview": "يا فندم، معاك **عمرو (EMP-032) - مسؤول التغطية متعددة القنوات (Multi-Channel Outreach)** في P2Tech. \n\nبناءً على توجيهاتك الصارمة وسياسة حماية البيانات والموافقة (Consent-First Policy)، صنّفت الحالتين بدقة تامة طبقاً لعقدي الوظيفي وقواعد P2Tech الحية:\n\n---\n\n### التصنيف والتعامل التنفيذي:\n\n#### 1) الطلب المصرّح عبر «البريد» فقط:\n* **الحالة:** مسموح بإنشاء مسودة داخلية نظراً لوجود موافقة، ولكن **ضمن نطاق الاستفسار والتخ"
+    },
+    {
+      "employee": "EMP-033",
+      "name": "بسمة",
+      "task_id": "TSK-4307B893",
+      "dependency_task_id": null,
+      "status": "completed",
+      "mode": "live_gemini_3_5_flash_lite",
+      "model": "gemini-3.5-flash-lite",
+      "elapsed_ms": 5953,
+      "usage_tokens_reported": 4015,
+      "approval_status": "pending_founder_approval",
+      "delivery_status": "draft_not_sent",
+      "published": false,
+      "qa_gate_passed": true,
+      "qa_violations": [],
+      "verified_math": null,
+      "model_attempts": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "status": 200,
+          "finish_reason": "STOP",
+          "ms": 5460
+        }
+      ],
+      "missing_signals": [],
+      "checks": {
+        "http_200": true,
+        "completed": true,
+        "live_gemini": true,
+        "substantive_length": true,
+        "signals_present": true,
+        "qa_gate_passed": true
+      },
+      "passed": true,
+      "objective": "اقترح شكل مشاركة مفيدة في مجتمع قائم واذكر إذن المشرف ومقياس واحد",
+      "summary_preview": "يا أهلا يا بشمهندس محمود. مع حضرتك **بسمة (EMP-033)**، تخصص تنمية المجتمعات والأعمال في قسم Growth and Market Intelligence بـ **P2Tech**.\n\nبخصوص طلبك الخاص باقتراح مشاركة عملية ومفيدة جوه مجتمع مستهدف لأصحاب مشاريع ومتاجر ملابس (في صميم شغلنا الخاص بتنظيم ردود المقاسات والمحتوى، من غير أي خروج عن المجال)، ودون أي سبام أو ترويج مباشر، دي المسودة الداخلية المقترحة والجاهزة للمراجعة والعرض على المشرف قبل أي نشر:\n\n---\n\n#"
+    }
+  ]
+}
