@@ -847,8 +847,49 @@ def _graph_json(url: str, token: str, form: dict[str, str] | None = None, timeou
         return json.loads(r.read().decode("utf-8"))
 
 
+def publish_reel_via_cloudflare_bridge(mp4_path: Path, script: dict[str, Any]) -> dict[str, Any]:
+    """Publishes verified 30fps MP4 Reel to P2Tech (1476777775520022) via Cloudflare Pages secure bridge."""
+    key = os.environ.get("P2TECH_REEL_PUBLISH_KEY", "").strip()
+    if not key:
+        return {"status": "skipped_missing_cloudflare_publish_key"}
+    base_url = os.environ.get("P2TECH_CLOUD_BASE_URL", "https://power-to-tech-ai-company.pages.dev").rstrip("/")
+    caption = str(script.get("caption_ar") or script.get("title_ar") or "P2Tech")
+    title = str(script.get("title_ar") or "P2Tech Autonomous Reel")
+    slot = os.environ.get("REEL_SLOT", "auto").strip()
+    video_state = os.environ.get("P2TECH_REEL_STATE", "PUBLISHED").strip().upper()
+    mp4_bytes = mp4_path.read_bytes()
+    req = urllib.request.Request(
+        f"{base_url}/api/ops/p2tech-publish-reel",
+        data=mp4_bytes,
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "video/mp4",
+            "Content-Length": str(len(mp4_bytes)),
+            "X-Reel-Description-B64": base64.b64encode(caption.encode("utf-8")).decode("ascii"),
+            "X-Reel-Title-B64": base64.b64encode(title.encode("utf-8")).decode("ascii"),
+            "X-Reel-Slot": slot,
+            "X-Reel-State": video_state,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=110) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="ignore")
+        return {"status": f"cloudflare_bridge_http_{e.code}", "detail": body[:300]}
+    except Exception as e:
+        return {"status": "cloudflare_bridge_error", "detail": str(e)[:240]}
+
+
 def publish_video_to_facebook(mp4_path: Path, script: dict[str, Any]) -> dict[str, Any]:
-    """Native Facebook Reels API v27.0 publisher strictly pinned to P2Tech Page 1476777775520022."""
+    """Native Facebook Reels API v27.0 publisher strictly pinned to P2Tech Page 1476777775520022.
+    Prefers scoped Cloudflare Pages bridge when P2TECH_REEL_PUBLISH_KEY is configured so Meta Page tokens
+    never need to leave Cloudflare Secrets, and falls back to direct Graph API when P2TECH_PAGE_ACCESS_TOKEN matches 1476777775520022.
+    """
+    if os.environ.get("P2TECH_REEL_PUBLISH_KEY", "").strip():
+        return publish_reel_via_cloudflare_bridge(mp4_path, script)
+
     import time
     token = os.environ.get("P2TECH_PAGE_ACCESS_TOKEN", "").strip()
     if not token:
