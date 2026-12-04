@@ -574,7 +574,17 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
       'خطوات عملية لتنظيم رسائل صفحتك وتحويل المتابعين لطلبات حقيقية بـ 0 جنيه إعلانات',
     ];
     const dayNum = Number(today.slice(-2)) || 1;
-    const topic = topics[dayNum % topics.length];
+    let topic = topics[dayNum % topics.length];
+    if (db) {
+      const mtg = await db.prepare('SELECT id, decision_json FROM p2tech_executive_meetings WHERE meeting_date = ? ORDER BY created_at DESC LIMIT 1').bind(today).first().catch(() => null);
+      if (mtg?.decision_json) {
+        try {
+          const dec = JSON.parse(mtg.decision_json);
+          const pick = slotLabel.includes('19') || slotLabel.includes('evening') ? dec.evening_post_1900 : dec.noon_post_1200;
+          if (pick?.topic_ar) topic = `${pick.topic_ar} (قرار اجتماع الموظفين ${mtg.id})`;
+        } catch (_) {}
+      }
+    }
     const aiPost = await callChannelGemini(
       env,
       `أنت كاتب محتوى محترف في شركة P2Tech (Power To Tech مصر).

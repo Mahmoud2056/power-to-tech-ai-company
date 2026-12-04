@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import datetime
+import hashlib
 import html as html_lib
 import json
 import os
@@ -29,6 +30,7 @@ import shutil
 import struct
 import subprocess
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -85,6 +87,7 @@ COUNCIL_FALLBACK = {
     "scenes": [
         {
             "broll": "scene_01_owner_busy.jpg",
+            "pexels_video_query": "shop owner checking smartphone night",
             "custom_image_prompt": "Vertical 9:16 editorial commercial photograph of a young Egyptian cafe and boutique owner at night in a stylish modern Cairo shop looking stressed at glowing smartphone messages, warm tungsten cinematic lighting, shallow depth of field, 35mm film grain, zero text, no watermark",
             "camera_motion": "push_in",
             "visual_mode": "minimal_notif",
@@ -95,6 +98,7 @@ COUNCIL_FALLBACK = {
         },
         {
             "broll": "scene_03_ecommerce_studio.jpg",
+            "pexels_video_query": "clothing boutique packing order boxes",
             "custom_image_prompt": "Vertical 9:16 editorial commercial photograph of a sleek minimalist Egyptian fashion studio table with luxury clothing packages and warm dramatic shadows, modern Cairo brand aesthetic, 35mm photography, zero text, no logos",
             "camera_motion": "pan_left",
             "visual_mode": "pure_cinema",
@@ -105,6 +109,7 @@ COUNCIL_FALLBACK = {
         },
         {
             "broll": "scene_02_owner_confident.jpg",
+            "pexels_video_query": "smiling business owner smartphone cafe",
             "custom_image_prompt": "Vertical 9:16 editorial commercial photograph of a confident smiling Egyptian entrepreneur relaxing in a modern sunlit Cairo coffee roastery holding a sleek smartphone, warm golden hour cinema lighting, 35mm photography, zero text",
             "camera_motion": "pull_out",
             "visual_mode": "minimal_reply",
@@ -115,6 +120,7 @@ COUNCIL_FALLBACK = {
         },
         {
             "broll": "scene_04_architectural.jpg",
+            "pexels_video_query": "modern office city lights night",
             "custom_image_prompt": "",
             "camera_motion": "push_in",
             "visual_mode": "luxury_outro",
@@ -139,7 +145,7 @@ def _extract_json_object(raw: str) -> dict[str, Any]:
     return json.loads(txt)
 
 
-def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str, Any]:
+def run_autonomous_creative_director(topic: str, voice_gender: str, visual_direction: str = "") -> dict[str, Any]:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         return dict(COUNCIL_FALLBACK, script_source="creative_director_curated")
@@ -151,16 +157,17 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
         if "morning" in slot or "09" in slot
         else "ريل المساء (18:00 القاهرة): ركّز على خسارة عملاء بالليل بعد 10 مساءً وإزاي مساعد P2Tech الذكي بيرد بالعامية المصرية 24 ساعة ويدعو لتجربة الأدوات المجانية أو طلب ديمو."
     )
+    visual_dir_hint = f"\nالتوجيه البصري المعتمد من يارا وفارس في اجتماع الموظفين اليوم: {visual_direction}" if visual_direction else ""
     prompt = f"""أنت مجلس الإنتاج السينمائي الإبداعي المستقل في P2Tech (by Power To Tech) مصر — بتفويض تنفيذي كامل من عمر (CEO EMP-001):
 - مريم (EMP-006) وعاصم (EMP-031): خبراء السوق المصري والنمو العضوي لمتاجر الملابس والمشاريع.
 - ليلى (EMP-008): المديرة الإبداعية لأسلوب 2028 السينمائي العالمي النظيف (بمستوى إعلانات Apple وStripe).
 - نور (EMP-009): كاتبة سكريبتات بالعامية المصرية الطبيعية جداً (ممنوع الفصحى المملة أو الأرقام الوهمية).
-- يارا (EMP-010): مديرة فنية حرة تصمّم برومبتات تصوير فوتوغرافي تجاري 9:16 لموديل Nano Banana (بدون أي نص داخل الصورة).
+- يارا (EMP-010): المديرة الفنية المسؤولة عن اختيار لقطات الفيديو الحقيقية المتحركة 4K من Pexels لكل مشهد عبر pexels_video_query (3 إلى 5 كلمات إنجليزية بصرية دقيقة ومختلفة لكل مشهد!) + برومبت Nano Banana الاحتياطي.
 - فارس (EMP-011): مخرج الفيديو والصوت الذي يختار صوت Gemini البشري، درجة الألوان، حركة الكاميرا، والانتقالات.
 - هاجر (EMP-028) وريم (EMP-029) وعمر (EMP-001): بوابة الجودة والامتثال والاعتماد التنفيذي التلقائي قبل النشر على صفحة P2Tech (1476777775520022).
 
 توقيت ونوع الريل اليوم: {slot_angle}
-الموضوع المطلوب: {topic or slot_angle}
+الموضوع المطلوب: {topic or slot_angle}{visual_dir_hint}
 
 عندكم حرية إبداعية كاملة في اختيار أدواتكم من الخيارات التالية:
 - fares_voice_choice: اختاروا واحد من {voice_pool}
@@ -168,7 +175,8 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
 - transition_style: واحد من ["fade", "dissolve", "smoothleft", "smoothright"]
 - camera_motion لكل مشهد: واحد من ["push_in", "pull_out", "pan_left", "pan_right"]
 - visual_mode لكل مشهد: واحد من ["pure_cinema", "minimal_notif", "minimal_stat", "minimal_reply", "luxury_outro"] (المشهد 4 دائماً luxury_outro، ومشهد واحد على الأقل pure_cinema بدون أي واجهة عشان العين ترتاح!)
-- custom_image_prompt: وصف إنجليزي سينمائي احترافي لتصوير فوتوغرافي 9:16 حقيقي (بدون أي نص أو لوجو جوه الصورة — zero text, no watermark!) للمشاهد 1 و2 و3.
+- pexels_video_query لكل مشهد (1، 2، 3، 4): 3 إلى 5 كلمات إنجليزية بصرية واضحة للبحث عن فيديو B-Roll حقيقي متحرك مناسب لموضوع المشهد (مثل: "boutique owner checking phone", "packing clothes ecommerce box", "smiling entrepreneur laptop cafe", "modern dark office skyline") — وممنوع تكرار نفس كلمات البحث بين مشهدين!
+- custom_image_prompt: وصف إنجليزي سينمائي احتياطي لتصوير فوتوغرافي 9:16 حقيقي (zero text, no watermark!).
 
 قواعد حاسمة:
 1. P2Tech شركة B2B تخدم أصحاب المشاريع ومتاجر الملابس في مصر (ليست متجر ملابس).
@@ -192,10 +200,10 @@ def run_autonomous_creative_director(topic: str, voice_gender: str) -> dict[str,
   "title_ar": "عنوان قصير جذاب",
   "caption_ar": "كابشن فيسبوك مصري نظيف وراقي مع رابط https://power-to-tech-ai-company.pages.dev/contact/ و3 هاشتاجات #P2Tech",
   "scenes": [
-    {{"broll": "scene_01_owner_busy.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "push_in", "visual_mode": "minimal_notif", "accent_word": "كلمة", "micro_ui_top": "...", "micro_ui_text": "...", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
-    {{"broll": "scene_03_ecommerce_studio.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "pan_left", "visual_mode": "pure_cinema", "accent_word": "كلمة", "micro_ui_top": "", "micro_ui_text": "", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
-    {{"broll": "scene_02_owner_confident.jpg", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "pull_out", "visual_mode": "minimal_reply", "accent_word": "كلمة", "micro_ui_top": "P2Tech AI", "micro_ui_text": "...", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
-    {{"broll": "scene_04_architectural.jpg", "custom_image_prompt": "", "camera_motion": "push_in", "visual_mode": "luxury_outro", "accent_word": "مجاناً", "micro_ui_top": "P2Tech — أدوات وديمو مجاني", "micro_ui_text": "power-to-tech-ai-company.pages.dev", "voiceover": "جملة ختامية مصرية 8-11 كلمة"}}
+    {{"broll": "scene_01_owner_busy.jpg", "pexels_video_query": "fashion store owner smartphone", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "push_in", "visual_mode": "minimal_notif", "accent_word": "كلمة", "micro_ui_top": "...", "micro_ui_text": "...", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
+    {{"broll": "scene_03_ecommerce_studio.jpg", "pexels_video_query": "clothing boutique packing boxes", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "pan_left", "visual_mode": "pure_cinema", "accent_word": "كلمة", "micro_ui_top": "", "micro_ui_text": "", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
+    {{"broll": "scene_02_owner_confident.jpg", "pexels_video_query": "smiling entrepreneur working laptop", "custom_image_prompt": "Vertical 9:16 editorial commercial photograph ... zero text, no watermark", "camera_motion": "pull_out", "visual_mode": "minimal_reply", "accent_word": "كلمة", "micro_ui_top": "P2Tech AI", "micro_ui_text": "...", "voiceover": "جملة مصرية طبيعية 8-12 كلمة"}},
+    {{"broll": "scene_04_architectural.jpg", "pexels_video_query": "modern office city lights night", "custom_image_prompt": "", "camera_motion": "push_in", "visual_mode": "luxury_outro", "accent_word": "مجاناً", "micro_ui_top": "P2Tech — أدوات وديمو مجاني", "micro_ui_text": "power-to-tech-ai-company.pages.dev", "voiceover": "جملة ختامية مصرية 8-11 كلمة"}}
   ]
 }}"""
 
@@ -311,6 +319,121 @@ def synthesize_gemini_human_voice(
         print("[VOICE] Using Studio Master Egyptian Female fallback (master_female_studio.m4a)")
         return out_wav, "studio_master_female_fallback"
     raise RuntimeError("No Gemini human voice or studio master fallback available.")
+
+
+def fetch_pexels_video_broll(
+    query: str,
+    out_mp4: Path,
+    min_duration: float,
+    used_ids: set[int],
+    scene_idx: int = 0,
+) -> tuple[Path | None, int | None]:
+    """Yara (EMP-010) + Fares (EMP-011) search and download real moving portrait HD/4K B-roll videos from Pexels API (0 EGP forever)."""
+    api_key = os.environ.get("PEXELS_API_KEY", "").strip()
+    if not api_key:
+        return None, None
+    clean_q = re.sub(r"[^a-zA-Z0-9\s-]", " ", str(query or "")).strip()
+    if len(clean_q) < 3:
+        fallback_qs = [
+            "business owner smartphone shop",
+            "clothing store packing order",
+            "smiling entrepreneur laptop cafe",
+            "modern office city lights night",
+        ]
+        clean_q = fallback_qs[scene_idx % len(fallback_qs)]
+
+    slot_seed = f"{datetime.date.today().isoformat()}:{os.environ.get('REEL_SLOT', 'auto')}:{scene_idx}:{clean_q}"
+    day_pick = int(hashlib.sha256(slot_seed.encode("utf-8")).hexdigest()[:8], 16)
+
+    def _search(q: str, portrait_only: bool) -> list[dict[str, Any]]:
+        params: dict[str, Any] = {"query": q, "per_page": 15, "size": "medium"}
+        if portrait_only:
+            params["orientation"] = "portrait"
+        url = f"https://api.pexels.com/videos/search?{urllib.parse.urlencode(params)}"
+        req = urllib.request.Request(
+            url,
+            headers={"Authorization": api_key, "User-Agent": P2TECH_UA, "Accept": "application/json"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        return list(data.get("videos") or [])
+
+    search_attempts = [
+        (clean_q, True),
+        (clean_q, False),
+        (" ".join(clean_q.split()[:2]), True),
+        ("modern business smartphone", True),
+    ]
+    for q_try, portrait_flag in search_attempts:
+        if not q_try.strip():
+            continue
+        try:
+            videos = _search(q_try, portrait_flag)
+        except Exception as e:
+            print(f"[WARN] Pexels search failed ({q_try}, portrait={portrait_flag}): {e}")
+            continue
+
+        ranked: list[tuple[tuple[int, int, int, int], dict[str, Any], dict[str, Any]]] = []
+        for vid in videos:
+            vid_id = int(vid.get("id") or 0)
+            if not vid_id or vid_id in used_ids:
+                continue
+            dur = int(vid.get("duration") or 0)
+            if dur < 3:
+                continue
+            best_file = None
+            best_score = -1
+            for vf in vid.get("video_files") or []:
+                if vf.get("file_type") != "video/mp4" or not vf.get("link"):
+                    continue
+                w = int(vf.get("width") or 0)
+                h = int(vf.get("height") or 0)
+                if w < 540 or h < 540 or max(w, h) > 2600:
+                    continue
+                is_portrait = 1 if h >= w else 0
+                # Prefer clean 1080x1920 portrait HD (fast download + razor sharp)
+                res_score = 3 if (min(w, h) >= 1000 and max(w, h) <= 2160) else (2 if min(w, h) >= 720 else 1)
+                sc = is_portrait * 10 + res_score
+                if sc > best_score:
+                    best_score = sc
+                    best_file = vf
+            if not best_file:
+                continue
+            w = int(best_file.get("width") or 0)
+            h = int(best_file.get("height") or 0)
+            is_port = 1 if h >= w else 0
+            meets_dur = 1 if dur >= int(min_duration) else 0
+            ranked.append(((is_port, meets_dur, best_score, min(dur, 25)), vid, best_file))
+
+        if not ranked:
+            continue
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        top_pool = ranked[: min(5, len(ranked))]
+        chosen_idx = day_pick % len(top_pool)
+        _, chosen_vid, chosen_file = top_pool[chosen_idx]
+        vid_id = int(chosen_vid["id"])
+        link = str(chosen_file["link"])
+        try:
+            dl_req = urllib.request.Request(link, headers={"User-Agent": P2TECH_UA})
+            with urllib.request.urlopen(dl_req, timeout=45) as resp:
+                mp4_bytes = resp.read()
+            if len(mp4_bytes) < 50_000:
+                continue
+            out_mp4.write_bytes(mp4_bytes)
+            probe_dur = probe_duration(out_mp4)
+            if probe_dur >= 1.5:
+                used_ids.add(vid_id)
+                print(
+                    f"[YARA PEXELS 4K VIDEO] Scene {scene_idx + 1} fetched: id={vid_id} "
+                    f"query=\"{q_try}\" ({chosen_file.get('width')}x{chosen_file.get('height')}, {probe_dur:.1f}s, {len(mp4_bytes) // 1024}KB)"
+                )
+                return out_mp4, vid_id
+        except Exception as e:
+            print(f"[WARN] Pexels video download failed for id={vid_id}: {e}")
+            out_mp4.unlink(missing_ok=True)
+
+    return None, None
 
 
 def generate_custom_broll_with_nano_banana(prompt: str, out_jpg: Path) -> bool:
@@ -628,7 +751,7 @@ def camera_motion_expr(motion: str, frames: int) -> tuple[str, str, str]:
     return "min(zoom+0.0011,1.12)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
 
 
-def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tuple[Path, float, str, int]:
+def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tuple[Path, float, str, int, int, list[int]]:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     work = OUT_DIR / "work"
     if work.exists():
@@ -665,10 +788,23 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
         clip_durs.append(eff_d)
         scene_chunks.append(build_caption_chunks(scenes[i]["voiceover"], base_d))
 
-    # Step 3: Yara (EMP-010) freely generates bespoke Nano Banana 9:16 editorial photos for Scenes 1-3!
+    # Step 3: Yara (EMP-010) + Fares (EMP-011) source REAL moving 9:16 commercial B-roll videos via Pexels API (0 EGP!),
+    # falling back gracefully to Nano Banana custom photography or Yara's curated Cairo B-roll library.
+    pexels_videos_used = 0
+    pexels_ids: list[int] = []
+    used_pexels_ids: set[int] = set()
     custom_photos_generated = 0
-    broll_paths: list[Path] = []
+    scene_media: list[tuple[str, Path]] = []
     for idx, scene in enumerate(scenes):
+        pexels_mp4 = work / f"pexels_scene_{idx}.mp4"
+        pexels_q = str(scene.get("pexels_video_query") or "").strip()
+        got_vid, vid_id = fetch_pexels_video_broll(pexels_q, pexels_mp4, clip_durs[idx], used_pexels_ids, scene_idx=idx)
+        if got_vid and vid_id:
+            scene_media.append(("video", got_vid))
+            pexels_videos_used += 1
+            pexels_ids.append(vid_id)
+            continue
+
         custom_jpg = work / f"yara_custom_{idx}.jpg"
         prompt = str(scene.get("custom_image_prompt") or "").strip()
         if idx < 3 and prompt and generate_custom_broll_with_nano_banana(prompt, custom_jpg):
@@ -693,28 +829,38 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
             im = im.crop((0, top, im.width, top + new_h))
         im = im.resize((1220, 2168), Image.Resampling.LANCZOS)
         im.save(broll_1080, quality=95)
-        broll_paths.append(broll_1080)
+        scene_media.append(("image", broll_1080))
 
     # Step 4: Render voice-synced 2028 Minimal Editorial overlays via Google Chrome + Cairo Black
     all_overlay_pngs = asyncio.run(render_dynamic_caption_overlays(scenes, scene_chunks, accent_hex, work))
 
-    # Step 5: Render each 30fps video-only scene with Fares's chosen camera motion + color grade
+    # Step 5: Render each 30fps video-only scene (Real moving Pexels video OR Ken Burns image) + Fares's color grade
     scene_clips: list[Path] = []
     for idx, scene in enumerate(scenes):
         clip_dur = clip_durs[idx]
         frames = max(75, int(round(clip_dur * 30)))
         chunks = scene_chunks[idx]
         ov_pngs = all_overlay_pngs[idx]
+        media_kind, media_path = scene_media[idx]
 
-        cmd = ["ffmpeg", "-y", "-i", str(broll_paths[idx])]
+        if media_kind == "video":
+            cmd = ["ffmpeg", "-y", "-stream_loop", "-1", "-t", str(clip_dur), "-i", str(media_path)]
+            base_v = (
+                f"[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+                f"crop=1080:1920,fps=30,setsar=1,{color_grade_filter},format=rgba[v0]"
+            )
+        else:
+            cmd = ["ffmpeg", "-y", "-i", str(media_path)]
+            z_expr, x_expr, y_expr = camera_motion_expr(str(scene.get("camera_motion", "push_in")), frames)
+            base_v = (
+                f"[0:v]zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s=1080x1920:fps=30,"
+                f"{color_grade_filter},format=rgba[v0]"
+            )
+
         for png in ov_pngs:
             cmd += ["-loop", "1", "-t", str(clip_dur), "-i", str(png)]
 
-        z_expr, x_expr, y_expr = camera_motion_expr(str(scene.get("camera_motion", "push_in")), frames)
-        fc_parts = [
-            f"[0:v]zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s=1080x1920:fps=30,"
-            f"{color_grade_filter},format=rgba[v0]"
-        ]
+        fc_parts = [base_v]
         prev = "v0"
         for c_idx, ch in enumerate(chunks):
             in_idx = 1 + c_idx
@@ -779,11 +925,17 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
         str(final_mp4),
     ])
 
-    return final_mp4, actual_total, voice_model_used, custom_photos_generated
+    return final_mp4, actual_total, voice_model_used, custom_photos_generated, pexels_videos_used, pexels_ids
 
 
 def send_video_to_telegram(
-    mp4_path: Path, script: dict[str, Any], duration: float, voice_used: str, custom_imgs: int
+    mp4_path: Path,
+    script: dict[str, Any],
+    duration: float,
+    voice_used: str,
+    custom_imgs: int,
+    pexels_vids: int = 0,
+    meeting_id: str | None = None,
 ) -> dict[str, Any]:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_FOUNDER_CHAT_ID", "").strip()
@@ -791,11 +943,13 @@ def send_video_to_telegram(
         return {"status": "skipped_missing_telegram_secrets"}
 
     cd = script.get("creative_decisions") or {}
+    mtg_line = f"🏛 بقرار اجتماع الموظفين: {meeting_id}\n" if meeting_id else ""
     caption = (
-        f"🎬 إخراج v7.0 الحر — صوت Gemini البشري الطبيعي + أدوات الإخراج الكاملة (0 جنيه)\n"
-        f"العنوان: {script.get('title_ar', 'ريل Power To Tech')}\n"
+        f"🎬 إخراج P2Tech v8.5 الحر — صوت Gemini البشري + فيديوهات B-Roll متحركة (0 جنيه)\n"
+        f"{mtg_line}"
+        f"العنوان: {script.get('title_ar', 'ريل P2Tech')}\n"
         f"🎙 الصوت البشري: {voice_used}\n"
-        f"🎨 قرارات الفريق: Grade={cd.get('color_grade')} | Transition={cd.get('transition_style')} | صور Nano Banana المخصصة={custom_imgs}/3\n"
+        f"🎥 فيديوهات Pexels المتحركة: {pexels_vids}/4 | صور مخصصة: {custom_imgs}/3 | Grade={cd.get('color_grade')}\n"
         f"⚡ المدة: {duration:.1f} ثانية • 1080×1920 @ 30fps • ماسترينج صوت إذاعي\n\n"
         f"{script.get('caption_ar', '')[:420]}"
     )
@@ -847,7 +1001,31 @@ def _graph_json(url: str, token: str, form: dict[str, str] | None = None, timeou
         return json.loads(r.read().decode("utf-8"))
 
 
-def publish_reel_via_cloudflare_bridge(mp4_path: Path, script: dict[str, Any]) -> dict[str, Any]:
+P2TECH_UA = "P2Tech-Autonomous-Studio/8.0 (https://power-to-tech-ai-company.pages.dev)"
+
+
+def fetch_employee_meeting_decision(slot: str) -> dict[str, Any] | None:
+    """Fetches today's autonomous publishing decision agreed by P2Tech's employees in their daily executive meeting."""
+    key = os.environ.get("P2TECH_REEL_PUBLISH_KEY", "").strip()
+    if not key:
+        return None
+    base_url = os.environ.get("P2TECH_CLOUD_BASE_URL", "https://power-to-tech-ai-company.pages.dev").rstrip("/")
+    req = urllib.request.Request(
+        f"{base_url}/api/ops/meeting-decision?slot={slot}",
+        headers={"Authorization": f"Bearer {key}", "User-Agent": P2TECH_UA, "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print(f"[WARN] Could not fetch employee meeting decision: {e}")
+        return None
+
+
+def publish_reel_via_cloudflare_bridge(
+    mp4_path: Path, script: dict[str, Any], meeting_id: str | None = None
+) -> dict[str, Any]:
     """Publishes verified 30fps MP4 Reel to P2Tech (1476777775520022) via Cloudflare Pages secure bridge."""
     key = os.environ.get("P2TECH_REEL_PUBLISH_KEY", "").strip()
     if not key:
@@ -858,18 +1036,23 @@ def publish_reel_via_cloudflare_bridge(mp4_path: Path, script: dict[str, Any]) -
     slot = os.environ.get("REEL_SLOT", "auto").strip()
     video_state = os.environ.get("P2TECH_REEL_STATE", "PUBLISHED").strip().upper()
     mp4_bytes = mp4_path.read_bytes()
+    hdrs = {
+        "Authorization": f"Bearer {key}",
+        "User-Agent": P2TECH_UA,
+        "Accept": "application/json",
+        "Content-Type": "video/mp4",
+        "Content-Length": str(len(mp4_bytes)),
+        "X-Reel-Description-B64": base64.b64encode(caption.encode("utf-8")).decode("ascii"),
+        "X-Reel-Title-B64": base64.b64encode(title.encode("utf-8")).decode("ascii"),
+        "X-Reel-Slot": slot,
+        "X-Reel-State": video_state,
+    }
+    if meeting_id:
+        hdrs["X-Meeting-Id"] = str(meeting_id)
     req = urllib.request.Request(
         f"{base_url}/api/ops/p2tech-publish-reel",
         data=mp4_bytes,
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "video/mp4",
-            "Content-Length": str(len(mp4_bytes)),
-            "X-Reel-Description-B64": base64.b64encode(caption.encode("utf-8")).decode("ascii"),
-            "X-Reel-Title-B64": base64.b64encode(title.encode("utf-8")).decode("ascii"),
-            "X-Reel-Slot": slot,
-            "X-Reel-State": video_state,
-        },
+        headers=hdrs,
         method="POST",
     )
     try:
@@ -882,13 +1065,15 @@ def publish_reel_via_cloudflare_bridge(mp4_path: Path, script: dict[str, Any]) -
         return {"status": "cloudflare_bridge_error", "detail": str(e)[:240]}
 
 
-def publish_video_to_facebook(mp4_path: Path, script: dict[str, Any]) -> dict[str, Any]:
+def publish_video_to_facebook(
+    mp4_path: Path, script: dict[str, Any], meeting_id: str | None = None
+) -> dict[str, Any]:
     """Native Facebook Reels API v27.0 publisher strictly pinned to P2Tech Page 1476777775520022.
     Prefers scoped Cloudflare Pages bridge when P2TECH_REEL_PUBLISH_KEY is configured so Meta Page tokens
     never need to leave Cloudflare Secrets, and falls back to direct Graph API when P2TECH_PAGE_ACCESS_TOKEN matches 1476777775520022.
     """
     if os.environ.get("P2TECH_REEL_PUBLISH_KEY", "").strip():
-        return publish_reel_via_cloudflare_bridge(mp4_path, script)
+        return publish_reel_via_cloudflare_bridge(mp4_path, script, meeting_id=meeting_id)
 
     import time
     token = os.environ.get("P2TECH_PAGE_ACCESS_TOKEN", "").strip()
@@ -975,21 +1160,35 @@ def main() -> int:
     publish_fb = os.environ.get("PUBLISH_TO_FACEBOOK", "true").strip().lower() in ("1", "true", "yes")
     slot = os.environ.get("REEL_SLOT", "auto").strip()
 
-    print(f"=== P2TECH v8.0 — AUTONOMOUS 2X DAILY WORLD-CLASS REELS STUDIO (SLOT={slot}, PAGE={P2TECH_PAGE_ID}) ===")
-    script = run_autonomous_creative_director(topic, voice_gender)
+    print(f"=== P2TECH v8.5 — AUTONOMOUS 2X DAILY WORLD-CLASS REELS STUDIO (SLOT={slot}, PAGE={P2TECH_PAGE_ID}) ===")
+    meeting = fetch_employee_meeting_decision(slot)
+    meeting_id = None
+    visual_direction = ""
+    if meeting and not topic:
+        meeting_id = meeting.get("id")
+        plan = meeting.get("selected_slot_plan") or {}
+        if plan.get("topic_ar"):
+            topic = f"{plan.get('topic_ar')} (الخطاف المقترح من اجتماع الموظفين {meeting_id}: {plan.get('hook_ar', '')})"
+        if plan.get("visual_direction_en"):
+            visual_direction = str(plan.get("visual_direction_en"))
+        if plan.get("voice") in ("female", "male"):
+            voice_gender = plan["voice"]
+        print(f"[EMPLOYEE_MEETING_DECISION] id={meeting_id} | chair={meeting.get('chair_employee_id')} | visual={visual_direction[:80]} | topic={topic[:120]}")
+
+    script = run_autonomous_creative_director(topic, voice_gender, visual_direction=visual_direction)
     print(f"[COUNCIL] Source={script.get('script_source')} | Title={script.get('title_ar')}")
     print(f"[TOOLS_CHOSEN] {json.dumps(script.get('creative_decisions', {}), ensure_ascii=False)}")
 
-    mp4_path, dur, voice_used, custom_imgs = build_reel_mp4(script, voice_gender=voice_gender)
+    mp4_path, dur, voice_used, custom_imgs, pexels_vids, pexels_ids = build_reel_mp4(script, voice_gender=voice_gender)
     size_mb = mp4_path.stat().st_size / (1024 * 1024)
-    print(f"[RENDERED] {mp4_path} ({size_mb:.2f} MB, {dur:.1f}s, voice={voice_used}, nano_banana_imgs={custom_imgs})")
+    print(f"[RENDERED] {mp4_path} ({size_mb:.2f} MB, {dur:.1f}s, voice={voice_used}, pexels_4k_vids={pexels_vids}/4 {pexels_ids}, nano_banana_imgs={custom_imgs})")
 
     qa = run_hager_qa_and_ceo_signoff(mp4_path, dur)
     print("[QA & CEO SIGNOFF]", json.dumps(qa, ensure_ascii=False))
 
     fb_res: dict[str, Any] = {"status": "blocked_by_qa_gate"}
     if publish_fb and qa["qa_passed"]:
-        fb_res = publish_video_to_facebook(mp4_path, script)
+        fb_res = publish_video_to_facebook(mp4_path, script, meeting_id=meeting_id)
         print("[FACEBOOK REELS v27]", json.dumps(fb_res, ensure_ascii=False)[:600])
     elif not publish_fb:
         fb_res = {"status": "publish_disabled_by_input"}
@@ -998,20 +1197,23 @@ def main() -> int:
     if fb_res.get("reel_url"):
         script = dict(script)
         script["caption_ar"] = f"✅ تم النشر التلقائي على صفحة P2Tech (بتوقيع عمر EMP-001 وجنى EMP-012):\n{fb_res['reel_url']}\n\n{script.get('caption_ar', '')}"
-    tg_res = send_video_to_telegram(mp4_path, script, dur, voice_used, custom_imgs)
+    tg_res = send_video_to_telegram(mp4_path, script, dur, voice_used, custom_imgs, pexels_vids=pexels_vids, meeting_id=meeting_id)
     print("[TELEGRAM]", json.dumps(tg_res, ensure_ascii=False)[:400])
 
     manifest = {
         "rendered_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "version": "v8.0-p2tech-autonomous-daily-reels",
+        "version": "v8.5-p2tech-autonomous-pexels-video-reels",
         "page_id": P2TECH_PAGE_ID,
         "slot": slot,
+        "employee_meeting_id": meeting_id,
         "video_file": mp4_path.name,
         "duration_sec": round(dur, 2),
         "size_mb": round(size_mb, 2),
         "resolution": "1080x1920",
         "fps": 30,
         "voice_engine": voice_used,
+        "pexels_moving_videos_used": pexels_vids,
+        "pexels_video_ids": pexels_ids,
         "custom_nano_banana_images": custom_imgs,
         "qa_signoff": qa,
         "script": script,
@@ -1019,7 +1221,7 @@ def main() -> int:
         "facebook_result": fb_res,
     }
     (OUT_DIR / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("[DONE] P2Tech v8.0 Autonomous Reel Studio completed at 0 EGP!")
+    print("[DONE] P2Tech v8.5 Autonomous Reel Studio completed at 0 EGP!")
     return 0
 
 

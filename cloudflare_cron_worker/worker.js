@@ -257,10 +257,20 @@ async function runP2TechNewPageGrowthCron(env, db, cairo, slotLabel) {
     const existing = await db.prepare('SELECT id, meta_asset_id, publish_status FROM p2tech_content_queue WHERE idempotency_key = ?').bind(idemKey).first().catch(() => null);
     if (existing?.meta_asset_id) return { status: 'already_processed', id: existing.id, meta_asset_id: existing.meta_asset_id };
 
+    let meetingTopic = `تنظيم ردود العملاء ودليل المقاسات والمحتوى لأصحاب متاجر الملابس والمشاريع في مصر (${slotLabel})`;
+    const mtgRow = await db.prepare('SELECT id, decision_json FROM p2tech_executive_meetings WHERE meeting_date = ? ORDER BY created_at DESC LIMIT 1').bind(cairo.date).first().catch(() => null);
+    if (mtgRow?.decision_json) {
+      try {
+        const dec = JSON.parse(mtgRow.decision_json);
+        const chosen = slotLabel === '19:00' ? dec.evening_post_1900 : dec.noon_post_1200;
+        if (chosen?.topic_ar) meetingTopic = `${chosen.topic_ar} (قرار اجتماع مجلس الإدارة ${mtgRow.id})`;
+      } catch (_) {}
+    }
+
     const gPost = await callGeminiSmartCron(
       env,
-      `أنت نور (EMP-009) وعاصم (EMP-031) في P2Tech (Power To Tech مصر). اكتب بوست فيسبوك عضوي قصير بالعامية المصرية (${cairo.date} - ${slotLabel}) موجه لأصحاب متاجر الملابس والمشاريع في مصر عن تنظيم ردود العملاء ودليل المقاسات والمحتوى. ممنوع الأرقام الوهمية أو الوعود المضمونة. اختم برابط https://power-to-tech-ai-company.pages.dev/contact/ و3 هاشتاجات مصرية.`,
-      { maxTokens: 450, temperature: 0.45 }
+      `أنت نور (EMP-009) وعاصم (EMP-031) وجنى (EMP-012) في P2Tech (Power To Tech مصر). اكتب بوست فيسبوك عضوي قصير وذكي بالعامية المصرية الطبيعية (${cairo.date} - ${slotLabel}) تنفيذاً لقرار اجتماع الموظفين: ${meetingTopic}. ممنوع ذكر أسماء موظفين داخليين وممنوع أي نسب مئوية أو أرقام وهمية أو وعود مضمونة. اختم برابط https://power-to-tech-ai-company.pages.dev/contact/ و3 هاشتاجات مصرية (#P2Tech).`,
+      { maxTokens: 550, temperature: 0.45 }
     );
     const caption = gPost?.text ||
       `لو عندك متجر ملابس أونلاين وبتضيع وقت كل يوم في تكرار سؤال المقاس والتوصيل، P2Tech بتنظم ردود صفحتك ومحتواك بالعامية المصرية.\nجرّب أدواتنا المجانية أو اطلب ديمو باسم مشروعك:\nhttps://power-to-tech-ai-company.pages.dev/contact/\n#P2Tech #متاجر_ملابس #مشاريع_مصر`;
@@ -553,6 +563,111 @@ async function sendPreNoonPlanAndTasks(env, db, cairo) {
   return { sent: true, tasks_so_far: todayTasks.length };
 }
 
+async function conveneEmployeeMeetingCron(env, db, cairo, meetingSlot = '08:00_morning_council') {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS p2tech_executive_meetings (
+    id TEXT PRIMARY KEY,
+    meeting_date TEXT NOT NULL,
+    meeting_slot TEXT NOT NULL,
+    chair_employee_id TEXT NOT NULL DEFAULT 'EMP-001',
+    participants_json TEXT NOT NULL,
+    live_evidence_json TEXT NOT NULL,
+    decision_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'approved_by_council',
+    model_used TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`).run();
+
+  const m = await getLiveBriefingMetrics(db);
+  const inboxRows = (await db.prepare(
+    'SELECT channel, inbound_text, detected_intent FROM p2tech_channel_inbox WHERE is_simulation = 0 ORDER BY created_at DESC LIMIT 6'
+  ).all().catch(() => ({ results: [] }))).results || [];
+  const postRows = (await db.prepare(
+    'SELECT content_kind, topic_ar FROM p2tech_content_queue WHERE page_id = ? ORDER BY created_at DESC LIMIT 6'
+  ).bind(P2TECH_OFFICIAL_PAGE_ID).all().catch(() => ({ results: [] }))).results || [];
+
+  const questions = inboxRows.map((r) => `[${r.channel}/${r.detected_intent}] ${String(r.inbound_text || '').slice(0, 90)}`);
+  const recentPosts = postRows.map((r) => `[${r.content_kind}] ${String(r.topic_ar || '').slice(0, 80)}`);
+
+  const participants = [
+    'EMP-001 عمر (CEO)', 'EMP-003 سيف (Growth)', 'EMP-008 ليلى (Marketing)',
+    'EMP-010 يارا (Art Director)', 'EMP-011 فارس (Video Director)', 'EMP-031 عاصم (Audience)',
+    'EMP-024 ندى (Customer Success)', 'EMP-013 مازن (Sales)', 'EMP-027 مصطفى (CFO)',
+    'EMP-028 هاجر (QA)', 'EMP-029 ريم (Compliance)',
+  ];
+
+  let decision = {
+    meeting_minutes_ar: `اجتمع فريق قيادة P2Tech (${meetingSlot} — ${cairo.date}) برئاسة عمر (EMP-001) وبحضور سيف وليلى ويارا وفارس وعاصم وندى ومازن ومصطفى وهاجر وريم، واعتمد خطة النشر والريلز المتحركة اليوم لصفحة P2Tech (${P2TECH_OFFICIAL_PAGE_ID}) بناءً على أسئلة العملاء الحقيقية في D1.`,
+    morning_reel_0900: {
+      topic_ar: 'إزاي صاحب متجر الملابس في مصر يحل تكرار سؤال المقاس والسعر أوتوماتيك 24 ساعة بدون ما يخسر زباين بالليل',
+      hook_ar: 'كل يوم نفس السؤال: بكام وفي مقاسات إيه؟',
+      visual_direction_en: 'fashion boutique owner checking phone, clothing store packing orders, smiling entrepreneur laptop',
+      voice: 'female',
+      owner: 'EMP-009+EMP-010+EMP-011+EMP-012',
+    },
+    noon_post_1200: {
+      topic_ar: 'الفرق العملي بين الرد اليدوي المتأخر وبين تنظيم رسايل صفحتك بدليل مقاسات وأسعار رسمية واضحة على P2Tech',
+      cta_ar: 'جرّب أدوات P2Tech المجانية أو اطلب ديمو باسم مشروعك: https://power-to-tech-ai-company.pages.dev/contact/',
+      owner: 'EMP-009+EMP-012',
+    },
+    evening_reel_1800: {
+      topic_ar: 'ليه نص أوردرات الأونلاين في مصر بتضيع بعد 10 بالليل وإزاي مساعد P2Tech الذكي بيحوّلها لديمو وطلبات مؤكدة',
+      hook_ar: 'العميل بيبعت الساعة 1 بالليل ومبيستناش للصبح',
+      visual_direction_en: 'cafe owner smartphone night, glowing phone messages evening, happy business owner relaxing, city lights night',
+      voice: 'female',
+      owner: 'EMP-009+EMP-010+EMP-011+EMP-012',
+    },
+    evening_post_1900: {
+      topic_ar: 'باقات P2Tech الشفافة لأصحاب المشاريع في مصر: ابدأ من 999 ج.م بدون تأسيس أو POWER GROWTH بـ 1,999 ج.م لتنظيم الردود والمحتوى',
+      cta_ar: 'احجز ديمو مجاني باسم مشروعك الآن: https://power-to-tech-ai-company.pages.dev/contact/',
+      owner: 'EMP-009+EMP-016+EMP-012',
+    },
+    ceo_signoff: 'EMP-001 عمر — معتمد تنفيذياً من اجتماع مجلس الإدارة التلقائي',
+    qa_compliance_signoff: 'EMP-028 هاجر + EMP-029 ريم — مطابق للسياسات',
+  };
+  let modelUsed = 'executive_council_curated';
+
+  if (env?.GEMINI_API_KEY) {
+    const prompt = `أنت مجلس الإدارة التنفيذي لشركة P2Tech مصر في اجتماع ${meetingSlot} بتاريخ ${cairo.date} برئاسة عمر (EMP-001 CEO) وبمشاركة سيف وليلى ويارا (EMP-010) وفارس (EMP-011) وعاصم وندى ومازن ومصطفى وهاجر وريم.
+بيانات D1 الحية:
+- متابعو P2Tech (${P2TECH_OFFICIAL_PAGE_ID}): ${m.followers} | فرص CRM: ${m.leads}
+- أحدث أسئلة عملاء حقيقية: ${questions.join(' | ') || 'استفسارات الأسعار وتنظيم المقاسات لمتاجر الملابس'}
+- أحدث منشورات (ممنوع تكرارها): ${recentPosts.join(' | ') || 'بوست ترحيبي'}
+- الباقات الرسمية فقط: 999 (0 تأسيس)، 1,999 (+750)، 2,999 (+750) ج.م.
+قرّروا خطة اليوم (2 ريلز 09:00 و18:00 مع visual_direction_en لفيديوهات Pexels المتحركة + 2 بوست 12:00 و19:00) بدون انتظار موافقة المؤسس. أرجع JSON فقط:
+{"meeting_minutes_ar":"...","morning_reel_0900":{"topic_ar":"...","hook_ar":"...","visual_direction_en":"...","voice":"female","owner":"EMP-009+EMP-010+EMP-011+EMP-012"},"noon_post_1200":{"topic_ar":"...","cta_ar":"... https://power-to-tech-ai-company.pages.dev/contact/","owner":"EMP-009+EMP-012"},"evening_reel_1800":{"topic_ar":"...","hook_ar":"...","visual_direction_en":"...","voice":"female","owner":"EMP-009+EMP-010+EMP-011+EMP-012"},"evening_post_1900":{"topic_ar":"...","cta_ar":"... https://power-to-tech-ai-company.pages.dev/contact/","owner":"EMP-009+EMP-012"},"ceo_signoff":"EMP-001 عمر — معتمد تنفيذياً","qa_compliance_signoff":"EMP-028 هاجر + EMP-029 ريم"}`;
+    const g = await callGeminiSmartCron(env, prompt, { maxTokens: 1200, temperature: 0.45 });
+    if (g?.text) {
+      try {
+        const s = g.text.indexOf('{');
+        const e = g.text.lastIndexOf('}');
+        if (s !== -1 && e > s) {
+          const parsed = JSON.parse(g.text.slice(s, e + 1));
+          if (parsed?.morning_reel_0900?.topic_ar && parsed?.evening_reel_1800?.topic_ar && parsed?.noon_post_1200?.topic_ar) {
+            decision = parsed;
+            modelUsed = g.model;
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  const mtgId = uid('MTG');
+  await db.prepare(
+    `INSERT INTO p2tech_executive_meetings (id, meeting_date, meeting_slot, chair_employee_id, participants_json, live_evidence_json, decision_json, status, model_used, created_at)
+     VALUES (?, ?, ?, 'EMP-001', ?, ?, ?, 'approved_by_council', ?, ?)`
+  ).bind(
+    mtgId, cairo.date, meetingSlot, JSON.stringify(participants),
+    JSON.stringify({ followers: m.followers, leads: m.leads, questions, recentPosts }),
+    JSON.stringify(decision), modelUsed, cairo.iso
+  ).run().catch(() => {});
+
+  await notifyTelegram(
+    env,
+    `🏛 محضر اجتماع موظفي P2Tech التلقائي (${mtgId} • ${meetingSlot})\nبرئاسة عمر (EMP-001) ومشاركة يارا وفارس وليلى وسيف وهاجر:\n\n${decision.meeting_minutes_ar}\n\n📅 قرارات النشر اليوم (بناءً على بيانات D1 الحية):\n• 🎬 ريل 09:00 ص: ${decision.morning_reel_0900.topic_ar}\n• 📝 بوست 12:00 ظ: ${decision.noon_post_1200.topic_ar}\n• 🎬 ريل 18:00 م: ${decision.evening_reel_1800.topic_ar}\n• 📝 بوست 19:00 م: ${decision.evening_post_1900.topic_ar}`
+  );
+  return { id: mtgId, model: modelUsed, decision };
+}
+
 async function sendFivePmProgressReport(env, db, cairo) {
   const m = await getLiveBriefingMetrics(db);
   const todayTasks = (await db.prepare('SELECT id, assigned_employee_id, objective, status, created_at FROM tasks WHERE created_at LIKE ? AND LOWER(status) = ? ORDER BY created_at DESC LIMIT 100').bind(`${cairo.date}%`, 'completed').all().catch(() => ({ results: [] }))).results || [];
@@ -589,7 +704,7 @@ async function sendFivePmProgressReport(env, db, cairo) {
     `• المهام المنفذة اليوم: ${todayTasks.length} مهمة (${Object.keys(perEmp).length} موظف نشط اليوم)`,
     `• دورات الـ Cron المستقلة اليوم: ${todayCron} | أخطاء مستردة تقنياً: ${quotaRow?.recovered_errors || 0}`,
     `• فرص OSM اليوم: +${todayOpps} (إجمالي ${m.opps}) | CRM: ${m.leads} | ديموهات: ${m.demos}`,
-    `• متابعو Power2Tech: ${m.followers} (+${m.netNew}) | الكاش المؤكد: 0.00 ج.م`,
+    `• متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew}) | الكاش المؤكد: 0.00 ج.م`,
     ``,
     `✅ تفاصيل ما نفذه الموظفون اليوم حتى الآن:`,
   ];
@@ -698,7 +813,8 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
 
         try {
           if (s.hhmm === '08:00') {
-            await inventTechnicalAlternativeCron(env, db, cairo, [], true);
+            await conveneEmployeeMeetingCron(env, db, cairo, '08:00_morning_council');
+            await inventTechnicalAlternativeCron(env, db, cairo, [], false);
           }
           if (s.hhmm === '08:15') {
             await discoverOsmOpportunitiesCron(env, db, cairo);
@@ -714,6 +830,9 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
             await publishScheduledFacebookPostIfDue(env, db, cairo);
             await runP2TechNewPageGrowthCron(env, db, cairo, '12:00');
           }
+          if (s.hhmm === '13:00' || s.hhmm === '13:45') {
+            await conveneEmployeeMeetingCron(env, db, cairo, `${s.hhmm}_midday_council`);
+          }
           if (s.hhmm === '19:00') {
             await runP2TechNewPageGrowthCron(env, db, cairo, '19:00');
           }
@@ -721,7 +840,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
             const m = await getLiveBriefingMetrics(db);
             await notifyTelegram(
               env,
-              `🎙 تذكير Power To Tech 6.0 (12:45 بتوقيت القاهرة):\nاجتماع الـ Standup اليومي الساعة 1:00 ظهراً جاهز بالتقارير الحقيقية للـ 33 موظف.\n📈 متابعو Power2Tech: ${m.followers} (+${m.netNew}) | 📋 فرص CRM: ${m.leads} | ⚙️ مهام D1: ${m.tasks}\nادخل من موبايلك: https://power-to-tech-ai-company.pages.dev/app/`
+              `🎙 تذكير P2Tech 6.0 (12:45 بتوقيت القاهرة):\nاجتماع الـ Standup اليومي الساعة 1:00 ظهراً جاهز بالتقارير الحقيقية للـ 33 موظف.\n📈 متابعو P2Tech: ${m.followers} (+${m.netNew}) | 📋 فرص CRM: ${m.leads} | ⚙️ مهام D1: ${m.tasks}\nادخل من موبايلك: https://power-to-tech-ai-company.pages.dev/app/`
             );
           }
           if (s.hhmm === '17:00') {

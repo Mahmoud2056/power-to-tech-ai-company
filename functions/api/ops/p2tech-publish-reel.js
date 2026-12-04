@@ -36,6 +36,17 @@ async function graphPost(path, token, fields) {
   return data;
 }
 
+function cairoIso() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}:${m.second}`;
+}
+
 function decodeB64Utf8(b64) {
   try {
     const bin = atob(b64);
@@ -114,7 +125,9 @@ export async function onRequest({ request, env }) {
 
     const postId = finished?.post_id ? String(finished.post_id) : null;
     const reelUrl = `https://www.facebook.com/reel/${videoId}`;
-    const now = new Date().toISOString();
+    const now = cairoIso();
+    const meetingId = (request.headers.get('x-meeting-id') || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+    const approvalTag = meetingId ? `ceo_omar_meeting_${meetingId}` : 'ceo_omar_autonomous_signoff';
 
     await ensureChannelTables(env.DB);
     const qId = `P2R-${videoId.slice(-8)}`;
@@ -123,9 +136,10 @@ export async function onRequest({ request, env }) {
         id, idempotency_key, page_id, content_kind, topic_ar, caption_ar, cta_url,
         author_employee_id, reviewer_employee_id, qa_status, approval_status, publish_status,
         meta_asset_id, meta_post_url, model_used, created_at, updated_at
-      ) VALUES (?, ?, ?, 'reel', ?, ?, 'https://power-to-tech-ai-company.pages.dev/contact/', 'EMP-011', 'EMP-001', 'qa_passed_hager_reem', 'ceo_omar_autonomous_signoff', ?, ?, ?, 'cloud_video_studio_v8', ?, ?)`
+      ) VALUES (?, ?, ?, 'reel', ?, ?, 'https://power-to-tech-ai-company.pages.dev/contact/', 'EMP-011', 'EMP-001', 'qa_passed_hager_reem', ?, ?, ?, ?, 'cloud_video_studio_v8_pexels', ?, ?)`
     ).bind(
       qId, `p2tech_reel_${videoId}`, P2TECH_PAGE_ID, title, caption,
+      approvalTag,
       videoState === 'PUBLISHED' ? 'published_live_verified' : 'meta_draft_verified_unpublished',
       videoId, videoState === 'PUBLISHED' ? reelUrl : null, now, now
     ).run().catch(() => {});
@@ -134,6 +148,7 @@ export async function onRequest({ request, env }) {
       status: videoState === 'PUBLISHED' ? 'published_live_verified' : 'draft_verified',
       page_id: P2TECH_PAGE_ID,
       slot,
+      meeting_id: meetingId || null,
       video_id: videoId,
       post_id: postId,
       video_state: videoState,
