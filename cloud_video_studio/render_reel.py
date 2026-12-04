@@ -321,6 +321,108 @@ def synthesize_gemini_human_voice(
     raise RuntimeError("No Gemini human voice or studio master fallback available.")
 
 
+def fetch_pixabay_video_broll(
+    query: str,
+    out_mp4: Path,
+    min_duration: float,
+    used_ids: set[int],
+    scene_idx: int = 0,
+) -> tuple[Path | None, int | None]:
+    """Yara (EMP-010) + Fares (EMP-011) search and download real moving HD/4K B-roll videos from Pixabay API (100% free forever, commercial license)."""
+    api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if not api_key:
+        return None, None
+    clean_q = re.sub(r"[^a-zA-Z0-9\s-]", " ", str(query or "")).strip()
+    if len(clean_q) < 3:
+        fallback_qs = [
+            "business smartphone shop",
+            "fashion boutique clothing",
+            "coffee shop entrepreneur laptop",
+            "modern office city night",
+        ]
+        clean_q = fallback_qs[scene_idx % len(fallback_qs)]
+
+    slot_seed = f"{datetime.date.today().isoformat()}:{os.environ.get('REEL_SLOT', 'auto')}:{scene_idx}:{clean_q}"
+    day_pick = int(hashlib.sha256(slot_seed.encode("utf-8")).hexdigest()[:8], 16)
+
+    attempts = [
+        clean_q,
+        " ".join(clean_q.split()[:2]),
+        ["smartphone business", "online shopping", "entrepreneur laptop", "modern city night"][scene_idx % 4],
+    ]
+    for q_try in attempts:
+        if not q_try.strip():
+            continue
+        params = urllib.parse.urlencode({
+            "key": api_key,
+            "q": q_try[:95],
+            "video_type": "film",
+            "safesearch": "true",
+            "per_page": 20,
+        })
+        url = f"https://pixabay.com/api/videos/?{params}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": P2TECH_UA, "Accept": "application/json"}, method="GET")
+            with urllib.request.urlopen(req, timeout=20) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            hits = list(data.get("hits") or [])
+        except Exception as e:
+            print(f"[WARN] Pixabay video search failed ({q_try}): {e}")
+            continue
+
+        ranked: list[tuple[tuple[int, int, int], dict[str, Any], dict[str, Any]]] = []
+        for h in hits:
+            vid_id = int(h.get("id") or 0)
+            if not vid_id or vid_id in used_ids:
+                continue
+            dur = int(h.get("duration") or 0)
+            if dur < 3:
+                continue
+            vids = h.get("videos") or {}
+            # Pick crisp HD/Full-HD variant (medium 1280/1920 or large 1920+) under fast download size
+            chosen_variant = None
+            for tier in ("medium", "large", "small"):
+                cand = vids.get(tier)
+                if cand and cand.get("url") and int(cand.get("width") or 0) >= 640:
+                    chosen_variant = cand
+                    break
+            if not chosen_variant:
+                continue
+            w = int(chosen_variant.get("width") or 0)
+            ht = int(chosen_variant.get("height") or 0)
+            is_port = 1 if ht >= w else 0
+            meets_dur = 1 if dur >= int(min_duration) else 0
+            ranked.append(((is_port, meets_dur, min(dur, 25)), h, chosen_variant))
+
+        if not ranked:
+            continue
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        top_pool = ranked[: min(5, len(ranked))]
+        _, chosen_hit, chosen_var = top_pool[day_pick % len(top_pool)]
+        vid_id = int(chosen_hit["id"])
+        dl_url = str(chosen_var["url"])
+        try:
+            dl_req = urllib.request.Request(dl_url, headers={"User-Agent": P2TECH_UA})
+            with urllib.request.urlopen(dl_req, timeout=45) as resp:
+                mp4_bytes = resp.read()
+            if len(mp4_bytes) < 50_000:
+                continue
+            out_mp4.write_bytes(mp4_bytes)
+            probe_dur = probe_duration(out_mp4)
+            if probe_dur >= 1.5:
+                used_ids.add(vid_id)
+                print(
+                    f"[YARA PIXABAY 4K VIDEO] Scene {scene_idx + 1} fetched: id={vid_id} "
+                    f"query=\"{q_try}\" ({chosen_var.get('width')}x{chosen_var.get('height')}, {probe_dur:.1f}s, {len(mp4_bytes) // 1024}KB)"
+                )
+                return out_mp4, vid_id
+        except Exception as e:
+            print(f"[WARN] Pixabay video download failed for id={vid_id}: {e}")
+            out_mp4.unlink(missing_ok=True)
+
+    return None, None
+
+
 def fetch_pexels_video_broll(
     query: str,
     out_mp4: Path,
@@ -788,17 +890,20 @@ def build_reel_mp4(script: dict[str, Any], voice_gender: str = "female") -> tupl
         clip_durs.append(eff_d)
         scene_chunks.append(build_caption_chunks(scenes[i]["voiceover"], base_d))
 
-    # Step 3: Yara (EMP-010) + Fares (EMP-011) source REAL moving 9:16 commercial B-roll videos via Pexels API (0 EGP!),
+    # Step 3: Yara (EMP-010) + Fares (EMP-011) source REAL moving commercial B-roll videos via Pixabay / Pexels APIs (0 EGP!),
     # falling back gracefully to Nano Banana custom photography or Yara's curated Cairo B-roll library.
     pexels_videos_used = 0
     pexels_ids: list[int] = []
     used_pexels_ids: set[int] = set()
+    used_pixabay_ids: set[int] = set()
     custom_photos_generated = 0
     scene_media: list[tuple[str, Path]] = []
     for idx, scene in enumerate(scenes):
-        pexels_mp4 = work / f"pexels_scene_{idx}.mp4"
-        pexels_q = str(scene.get("pexels_video_query") or "").strip()
-        got_vid, vid_id = fetch_pexels_video_broll(pexels_q, pexels_mp4, clip_durs[idx], used_pexels_ids, scene_idx=idx)
+        broll_mp4 = work / f"moving_broll_{idx}.mp4"
+        video_q = str(scene.get("pexels_video_query") or "").strip()
+        got_vid, vid_id = fetch_pixabay_video_broll(video_q, broll_mp4, clip_durs[idx], used_pixabay_ids, scene_idx=idx)
+        if not got_vid:
+            got_vid, vid_id = fetch_pexels_video_broll(video_q, broll_mp4, clip_durs[idx], used_pexels_ids, scene_idx=idx)
         if got_vid and vid_id:
             scene_media.append(("video", got_vid))
             pexels_videos_used += 1
@@ -949,7 +1054,7 @@ def send_video_to_telegram(
         f"{mtg_line}"
         f"العنوان: {script.get('title_ar', 'ريل P2Tech')}\n"
         f"🎙 الصوت البشري: {voice_used}\n"
-        f"🎥 فيديوهات Pexels المتحركة: {pexels_vids}/4 | صور مخصصة: {custom_imgs}/3 | Grade={cd.get('color_grade')}\n"
+        f"🎥 فيديوهات B-Roll الحقيقية المتحركة: {pexels_vids}/4 | صور مخصصة: {custom_imgs}/3 | Grade={cd.get('color_grade')}\n"
         f"⚡ المدة: {duration:.1f} ثانية • 1080×1920 @ 30fps • ماسترينج صوت إذاعي\n\n"
         f"{script.get('caption_ar', '')[:420]}"
     )
