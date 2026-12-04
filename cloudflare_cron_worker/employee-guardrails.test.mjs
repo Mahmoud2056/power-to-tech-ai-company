@@ -24,6 +24,7 @@ test('all 33 registered employees have explicit governance contracts', () => {
 test('deterministic financial calculator solves CFO, Pricing, and ROI exact math', () => {
   const m1 = computeDeterministicMathAudit('احسب فرق الإيراد المتكرر عن التحصيل لخمس اشتراكات 1999 وصفر تأسيس محصل', 'EMP-027');
   assert.ok(m1);
+  assert.equal(m1.calculations.length, 1);
   assert.equal(m1.calculations[0].committed_mrr_egp, 9995);
   assert.equal(m1.calculations[0].verified_collected_cash_egp, 0);
   assert.equal(m1.calculations[0].uncollected_gap_egp, 9995);
