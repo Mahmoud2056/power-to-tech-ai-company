@@ -26,8 +26,8 @@ test('deterministic financial calculator solves CFO, Pricing, and ROI exact math
   assert.ok(m1);
   assert.equal(m1.calculations.length, 1);
   assert.equal(m1.calculations[0].committed_mrr_egp, 9995);
-  assert.equal(m1.calculations[0].verified_collected_cash_egp, 0);
-  assert.equal(m1.calculations[0].uncollected_gap_egp, 9995);
+  assert.equal(m1.calculations[0].verified_collected_cash_egp, null);
+  assert.equal(m1.calculations[0].uncollected_gap_egp, null);
 
   const m2 = computeDeterministicMathAudit('قارن عوائد 999 و1999 ج.م لصاحب متجر ووضّح أثر رسوم التأسيس 750', 'EMP-006');
   assert.ok(m2);

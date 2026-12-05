@@ -314,14 +314,14 @@
           <strong style="display:block;margin-bottom:4px;">${isEn ? 'Channel Transparency Before You Subscribe' : 'شفافية حالة القنوات والتكاملات قبل الاشتراك'}</strong>
           <div style="margin-bottom:10px;">
             ${isEn
-              ? 'We only advertise channels that are verified and operational. Website AI Assistant, Customer Workspace Approvals, Content Creation, and Facebook Page Publishing are active today. WhatsApp Cloud API outbound messaging and Instagram DM automation require official Meta Business verification/approvals and are NOT active yet.'
-              : 'نلتزم بالشفافية الكاملة قبل الاشتراك: مساعد الموقع الذكي، مساحة العملاء للموافقات، إنتاج المحتوى، والنشر الرسمي على فيسبوك شغالة فعلياً اليوم. أما رسائل واتساب السحابية الصادرة (WhatsApp Cloud API) وأتمتة رسائل إنستجرام (Instagram DM) فهي غير مفعلة حالياً وتنتظر موافقات وتوثيق Meta الرسمي.'}
+              ? 'You can request a website or catalog demo now. We confirm the scope of each channel before you subscribe. Automated WhatsApp and Instagram messaging is currently unavailable.'
+              : 'تقدر تطلب تجربة موقع أو كتالوج دلوقتي. بنأكد لك نطاق كل قناة قبل الاشتراك. الرد الآلي على واتساب وإنستجرام غير متاح حاليًا.' }
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <span class="badge badge-success">${icon('check', 13)} ${isEn ? 'Website AI & Tools: Operational' : 'أدوات وشات الموقع: مفعل'}</span>
-            <span class="badge badge-success">${icon('check', 13)} ${isEn ? 'Facebook Publishing: Operational' : 'النشر على فيسبوك: مفعل'}</span>
-            <span class="badge badge-warning">${icon('clock', 13)} ${isEn ? 'WhatsApp Cloud API: Pending Meta Verification' : 'واتساب بزنس API: بانتظار توثيق Meta'}</span>
-            <span class="badge badge-warning">${icon('clock', 13)} ${isEn ? 'Instagram DM: Pending IG Linking' : 'رسائل إنستجرام: بانتظار ربط IG الرسمي'}</span>
+            <span class="badge badge-success">${icon('check', 13)} ${isEn ? 'Facebook: scope confirmed per project' : 'نطاق فيسبوك حسب الاتفاق'}</span>
+            <span class="badge badge-warning">${icon('clock', 13)} ${isEn ? 'WhatsApp automation: unavailable' : 'الرد الآلي على واتساب: غير متاح'}</span>
+            <span class="badge badge-warning">${icon('clock', 13)} ${isEn ? 'Instagram automation: unavailable' : 'الرد الآلي على إنستجرام: غير متاح'}</span>
           </div>
         </div>
       </div>

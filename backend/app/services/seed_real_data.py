@@ -9,7 +9,7 @@ from ..agents.registry import seed_employees
 from ..config import now_cairo_iso
 from ..db import upsert_memory
 from ..model_router import seed_default_providers
-from .crm import create_lead, queue_outreach
+from .crm import create_lead
 from .demo_factory import generate_personalized_demo
 from .tenants import create_tenant_workspace
 
@@ -554,24 +554,11 @@ def seed_all_company_data(conn: sqlite3.Connection) -> dict[str, int]:
         lead, _ = create_lead(conn, item)
         created_lead_ids.append(lead["id"])
 
-    # 4. Generate 5 Personalized Demos + 5 Pending Founder-Approval First-Contact Drafts (Top 5)
+    # Keep demonstration artifacts separate from contact consent.
     existing_demos = conn.execute("SELECT COUNT(*) FROM demos").fetchone()[0]
     if existing_demos == 0:
         for lid in created_lead_ids[:5]:
-            demo = generate_personalized_demo(conn, lid, expires_in_days=14)
-            msg_ar = (
-                f"أهلاً بحضرتك في {demo['business_name']}، إحنا Power To Tech، متخصصين في التسويق وأتمتة المبيعات بالذكاء الاصطناعي في مصر. "
-                f"جهزنا لكم مراجعة مبدئية ونموذج عملي مخصص لقطاع ({demo['industry']}) قبل أي اتفاق — تحب نشارك معاكم التفاصيل؟"
-            )
-            queue_outreach(
-                conn,
-                lead_id=lid,
-                employee_id="EMP-014",
-                channel="official_business_inquiry",
-                message_ar=msg_ar,
-                personalized_reason=f"Tailored demo {demo['id']} prepared for {demo['business_name']} ({demo['industry']}).",
-                idempotency_key=f"seed_first_contact:{lid}",
-            )
+            generate_personalized_demo(conn, lid, expires_in_days=14)
 
     # 5. Partnerships & Referral Pipeline (Real Egyptian agencies + referral slots)
     partners = [

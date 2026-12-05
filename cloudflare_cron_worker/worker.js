@@ -65,7 +65,7 @@ const EMPLOYEE_ROLES_33 = {
   'EMP-024': ['ندى', 'مديرة نجاح العملاء — متابعة رضا العملاء واستمرارية التجديد الشهري'],
   'EMP-025': ['علي', 'مهندس التكاملات — متابعة Meta Graph وTelegram وWebhooks وحدود الأمان'],
   'EMP-026': ['حسن', 'مهندس البنية السحابية (DevOps) — مراقبة Cloudflare Pages وD1 وCron وGitHub Actions بـ 0 جنيه'],
-  'EMP-027': ['مصطفى', 'المدير المالي (CFO) — تدقيق الكاش المؤكد (0.00 ج.م حالياً)، منع أي مصروفات، وصافي الفائض'],
+  'EMP-027': ['مصطفى', 'المدير المالي (CFO) — تدقيق الكاش المؤكد من مصدر تسوية، منع أي مصروفات، وصافي الفائض'],
   'EMP-028': ['هاجر', 'مديرة ضمان الجودة (QA) — فحص عدم وجود أرقام وهمية أو أخطاء عربية في الفيديوهات والردود'],
   'EMP-029': ['ريم', 'مسؤولة الامتثال والأمان — ضمان الإفصاح عن AI واحترام الرفض وحماية التوكنات وعدم تجاوز قيود Meta'],
   'EMP-030': ['ياسين', 'المدقق المستقل للأداء — تقييم نتائج الفريق وتجارب النمو بصرامة وحقائق فعلية فقط'],
@@ -684,7 +684,7 @@ async function sendFivePmProgressReport(env, db, cairo) {
     perEmp[eid].push(String(t.objective || '').slice(0, 85));
   }
 
-  let executiveRecap = `تم تنفيذ ${todayTasks.length} مهمة حقيقية عبر ${Object.keys(perEmp).length} موظف اليوم مع ${todayCron} دورة Cron مستقلة، دون أي اختلاق للعوائد (الكاش 0.00 ج.م).`;
+  let executiveRecap = `تم تنفيذ ${todayTasks.length} مهمة حقيقية عبر ${Object.keys(perEmp).length} موظف اليوم مع ${todayCron} دورة Cron مستقلة، دون أي اختلاق للعوائد (الكاش غير متاح من مصدر تسوية).`;
   if (env?.GEMINI_API_KEY) {
     const summaryInput = Object.entries(perEmp).slice(0, 12).map(([k, v]) => `${k}(${v.length}): ${v[0]}`).join('\n');
     const g5 = await callGeminiSmartCron(
@@ -704,7 +704,7 @@ async function sendFivePmProgressReport(env, db, cairo) {
     `• المهام المنفذة اليوم: ${todayTasks.length} مهمة (${Object.keys(perEmp).length} موظف نشط اليوم)`,
     `• دورات الـ Cron المستقلة اليوم: ${todayCron} | أخطاء مستردة تقنياً: ${quotaRow?.recovered_errors || 0}`,
     `• فرص OSM اليوم: +${todayOpps} (إجمالي ${m.opps}) | CRM: ${m.leads} | ديموهات: ${m.demos}`,
-    `• متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew}) | الكاش المؤكد: 0.00 ج.م`,
+    `• متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew}) | الكاش المؤكد: غير متاح`,
     ``,
     `✅ تفاصيل ما نفذه الموظفون اليوم حتى الآن:`,
   ];
@@ -855,7 +855,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
             const m = await getLiveBriefingMetrics(db);
             await notifyTelegram(
               env,
-              `📊 ملخص P2Tech 6.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: 0.00 ج.م (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
+              `📊 ملخص P2Tech 6.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: غير متاح (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
             );
           }
         } catch (slotErr) {
@@ -888,7 +888,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
 - صفحة السوشيال الحالية: ${mLive.followers} متابع (+${mLive.netNew}) | المنشورات في السجل: ${mLive.pubs}
 - فرص CRM المسجلة: ${mLive.leads} | الديموهات الحية (${mLive.demos}): ${mLive.recentDemos.join(' ; ') || 'جاهزة في CRM'}
 - فرص OpenStreetMap الموثقة (${mLive.opps}): ${mLive.recentOpps.join(' ; ') || 'صيد 08:15 شغال'}
-- دورات Cron المسجلة: ${mLive.cronRuns} | الكاش المحصّل المؤكد: 0.00 ج.م (الهدف 6 عملاء، الباقات الرسمية: 999، 1,999، 2,999، 4,499 ج.م).
+- دورات Cron المسجلة: ${mLive.cronRuns} | الكاش المحصّل المؤكد: غير متاح (الهدف 6 عملاء، الباقات الرسمية: 999، 1,999، 2,999، 4,499 ج.م).
 
 المهمة المطلوبة منك الآن (${matchedSlot}): ${objective}
 سياسة منع السلوك الضعيف (No Weak Behavior Policy): ممنوع تماماً التوقف عند أول خطأ أو ادعاء الإنجاز بدون دليل أو الاكتفاء بتبرير «القناة مقفولة». شخّص السبب الجذري ← اختبر البديل الشرعي الأذكى مع زياد (EMP-002) وعلي (EMP-025) ← نفّذ ← تحقّق ← وثّق الدليل ← حدّد الخطوة التالية الأفضل.

@@ -246,21 +246,18 @@ export function computeDeterministicMathAudit(objective, empId) {
     const countMatch = text.match(/(\d+)\s*(?:اشتراكات|عملاء)/);
     const count = countMatch ? Number(countMatch[1]) : (/خمس/.test(text) ? 5 : 5);
     const mrr = count * 1999;
-    const setupCollected = /صفر\s*تأسيس|0\s*تأسيس/.test(text) ? 0 : 0;
-    const verifiedCash = 0;
-    const gap = mrr - verifiedCash;
+    const setupCollected = /صفر\s*تأسيس|0\s*تأسيس/.test(text) ? 0 : null;
     calculations.push({
       label: 'MRR_vs_collected_cash',
       formula: `${count} × 1,999 = ${mrr} ج.م/شهر`,
       committed_mrr_egp: mrr,
       setup_collected_egp: setupCollected,
-      verified_collected_cash_egp: verifiedCash,
-      uncollected_gap_egp: gap,
+      verified_collected_cash_egp: null,
+      uncollected_gap_egp: null,
     });
     facts.push(
-      `حساب حتمي موثّق: ${count} اشتراكات × 1,999 ج.م = ${mrr} ج.م/شهر (9995 ج.م) إيراد متكرر ملتزم به (MRR).`,
-      `رسوم التأسيس المحصّلة = ${setupCollected} ج.م | التحصيل النقدي الفعلي المؤكد بإيصال تسوية = 0.00 ج.م.`,
-      `الفرق بين الإيراد المتكرر الملتزم به (${mrr} ج.م) والتحصيل الفعلي (0 ج.م) = ${gap} ج.م غير محصّل بعد (لا يُسجّل كاش إلا بإيصال تسوية فعلي).`
+      `في السيناريو الحسابي: ${count} اشتراكات × 1,999 ج.م = ${mrr} ج.م/شهر (MRR).`,
+      'التحصيل الحقيقي والفرق غير متاحين من السؤال. افصل فرضية رسوم التأسيس عن إجمالي التحصيل الموثق.'
     );
   }
 
@@ -334,7 +331,7 @@ export function computeDeterministicMathAudit(objective, empId) {
   return {
     verified: true,
     currency: 'EGP',
-    verified_collected_cash_egp: 0.0,
+    verified_collected_cash_egp: null,
     calculations,
     prompt_block_ar: `=== بيانات حسابية حتمية موثّقة من خادم P2Tech (التزم بهذه الأرقام حرفياً وممنوع تغييرها) ===\n${facts.map((f, i) => `${i + 1}) ${f}`).join('\n')}`,
   };
