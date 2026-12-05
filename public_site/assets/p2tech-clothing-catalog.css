@@ -1,0 +1,17 @@
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#0d1325;color:#f6f7fa}
+*{box-sizing:border-box}
+body{margin:0;line-height:1.7}
+main{max-width:43rem;margin:auto;padding:1.5rem clamp(1rem,5vw,3rem)}
+header{margin-block:2rem}
+h1{font-size:clamp(1.8rem,6vw,2.8rem);margin-block-end:.25rem}
+p{margin-block:.55rem;color:#d6dcec}
+.brand{color:#f6f7fa;font-weight:750}
+form,aside{border:1px solid #384561;background:#17213a;border-radius:1rem;padding:1.25rem;margin-block:1rem}
+.fields{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.75rem;align-items:center}
+select,button,.cta{font:inherit;padding:.5rem .8rem;border-radius:.5rem}
+select{border:1px solid #7886a6;background:#0d1325;color:#fff}
+.price{font-weight:800;font-size:1.5rem}
+button,.cta{border:0;background:#fde047;color:#151515;cursor:pointer;font-weight:750}
+button:disabled{background:#43506e;color:#e4e7ef;cursor:default}
+.cta{display:inline-block;margin-block-start:.5rem}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}

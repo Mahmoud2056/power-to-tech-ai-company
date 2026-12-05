@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تجربة كتالوج ملابس — P2Tech</title>
+  <link rel="stylesheet" href="/assets/p2tech-clothing-catalog.css">
+  <script src="/assets/p2tech-clothing-catalog.js" defer></script>
+</head>
+<body>
+  <main>
+    <a class="brand" href="/demonstrations/">P2Tech</a>
+    <header>
+      <h1>كتالوج ستوديو قطن</h1>
+      <p>ديمو بمنتجات وأسعار توضيحية لتجربة اختيار المقاس وتجهيز طلب استفسار.</p>
+    </header>
+    <form id="catalog">
+      <div class="fields">
+        <label for="product">الموديل</label>
+        <select id="product" name="product">
+          <option value="cotton">تيشيرت قطن</option>
+          <option value="hoodie">هودي أوفر سايز</option>
+        </select>
+        <label for="size">المقاس</label>
+        <select id="size" name="size">
+          <option value="S">S</option><option value="M" selected>M</option>
+          <option value="L">L</option><option value="XL">XL</option>
+        </select>
+      </div>
+      <p id="price" class="price">٣٤٩ ج.م</p>
+      <p id="availability" role="status"></p>
+      <button id="prepare" type="submit">جهّز طلب استفسار</button>
+      <p id="summary" aria-live="polite"></p>
+    </form>
+    <aside>
+      <p>اختيار المنتج هنا للتجربة. لو عايز كتالوج لمشروعك، ابعت طلب ديمو من نموذج الموقع.</p>
+      <a class="cta" href="/contact/?utm_source=p2tech&amp;utm_medium=demo&amp;utm_campaign=clothing_catalog">اطلب ديمو لمشروعك</a>
+    </aside>
+  </main>
+</body>
+</html>
