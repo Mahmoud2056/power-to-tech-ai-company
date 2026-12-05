@@ -18,7 +18,7 @@
   demo.addEventListener('toggle', () => {
     if (!demo.open || frame) return;
     frame = document.createElement('iframe');
-    frame.src = '/demos/demo-15902d75.html';
+    frame.src = '/demos/p2tech-clothing-catalog.html';
     frame.loading = 'lazy';
     update();
     document.getElementById('p2DemoBody').append(frame);
