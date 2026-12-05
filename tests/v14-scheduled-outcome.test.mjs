@@ -49,3 +49,25 @@ test('scheduled entry point commits linked internal evidence and rolls it all ba
  const runtime=await db.prepare('SELECT tasks_completed,tokens_used FROM employee_runtime').first();
  assert.deepEqual(runtime,{tasks_completed:0,tokens_used:12});
 });
+
+test('staging Worker denies nonfixture DB and confirms a persisted blocked model without network',async t=>{
+ const {runSyntheticAcceptance,default: acceptance}=await import('../cloudflare_cron_worker/acceptance/worker.js');
+ const mf=new Miniflare({modules:true,script:'export default {fetch(){return new Response("fixture");}};',d1Databases:['DB'],compatibilityDate:'2025-03-01'});
+ t.after(()=>mf.dispose());
+ const db=await mf.getD1Database('DB');
+ const nativeFetch=globalThis.fetch;
+ t.mock.method(globalThis,'fetch',(url,opts)=>{
+  assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(url).hostname),'no provider request permitted');
+  return nativeFetch(url,opts);
+ });
+ assert.match((await runSyntheticAcceptance({SYNTHETIC_D1:db})).state,/synthetic_database_required/);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE type='table' AND name='tasks'").first()).n,0);
+ await db.prepare("CREATE TABLE restore_probe (tenant TEXT NOT NULL, marker TEXT NOT NULL)").run();
+ await db.prepare("INSERT INTO restore_probe VALUES ('synthetic-a','seed_ok'),('synthetic-b','untouched')").run();
+ assert.equal((await acceptance.fetch()).status,404);
+ let settle;
+ await acceptance.scheduled({}, {SYNTHETIC_D1:db,GEMINI_API_KEY:'must-not-propagate'}, {waitUntil(p){settle=p;}});
+ await settle;
+ const row=await db.prepare('SELECT COUNT(*) AS n FROM cron_executions WHERE status=? AND tasks_executed=0').bind('blocked_model').first();
+ assert.equal(row.n,1);
+});

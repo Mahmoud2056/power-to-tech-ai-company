@@ -74,13 +74,13 @@ const EMPLOYEE_ROLES_33 = {
   'EMP-033': ['بسمة', 'أخصائية المجتمع وتطوير الأعمال — بناء حضور المجتمعات والمجموعات المصرية وتوسيع شراكات السوق'],
 };
 
-function getCairoNow() {
+function getCairoNow(at = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Cairo',
     year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit',
     hourCycle: 'h23',
-  }).formatToParts(new Date());
+  }).formatToParts(at);
   const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return {
     iso: `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}:${m.second}`,
@@ -741,9 +741,9 @@ async function getAndIncrementQuota(db, dateStr, field, limit) {
   return { allowed: true, current: current + 1, limit };
 }
 
-async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') {
+export async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker', observedTime) {
   const t0 = Date.now();
-  const cairo = getCairoNow();
+  const cairo = getCairoNow(observedTime);
   const db = env.DB;
   if (!db) {
     return { status: 'error', reason: 'D1 binding env.DB missing on Cron Worker', cairo_time: cairo.iso };
