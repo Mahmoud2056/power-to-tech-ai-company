@@ -50,8 +50,35 @@ export async function readFinancialReceipts(db, month) {
       paid_cases: row.paid_cases,
       receipts: row.receipts,
     };
-    return { status: 'RECORDED_UNRECONCILED', recorded_totals: totals };
+    const reviewed = await db.prepare(`SELECT receipt_count,cash_received,refunds,recorded_costs,reviewed_at
+      FROM financial_statement_reviews WHERE period=?`).bind(month).first().catch(() => null);
+    const matchingReview = reviewed?.receipt_count === row.receipts && reviewed.cash_received === row.collected &&
+      reviewed.refunds === row.refunds && reviewed.recorded_costs === row.direct + row.operating;
+    return { status: matchingReview ? 'FOUNDER_RECONCILED' : 'RECORDED_UNRECONCILED', recorded_totals: totals,
+      reconciled_at: matchingReview ? reviewed.reviewed_at : null };
   } catch {
     return unavailable;
   }
+}
+
+export function validStatementReview(body, today) {
+  if (!body || typeof body.source_ref !== 'string' || !REFERENCE.test(body.source_ref) ||
+      typeof body.period !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(body.period) || body.period > today.slice(0, 7)) return false;
+  return ['cash_received', 'refunds', 'recorded_costs'].every(key => Number.isSafeInteger(body[key]) && body[key] >= 0);
+}
+
+export async function reconcileStatement(db, review, now) {
+  const saved = await db.prepare(`INSERT INTO financial_statement_reviews
+    (period,source_ref,receipt_count,cash_received,refunds,recorded_costs,reviewed_by,reviewed_at)
+    SELECT ?,?,COUNT(*),?,?,?,'FOUNDER',? FROM financial_receipts WHERE substr(occurred_on,1,7)=?
+    HAVING COUNT(*) > 0
+      AND SUM(CASE WHEN kind='payment' THEN amount_piastre ELSE 0 END)=?
+      AND SUM(CASE WHEN kind='refund' THEN amount_piastre ELSE 0 END)=?
+      AND SUM(CASE WHEN kind IN ('direct_cost','operating_expense') THEN amount_piastre ELSE 0 END)=?
+    ON CONFLICT(period) DO UPDATE SET source_ref=excluded.source_ref,receipt_count=excluded.receipt_count,
+      cash_received=excluded.cash_received,refunds=excluded.refunds,recorded_costs=excluded.recorded_costs,
+      reviewed_at=excluded.reviewed_at RETURNING period`)
+    .bind(review.period, review.source_ref, review.cash_received, review.refunds, review.recorded_costs, now,
+      review.period, review.cash_received, review.refunds, review.recorded_costs).first();
+  return Boolean(saved);
 }
