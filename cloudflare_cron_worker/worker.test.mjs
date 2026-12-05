@@ -16,6 +16,7 @@ function memoryDB(options = {}) {
   const writes = [];
   return {
     writes,
+    async batch(statements) { return Promise.all(statements.map(stmt => stmt.run())); },
     prepare(sql) {
       let args = [];
       return {
@@ -73,13 +74,19 @@ test('scheduled Worker: generated analysis uses reported tokens, not fake side e
   mockProvider(t, { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'تحليل داخلي للتجربة فقط.' }] } }], usageMetadata: { totalTokenCount: 19 } });
   const DB = memoryDB();
   const res = await tick({ DB, GEMINI_API_KEY: 'synthetic-provider-key' });
-  assert.equal(res.status, 'completed');
+  assert.equal(res.status, 'analysis_ready');
   const task = row(DB, 'INSERT INTO tasks');
-  assert.equal(task[5], 'completed');
+  assert.equal(task[5], 'analysis_ready');
   assert.equal(JSON.parse(task[3]).execution_scope, 'analysis_only');
   assert.match(task[4], /no external action is verified/);
-  assert.deepEqual(row(DB, 'INSERT INTO employee_runtime').slice(1,3), [1, 19]);
-  assert.equal(row(DB, 'INSERT INTO cron_executions')[4], 1);
+  assert.deepEqual(row(DB, 'INSERT INTO employee_runtime').slice(1,3), [0, 19]);
+  assert.equal(row(DB, 'INSERT INTO cron_executions')[4], 0);
+  const outcome = JSON.parse(row(DB, 'INSERT INTO events')[3]);
+  assert.equal(outcome.cron_id, res.id);
+  assert.equal(outcome.task_id, res.task_id);
+  assert.equal(outcome.analysis_generated, true);
+  assert.equal(outcome.externally_verified, false);
+  assert.equal(outcome.provider_receipt_id, null);
 });
 
 test('scheduled Worker: partial model output never counts as completed', async (t) => {

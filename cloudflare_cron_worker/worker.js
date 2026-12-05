@@ -65,7 +65,7 @@ const EMPLOYEE_ROLES_33 = {
   'EMP-024': ['ندى', 'مديرة نجاح العملاء — متابعة رضا العملاء واستمرارية التجديد الشهري'],
   'EMP-025': ['علي', 'مهندس التكاملات — متابعة Meta Graph وTelegram وWebhooks وحدود الأمان'],
   'EMP-026': ['حسن', 'مهندس البنية السحابية (DevOps) — مراقبة Cloudflare Pages وD1 وCron وGitHub Actions بـ 0 جنيه'],
-  'EMP-027': ['مصطفى', 'المدير المالي (CFO) — تدقيق الكاش المؤكد (0.00 ج.م حالياً)، منع أي مصروفات، وصافي الفائض'],
+  'EMP-027': ['مصطفى', 'المدير المالي (CFO) — تدقيق التحصيل من الإيصالات الموثقة، منع أي مصروفات، وصافي الفائض'],
   'EMP-028': ['هاجر', 'مديرة ضمان الجودة (QA) — فحص عدم وجود أرقام وهمية أو أخطاء عربية في الفيديوهات والردود'],
   'EMP-029': ['ريم', 'مسؤولة الامتثال والأمان — ضمان الإفصاح عن AI واحترام الرفض وحماية التوكنات وعدم تجاوز قيود Meta'],
   'EMP-030': ['ياسين', 'المدقق المستقل للأداء — تقييم نتائج الفريق وتجارب النمو بصرامة وحقائق فعلية فقط'],
@@ -855,7 +855,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
             const m = await getLiveBriefingMetrics(db);
             await notifyTelegram(
               env,
-              `📊 ملخص P2Tech 6.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: 0.00 ج.م (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
+              `📊 ملخص P2Tech 6.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 التحصيل المؤكد: غير متحقق منه في التقرير ده (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
             );
           }
         } catch (slotErr) {
@@ -888,7 +888,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
 - صفحة السوشيال الحالية: ${mLive.followers} متابع (+${mLive.netNew}) | المنشورات في السجل: ${mLive.pubs}
 - فرص CRM المسجلة: ${mLive.leads} | الديموهات الحية (${mLive.demos}): ${mLive.recentDemos.join(' ; ') || 'جاهزة في CRM'}
 - فرص OpenStreetMap الموثقة (${mLive.opps}): ${mLive.recentOpps.join(' ; ') || 'صيد 08:15 شغال'}
-- دورات Cron المسجلة: ${mLive.cronRuns} | الكاش المحصّل المؤكد: 0.00 ج.م (الهدف 6 عملاء، الباقات الرسمية: 999، 1,999، 2,999، 4,499 ج.م).
+- دورات Cron المسجلة: ${mLive.cronRuns} | التحصيل المؤكد: غير متحقق منه في التقرير ده (الهدف 6 عملاء، الباقات الرسمية: 999، 1,999، 2,999، 4,499 ج.م).
 
 المهمة المطلوبة منك الآن (${matchedSlot}): ${objective}
 سياسة منع السلوك الضعيف (No Weak Behavior Policy): ممنوع تماماً التوقف عند أول خطأ أو ادعاء الإنجاز بدون دليل أو الاكتفاء بتبرير «القناة مقفولة». شخّص السبب الجذري ← اختبر البديل الشرعي الأذكى مع زياد (EMP-002) وعلي (EMP-025) ← نفّذ ← تحقّق ← وثّق الدليل ← حدّد الخطوة التالية الأفضل.
@@ -916,42 +916,49 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
     await inventTechnicalAlternativeCron(env, db, cairo, recoveredErrors, !isTransientOnly).catch(() => {});
   }
 
-  // A scheduler tick is not proof that an employee completed an actual deliverable.
-  // Generated reports are evidence only of analysis, never of external operations.
+  // Tick, internal analysis, and verified external work are three different outcomes.
   const hasAnalysis = Boolean(aiSummary);
-  const taskStatus = hasAnalysis ? 'completed' : 'blocked';
+  const taskStatus = hasAnalysis ? 'analysis_ready' : 'blocked';
+  const scope = hasAnalysis ? 'analysis_only' : 'attempt_only';
   if (!hasAnalysis) {
     aiSummary = `المجدول سجّل المحاولة، لكن مفيش تحليل مكتمل للموظف: ${execMode}.`;
   }
   const evidence = hasAnalysis
-    ? `Employee analysis generated via ${execMode} at ${cairo.iso} Africa/Cairo; no external action is verified by this record.`
+    ? `Internal analysis via ${execMode} at ${cairo.iso} Africa/Cairo; no external action is verified by this record.`
     : `Cron attempt recorded at ${cairo.iso} Africa/Cairo; no employee analysis generated (${execMode}).`;
-  await db.prepare(
-    `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
-     VALUES (?, ?, 'CLOUDFLARE_CRON', 'Autonomous Cloud', 'cloudflare_cron_worker', ?, ?, ?, '[]', ?, ?, ?)`
-  ).bind(
-    taskId, targetEmp, objective,
-    JSON.stringify({ employee: targetEmp, summary_ar: aiSummary, mode: execMode, usage_tokens_reported: usageTokens, execution_scope: hasAnalysis ? 'analysis_only' : 'attempt_only', recovered_errors: recoveredErrors }),
-    evidence, taskStatus, cairo.iso, cairo.iso
-  ).run();
-
-  await db.prepare(
-    `INSERT INTO employee_runtime (id, status, tasks_completed, tokens_used, updated_at) VALUES (?, 'idle', ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET tasks_completed = tasks_completed + excluded.tasks_completed, tokens_used = tokens_used + excluded.tokens_used, updated_at = excluded.updated_at`
-  ).bind(targetEmp, hasAnalysis ? 1 : 0, usageTokens ?? 0, cairo.iso).run();
-
-  await db.prepare('INSERT INTO events (event_type, actor_id, department, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
-    .bind('cron.independent_execution', targetEmp, 'F', JSON.stringify({ task_id: taskId, task_status: taskStatus, slot: matchedSlot, cairo_time: cairo.iso, recovered_errors: recoveredErrors }), cairo.iso).run();
-
   const cronId = uid('CRN');
   const duration = Date.now() - t0;
-  const finalStatus = !hasAnalysis ? 'blocked_model' : recoveredErrors.length ? 'completed_with_warnings' : 'completed';
-  await db.prepare(
-    `INSERT INTO cron_executions (id, trigger_source, cairo_time, matched_slot, tasks_executed, summary_ar, status, duration_ms, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).bind(cronId, triggerSource, cairo.iso, matchedSlot, hasAnalysis ? 1 : 0, `${targetEmp}: ${objective}`, finalStatus, duration, cairo.iso).run();
-
-  return { id: cronId, status: finalStatus, trigger_source: triggerSource, cairo_time: cairo.iso, matched_slot: matchedSlot, employee_id: targetEmp, task_id: taskId, daily_tasks_used: taskQuota.current, max_daily_tasks: MAX_DAILY_TASKS, recovered_errors: recoveredErrors, duration_ms: duration };
+  const finalStatus = !hasAnalysis ? 'blocked_model' : recoveredErrors.length ? 'analysis_ready_with_warnings' : 'analysis_ready';
+  const outcome = {
+    schema: 'v14.cron_outcome.v1', cron_id: cronId, task_id: taskId, task_status: taskStatus,
+    slot: matchedSlot, cairo_time: cairo.iso, execution_scope: scope,
+    analysis_generated: hasAnalysis, externally_verified: false, provider_receipt_id: null,
+  };
+  try {
+    // D1 batch is atomic: a missing ledger row cannot leave a completed-task counter or a false receipt.
+    await db.batch([
+      db.prepare(
+        `INSERT INTO tasks (id, assigned_employee_id, requester_employee_id, department, worker_group, objective, output_json, completion_evidence, dependency_task_ids_json, status, created_at, updated_at)
+         VALUES (?, ?, 'CLOUDFLARE_CRON', 'Autonomous Cloud', 'cloudflare_cron_worker', ?, ?, ?, '[]', ?, ?, ?)`
+      ).bind(taskId, targetEmp, objective,
+        JSON.stringify({ employee: targetEmp, summary_ar: aiSummary, mode: execMode, usage_tokens_reported: usageTokens, execution_scope: scope, recovered_errors: recoveredErrors }),
+        evidence, taskStatus, cairo.iso, cairo.iso),
+      db.prepare(
+        `INSERT INTO employee_runtime (id, status, tasks_completed, tokens_used, updated_at) VALUES (?, 'idle', ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET tokens_used = tokens_used + excluded.tokens_used, updated_at = excluded.updated_at`
+      ).bind(targetEmp, 0, usageTokens ?? 0, cairo.iso),
+      db.prepare('INSERT INTO events (event_type, actor_id, department, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
+        .bind('cron.independent_execution', targetEmp, 'F', JSON.stringify(outcome), cairo.iso),
+      db.prepare(
+        `INSERT INTO cron_executions (id, trigger_source, cairo_time, matched_slot, tasks_executed, summary_ar, status, duration_ms, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(cronId, triggerSource, cairo.iso, matchedSlot, 0, `${targetEmp}: ${objective}`, finalStatus, duration, cairo.iso),
+    ]);
+  } catch {
+    // Any earlier provider side effects are unknown here, never replay them automatically.
+    return { status: 'outcome_not_committed', cairo_time: cairo.iso, matched_slot: matchedSlot, externally_verified: false };
+  }
+  return { id: cronId, status: finalStatus, trigger_source: triggerSource, cairo_time: cairo.iso, matched_slot: matchedSlot, employee_id: targetEmp, task_id: taskId, execution_scope: scope, externally_verified: false, daily_tasks_used: taskQuota.current, max_daily_tasks: MAX_DAILY_TASKS, recovered_errors: recoveredErrors, duration_ms: duration };
 }
 
 async function validManualTrigger(request, env) {
@@ -982,7 +989,10 @@ export default {
         return new Response('Manual trigger is not authorized.', { status: 401 });
       }
       const res = await runAutonomousTick(env, 'manual_cloud_trigger');
-      return new Response(JSON.stringify(res), { headers: { 'content-type': 'application/json; charset=utf-8' } });
+      return new Response(JSON.stringify(res), {
+        status: ['error', 'outcome_not_committed'].includes(res.status) ? 503 : 200,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      });
     }
     const cnt = env.DB ? await env.DB.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first().catch(() => ({ cnt: 0 })) : { cnt: 0 };
     return new Response(
