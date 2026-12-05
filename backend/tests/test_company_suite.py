@@ -20,7 +20,8 @@ from app.model_router import select_provider_for_task
 def test_env(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("PTT_DEMOS_DIR", str(tmp_path / "demos"))
     db_file = str(tmp_path / "test_ptt.db")
-    app = create_app(db_path=db_file, seed=True)
+    monkeypatch.setattr("app.main.DEMOS_DIR", tmp_path / "demos")
+    app = create_app(db_path=db_file, seed=True, enable_finance_sandbox=True)
     client = TestClient(app)
     return client, db_file
 
@@ -129,6 +130,8 @@ def test_05_sales_state_transitions(test_env):
             "city": "Cairo",
             "source_url": "https://lifecycleshop.eg",
             "contact_value": "contact@lifecycleshop.eg",
+            "source_engine": "Inbound email",
+            "consent_status": "inbound_inquiry",
             "observable_issues": ["Irregular posts", "No WhatsApp bot"],
         },
     ).json()["lead"]
@@ -188,7 +191,7 @@ def test_06_consent_enforcement_and_opt_out(test_env):
 
 # 7. Payment verification before onboarding & unpaid proposal excluded from collected revenue
 def test_07_payment_verification_and_revenue_integrity(test_env):
-    client, _ = test_env
+    client, db_path = test_env
     # Initial real collected revenue MUST be 0 EGP (zero fabrication)
     fin0 = client.get("/api/finance/summary").json()
     assert fin0["actual"]["collected_cash_egp"] == 0.0
@@ -205,14 +208,20 @@ def test_07_payment_verification_and_revenue_integrity(test_env):
         },
     ).json()["lead"]
     lid = lead["id"]
-    client.patch(f"/api/leads/{lid}/stage", json={"target_stage": "Demo Prepared"})
-    client.patch(f"/api/leads/{lid}/stage", json={"target_stage": "Interested"})
-    client.patch(f"/api/leads/{lid}/stage", json={"target_stage": "Proposal"})
+    demo_response = client.post(f"/api/demos/{lid}")
+    assert demo_response.status_code == 200
+    demo = demo_response.json()
+    assert demo["lead_id"] == lid
+    served = client.get(demo["html_path"])
+    assert served.status_code == 200 and "Paying Brand Egypt" in served.text
+    assert client.patch(f"/api/leads/{lid}/stage", json={"target_stage": "Interested"}).status_code == 200
+    assert client.patch(f"/api/leads/{lid}/stage", json={"target_stage": "Proposal"}).status_code == 200
 
     prop = client.post(
         "/api/proposals",
         json={"lead_id": lid, "package_id": "pkg_power_growth", "closer_id": "EMP-016"},
     ).json()
+    assert prop["status"] == "draft"
     assert prop["total_invoice_egp"] == 2749.0  # 1999 + 750 setup
 
     # Unpaid proposal MUST appear in unpaid_invoices_egp, NOT collected_cash_egp!
@@ -220,20 +229,36 @@ def test_07_payment_verification_and_revenue_integrity(test_env):
     assert fin_unpaid["actual"]["collected_cash_egp"] == 0.0
     assert fin_unpaid["actual"]["unpaid_invoices_egp"] == 2749.0
 
-    # Verify payment (marked non-mock for accounting verification inside isolated test DB)
-    paid = client.post(
-        "/api/payments/verify",
-        json={"proposal_id": prop["id"], "amount_egp": 2749.0, "payment_reference": "INSTAPAY-998877", "is_mock_test": False},
-    )
-    assert paid.status_code == 200
-    fin_paid = client.get("/api/finance/summary").json()
-    assert fin_paid["actual"]["collected_cash_egp"] == 2749.0
-    assert fin_paid["actual"]["recognized_revenue_egp"] == 0.0  # Advance payment != recognized profit yet!
-    assert fin_paid["actual"]["unearned_deferred_revenue_egp"] == 2749.0
+    # A client assertion, even with an otherwise valid amount, is not settlement evidence.
+    body = {"proposal_id": prop["id"], "amount_egp": 2749.0,
+            "payment_reference": "fixture/T10-only", "is_mock_test": False}
+    assert client.post("/api/payments/verify", json=body).status_code == 403
+    assert client.patch(f"/api/leads/{lid}/stage", json={"target_stage": "Verified Payment", "payment_verified": True}).status_code == 403
+    with db_session(db_path) as conn:
+        conn.execute("""INSERT INTO verified_proposal_receipts
+            (reference,proposal_id,amount_piastre,environment,evidence_ref,verified_at) VALUES(?,?,?,?,?,?)""",
+            ("fixture/T10-only", prop["id"], 274900, "sandbox", "synthetic-accounting-fixture-07", "2026-12-05T00:00:00Z"))
+    assert client.post("/api/payments/verify", json={**body, "amount_egp": 2749.01}).status_code == 400
+    assert client.post("/api/payments/verify", json=body).status_code == 200
+    assert client.post("/api/payments/verify", json=body).status_code == 200
+    report = client.get("/api/finance/summary").json()["actual"]
+    assert report["collected_cash_egp"] == 0
+    assert report["mrr_egp"] == 0 and report["paying_customers_verified"] == 0
+    with db_session(db_path) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM financial_ledger WHERE entry_type='collected_cash' AND is_mock_test=1 AND customer_id=?", (lid,)).fetchone()[0] == 1
+    assert client.patch(f"/api/leads/{lid}/stage", json={"target_stage": "Onboarding"}).status_code == 200
+    assert client.patch(f"/api/leads/{lid}/stage", json={"target_stage": "Delivery"}).status_code == 200
 
-    # Now onboarding transition succeeds!
-    onboard = client.patch(f"/api/leads/{lid}/stage", json={"target_stage": "Onboarding", "payment_verified": True})
-    assert onboard.status_code == 200
+
+def test_v14_legacy_default_disables_payment_endpoint(test_env):
+    _, db_path = test_env
+    client = TestClient(create_app(db_path=db_path, seed=False))
+    response = client.post("/api/payments/verify", json={
+        "proposal_id": "fixture-proposal", "amount_egp": 1,
+        "payment_reference": "fixture/default-off", "is_mock_test": True,
+    })
+    assert response.status_code == 403
+    assert "disabled" in response.json()["detail"]
 
 
 # 8. Financial calculations & 65% contribution margin gate

@@ -93,7 +93,7 @@ from .services.tenants import (
 )
 
 
-def create_app(db_path: str | None = None, seed: bool = True, enable_live_loop: bool = False) -> FastAPI:
+def create_app(db_path: str | None = None, seed: bool = True, enable_live_loop: bool = False, *, enable_finance_sandbox: bool = False) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         init_db(db_path)
@@ -431,11 +431,15 @@ def create_app(db_path: str | None = None, seed: bool = True, enable_live_loop: 
 
     @app.post("/api/payments/verify")
     def api_verify_payment(body: PaymentVerifyRequest) -> dict[str, Any]:
+        if not enable_finance_sandbox or enable_live_loop or db_path is None:
+            raise HTTPException(status_code=403, detail="Legacy finance sandbox is disabled.")
         with db_session(db_path) as conn:
             try:
-                res = verify_payment(conn, body.proposal_id, body.amount_egp, body.payment_reference, body.is_mock_test)
+                res = verify_payment(conn, body.proposal_id, body.amount_egp, body.payment_reference)
                 refresh_competitions(conn)
                 return res
+            except PermissionError as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
             except (ValueError, KeyError) as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
 

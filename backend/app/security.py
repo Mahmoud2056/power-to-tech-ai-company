@@ -7,6 +7,7 @@ import json
 import re
 import sqlite3
 from typing import Any
+from time import time
 
 from .config import WEBHOOK_APP_SECRET, now_cairo_iso
 from .db import get_control, log_event
@@ -92,20 +93,63 @@ def is_emergency_stop_active(conn: sqlite3.Connection) -> bool:
     return get_control(conn, "emergency_stop", "false").lower() == "true"
 
 
+def check_contact_eligibility(
+    lead_row: sqlite3.Row, channel: str, *, conn: sqlite3.Connection | None = None,
+    purpose: str = "marketing", now_ms: int | None = None,
+) -> tuple[bool, str]:
+    """A CRM flag or public directory is not evidence of channel permission."""
+    if int(lead_row["suppressed"]) == 1 or lead_row["consent_status"] == "opted_out":
+        return False, "BLOCKED_SUPPRESSED_OR_OPTED_OUT"
+    if not channel or channel != lead_row["contact_channel"]:
+        return False, "BLOCKED_CONSENT_CHANNEL_MISMATCH"
+    if purpose not in ("inquiry_reply", "marketing"):
+        return False, "BLOCKED_PURPOSE_UNSUPPORTED"
+    if conn is None:
+        return False, "BLOCKED_CONSENT_EVIDENCE_UNAVAILABLE"
+    expected_status = "inbound_inquiry" if purpose == "inquiry_reply" else "opted_in"
+    if lead_row["consent_status"] != expected_status:
+        return False, "BLOCKED_NO_EXPLICIT_OUTREACH_CONSENT"
+    recipient = str(lead_row["contact_value"] or "")
+    if not recipient:
+        return False, "BLOCKED_RECIPIENT_UNAVAILABLE"
+    recipient_digest = hashlib.sha256(f"{channel}\0{recipient}".encode()).hexdigest()
+    try:
+        proof = conn.execute(
+            """SELECT source_kind, captured_ms, expires_ms, withdrawn_ms
+              FROM verified_contact_permissions WHERE lead_id=? AND channel=? AND purpose=?
+              AND recipient_digest=?""",
+            (lead_row["id"], channel, purpose, recipient_digest),
+        ).fetchone()
+    except sqlite3.Error:
+        return False, "BLOCKED_CONSENT_EVIDENCE_UNAVAILABLE"
+    if proof is None:
+        return False, "BLOCKED_NO_VERIFIED_CONSENT_EVIDENCE"
+    now = int(time() * 1000) if now_ms is None else now_ms
+    if proof["withdrawn_ms"] is not None:
+        return False, "BLOCKED_CONSENT_WITHDRAWN"
+    if not proof["captured_ms"] <= now < proof["expires_ms"]:
+        return False, "BLOCKED_CONSENT_NOT_CURRENT"
+    if purpose == "inquiry_reply":
+        if proof["source_kind"] != "verified_inbound" or now - proof["captured_ms"] >= 86_400_000:
+            return False, "BLOCKED_INQUIRY_WINDOW_OR_SOURCE"
+    elif proof["source_kind"] != "verified_explicit_opt_in":
+        return False, "BLOCKED_MARKETING_CONSENT_SOURCE"
+    return True, "VERIFIED_CHANNEL_AND_PURPOSE_PERMISSION"
+
+
 def check_outreach_compliance(
     conn: sqlite3.Connection,
     lead_row: sqlite3.Row,
     message_ar: str,
+    channel: str,
 ) -> tuple[bool, str]:
     """EMP-029 Reem compliance gate for external communications."""
     if is_emergency_stop_active(conn):
         return False, "BLOCKED_BY_EMERGENCY_STOP: Global emergency stop is active."
 
-    if int(lead_row["suppressed"]) == 1 or lead_row["consent_status"] == "opted_out":
-        return False, "BLOCKED_SUPPRESSED_OR_OPTED_OUT: Recipient declined or is on suppression list."
-
-    if int(lead_row["contact_eligible"]) != 1:
-        return False, "BLOCKED_INELIGIBLE_CHANNEL: Lead contact channel not verified eligible."
+    eligible, reason = check_contact_eligibility(lead_row, channel, conn=conn)
+    if not eligible:
+        return False, reason
 
     injected, patterns = detect_prompt_injection(message_ar)
     if injected:

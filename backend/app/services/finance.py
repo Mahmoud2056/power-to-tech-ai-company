@@ -154,17 +154,12 @@ def get_financial_summary(conn: sqlite3.Connection, include_mock: bool = False) 
         ),
         2,
     )
-    paid_customers_count = int(
-        conn.execute("SELECT COUNT(DISTINCT lead_id) FROM proposals WHERE payment_verified = 1").fetchone()[0]
-    )
-    mrr_egp = round(
-        float(
-            conn.execute(
-                "SELECT COALESCE(SUM(monthly_amount_egp), 0) FROM proposals WHERE payment_verified = 1"
-            ).fetchone()[0]
-        ),
-        2,
-    )
+    evidence_environment = "" if include_mock else "AND r.environment = 'production'"
+    membership = f"""FROM proposals p JOIN verified_proposal_receipts r ON p.id=r.proposal_id
+        AND r.reference=p.payment_reference WHERE p.payment_verified=1 AND r.consumed_at IS NOT NULL
+        {evidence_environment}"""
+    paid_customers_count = int(conn.execute("SELECT COUNT(DISTINCT p.lead_id) " + membership).fetchone()[0])
+    mrr_egp = round(float(conn.execute("SELECT COALESCE(SUM(p.monthly_amount_egp),0) " + membership).fetchone()[0]), 2)
 
     total_cash_outflow = round(
         direct_delivery + onboarding_costs + infra_costs + ai_costs + ad_spend + referral_commissions + refunds,

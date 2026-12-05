@@ -4,14 +4,16 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import time
 import uuid
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from urllib.parse import urlparse
 
 from ..config import now_cairo_iso
 from ..db import log_event
 from ..models import ALLOWED_STAGE_TRANSITIONS, SALES_STAGES
-from ..security import check_or_record_idempotency, check_outreach_compliance
+from ..security import check_contact_eligibility, check_or_record_idempotency, check_outreach_compliance
 from .finance import record_ledger_entry, validate_package_profitability
 
 
@@ -79,7 +81,9 @@ def create_lead(conn: sqlite3.Connection, payload: dict[str, Any]) -> tuple[dict
         bool(payload.get("source_verified", True)),
     )
     closer_id, closer_strategy = _pick_fair_closer(conn)
-    stage = "Qualified" if score >= 60 else "Discovered"
+    consent = payload.get("consent_status", "public_business_inquiry_pending_approval")
+    has_inquiry = consent == "inbound_inquiry" and str(payload.get("source_engine", "")).lower().startswith("inbound ") and bool(issues)
+    stage = "Qualified" if has_inquiry and score >= 60 else "Discovered"
     lead_id = f"LEAD-{uuid.uuid4().hex[:8].upper()}"
     now = now_cairo_iso()
 
@@ -91,7 +95,7 @@ def create_lead(conn: sqlite3.Connection, payload: dict[str, Any]) -> tuple[dict
             consent_status, contact_eligible, suppressed, observable_issues_json,
             qualification_score, recommended_package_id, stage, assigned_hunter_id,
             assigned_closer_id, closer_strategy, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             lead_id,
@@ -105,7 +109,7 @@ def create_lead(conn: sqlite3.Connection, payload: dict[str, Any]) -> tuple[dict
             1 if payload.get("source_verified", True) else 0,
             payload.get("contact_channel", "official_website_form"),
             payload["contact_value"],
-            payload.get("consent_status", "public_business_inquiry_pending_approval"),
+            "inbound_inquiry" if has_inquiry else "opted_out" if consent == "opted_out" else "public_business_inquiry_pending_approval",
             json.dumps(issues, ensure_ascii=False),
             score,
             rec_pkg,
@@ -155,7 +159,7 @@ def update_lead_consent(
         raise KeyError(f"Lead not found: {lead_id}")
 
     is_suppressed = 1 if (suppressed or consent_status == "opted_out") else 0
-    contact_eligible = 0 if is_suppressed else 1
+    contact_eligible = 0  # UI flags never create verified consent evidence.
     now = now_cairo_iso()
     conn.execute(
         """
@@ -166,6 +170,8 @@ def update_lead_consent(
         (consent_status, is_suppressed, suppression_reason, contact_eligible, now, lead_id),
     )
     if is_suppressed:
+        conn.execute("UPDATE verified_contact_permissions SET withdrawn_ms = max(captured_ms, ?) WHERE lead_id = ? AND withdrawn_ms IS NULL",
+                     (int(time.time() * 1000), lead_id))
         # Immediately cancel any pending outreach drafts for opted-out leads
         conn.execute(
             "UPDATE outreach_queue SET status = 'blocked_compliance', compliance_notes = 'Suppressed/Opt-out applied', updated_at = ? WHERE lead_id = ? AND status = 'pending_review'",
@@ -199,16 +205,15 @@ def transition_lead_stage(
     if target_stage not in allowed:
         raise ValueError(f"Illegal sales lifecycle transition: {current} -> {target_stage}. Allowed: {sorted(allowed)}")
 
-    if target_stage == "Verified Payment" and not payment_verified:
-        raise PermissionError("Cannot enter 'Verified Payment' stage without verified payment proof.")
-
-    if target_stage == "Onboarding":
+    if target_stage in ("Verified Payment", "Onboarding", "Delivery", "Renewal"):
         paid = conn.execute(
-            "SELECT COUNT(*) FROM proposals WHERE lead_id = ? AND payment_verified = 1",
+            """SELECT 1 FROM proposals p JOIN verified_proposal_receipts r
+            ON r.proposal_id=p.id AND r.reference=p.payment_reference
+            WHERE p.lead_id=? AND p.payment_verified=1 AND r.consumed_at IS NOT NULL LIMIT 1""",
             (lead_id,),
-        ).fetchone()[0]
-        if paid == 0 and not payment_verified:
-            raise PermissionError("Section 13 invariant: Payment must be verified before initiating Onboarding.")
+        ).fetchone()
+        if not paid:
+            raise PermissionError("Verified and consumed finance evidence is required; request flags do not count.")
 
     conn.execute(
         "UPDATE leads SET stage = ?, updated_at = ? WHERE id = ?",
@@ -242,7 +247,7 @@ def queue_outreach(
     if not lead:
         raise KeyError(f"Lead not found: {lead_id}")
 
-    ok, compliance_note = check_outreach_compliance(conn, lead, message_ar)
+    ok, compliance_note = check_outreach_compliance(conn, lead, message_ar, channel)
     outreach_id = f"OUT-{uuid.uuid4().hex[:8].upper()}"
     now = now_cairo_iso()
     status = "pending_review" if ok else "blocked_compliance"
@@ -291,8 +296,9 @@ def approve_outreach(conn: sqlite3.Connection, outreach_id: str, approve: bool) 
         raise KeyError(f"Outreach not found: {outreach_id}")
     lead = conn.execute("SELECT * FROM leads WHERE id = ?", (row["lead_id"],)).fetchone()
     if approve:
-        if int(lead["suppressed"]) == 1 or lead["consent_status"] == "opted_out":
-            raise PermissionError("Cannot approve outreach for an opted-out or suppressed recipient.")
+        eligible, reason = check_contact_eligibility(lead, row["channel"], conn=conn)
+        if not eligible:
+            raise PermissionError(reason)
         new_status = "approved"
     else:
         new_status = "rejected"
@@ -346,7 +352,7 @@ def create_proposal(
         INSERT INTO proposals (
             id, lead_id, package_id, monthly_amount_egp, setup_fee_egp,
             total_invoice_egp, status, payment_verified, closer_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'sent', 0, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, 'draft', 0, ?, ?, ?)
         """,
         (prop_id, lead_id, package_id, monthly, setup, total, closer_id, now, now),
     )
@@ -373,16 +379,46 @@ def verify_payment(
     prop = conn.execute("SELECT * FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
     if not prop:
         raise KeyError(f"Proposal not found: {proposal_id}")
+    def piastres(value):
+        try:
+            amount = Decimal(str(value)) * 100
+            return int(amount) if amount.is_finite() and amount == amount.to_integral_value() and 0 < amount <= 100_000_000_000 else None
+        except (InvalidOperation, ValueError, OverflowError):
+            return None
+
+    requested = piastres(amount_egp)
+    expected = piastres(prop["total_invoice_egp"])
+    if requested is None or requested != expected:
+        raise ValueError("The receipt amount must exactly match the proposal total in piastres.")
+    if not isinstance(payment_reference, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{4,120}", payment_reference):
+        raise ValueError("Invalid receipt reference.")
+    try:
+        proof = conn.execute(
+            "SELECT * FROM verified_proposal_receipts WHERE reference=? AND proposal_id=? AND amount_piastre=?",
+            (payment_reference, proposal_id, requested),
+        ).fetchone()
+    except sqlite3.Error as exc:
+        raise PermissionError("Verified finance evidence unavailable.") from exc
+    if proof is None:
+        raise PermissionError("No independently verified finance receipt matches the proposal.")
+    if proof["environment"] != "sandbox":
+        raise PermissionError("Production settlement reconciliation is not enabled in this legacy path.")
     if int(prop["payment_verified"]) == 1:
-        return dict(prop)
-
-    expected = float(prop["total_invoice_egp"])
-    if amount_egp < expected:
-        raise ValueError(f"Underpayment rejected: received {amount_egp} EGP < invoice total {expected} EGP.")
-
+        if proof["consumed_at"] and prop["payment_reference"] == payment_reference:
+            return dict(prop)
+        raise PermissionError("Historical payment has no matching consumed finance evidence.")
+    # This route accepts only sandbox evidence. Caller-supplied mock/paid flags never select an environment.
+    is_mock_test = True
+    amount_egp = requested / 100
     now = now_cairo_iso()
+    consumed = conn.execute(
+        "UPDATE verified_proposal_receipts SET consumed_at=? WHERE reference=? AND consumed_at IS NULL",
+        (now, payment_reference),
+    )
+    if consumed.rowcount != 1:
+        raise PermissionError("Finance receipt is already consumed or no longer available.")
     conn.execute(
-        "UPDATE proposals SET status = 'paid_verified', payment_verified = 1, payment_reference = ?, updated_at = ? WHERE id = ?",
+        "UPDATE proposals SET status = 'paid_sandbox', payment_verified = 1, payment_reference = ?, updated_at = ? WHERE id = ?",
         (payment_reference, now, proposal_id),
     )
     conn.execute(

@@ -524,16 +524,13 @@
     const failedTasks = state.tasks.filter((t) => String(t.status || '').includes('fail')).length;
     const completedTasks = state.tasks.filter((t) => t.status === 'completed').length;
     const activeEmps = state.employees.filter((e) => e.status === 'working' || e.status === 'active').length;
-    const collectedEgp = Number(state.finance?.verified_collected_revenue_egp ?? state.finance?.collected_cash_egp ?? 0);
-    const expensesEgp = Number(state.finance?.actual_expenses_egp ?? 0);
-    const netEgp = collectedEgp - expensesEgp;
     const followers = Number(state.audience?.kpis?.current_followers ?? 46);
 
     if (state.activeView === 'overview') {
       const hasProof = (t) => t.status === 'completed' && String(t.completion_evidence || '').trim().length > 0;
       const verified = state.tasks.filter(hasProof);
       const qualified = state.leads.filter((l) => ['qualified','contact eligible','contacted','interested','demo','proposal'].includes(String(l.stage || '').toLowerCase()));
-      const rawRevenue = state.finance?.verified_collected_revenue_egp ?? state.finance?.collected_cash_egp;
+      const rawRevenue = state.finance?.actual?.collected_cash_egp ?? state.finance?.verified_collected_revenue_egp ?? state.finance?.collected_cash_egp;
       const fmt = new Intl.NumberFormat(en ? 'en-EG' : 'ar-EG');
       const amount = Number.isFinite(Number(rawRevenue)) && rawRevenue !== null && rawRevenue !== undefined ? fmt.format(Number(rawRevenue)) + (en ? ' EGP' : ' ج.م') : '—';
       const todayByDate = {};
@@ -928,7 +925,7 @@
     if (state.activeView === 'finance') {
       return `
         <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Verified Cash Collected' : 'الكاش المحصل المؤكد'}</div><div class="kpi-value">${collectedEgp.toFixed(2)} EGP</div></div>
+          <div class="kpi-card"><div class="kpi-label">${en ? 'Verified Cash Collected' : 'الكاش المحصل المؤكد'}</div><div class="kpi-value">${Number.isFinite(state.finance?.actual?.collected_cash_egp) ? state.finance.actual.collected_cash_egp.toFixed(2) + ' EGP' : en ? 'Unavailable' : 'غير متاح'}</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Month-1 Paid Ad Spend' : 'ميزانية إعلانات الشهر 1'}</div><div class="kpi-value">0.00 EGP</div><div class="kpi-sub">${en ? 'Hard-locked 0 EGP' : 'مقفول برمجياً 0 ج.م'}</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Month-1 Revenue Target' : 'هدف إيراد الشهر 1'}</div><div class="kpi-value">18,494 EGP</div><div class="kpi-sub">6 Customers</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Target Net Surplus' : 'هدف الفائض الصافي'}</div><div class="kpi-value">10,000+ EGP</div></div>

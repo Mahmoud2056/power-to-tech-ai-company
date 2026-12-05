@@ -1,0 +1,25 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {onRequest} from '../functions/api/ops/task-evidence-v14.js';
+const origin='https://1234abcd.power-to-tech-ai-company.pages.dev';
+const secret='a_synthetic_token_only_for_local_tests';
+test('task history Preview route authenticates, bounds queries and returns no task text',async ()=>{
+ let reads=0;
+ const DB={prepare:()=>({bind:()=>({all:async()=>{reads++;return {results:[{id:'TSK-FIXTURE-1',status:'completed',output_json:'{"execution_scope":"analysis_only","secret":"private model detail"}',created_at:'2026-12-05T00:00:00.000Z'}]}}})})};
+ const env={DB,FOUNDER_AUTH_TOKEN:secret,P2TECH_TASK_EVIDENCE_V14_MODE:'preview_readonly',CF_PAGES_URL:origin,CF_PAGES_BRANCH:'p2tech-v14-recovery'};
+ const req=(p='',options={},e=env,o=origin)=>onRequest({env:e,request:new Request(o+'/api/ops/task-evidence-v14'+p,options)});
+ const auth={headers:{'x-founder-token':secret}};
+ assert.equal((await req('',auth,env,'https://power-to-tech-ai-company.pages.dev')).status,404);
+ assert.equal((await req('',auth,{...env,CF_PAGES_BRANCH:'main'})).status,404);
+ assert.equal((await req('',auth,{...env,FOUNDER_AUTH_TOKEN:undefined})).status,401);
+ assert.equal((await req()).status,401);
+ assert.equal((await req('',{...auth,method:'POST'})).status,405);
+ assert.equal((await req('?limit=101',auth)).status,400);
+ assert.equal((await req('?limit=1&limit=2',auth)).status,400);
+ assert.equal(reads,0);
+ const r=await req('?limit=1',auth);
+ assert.equal(r.status,200);
+ const body=await r.text();assert.doesNotMatch(body,/private model detail/);
+ assert.equal(JSON.parse(body).history_modified,false);
+ assert.equal(JSON.parse(body).items.length,1);assert.equal(reads,1);
+});

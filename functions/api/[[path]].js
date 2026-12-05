@@ -3,6 +3,7 @@
 // Interactive Voice Meetings & Meeting-to-Task automation, Organic Audience Growth Engine, Free Value Tools,
 // Official Meta Graph API v22.0, WhatsApp Business Cloud API, Founder Telegram Control Center, Gemini Live/TTS Voice Abstraction.
 import { VIDEO_RUNNER_REPO, VIDEO_RUNNER_SCHEDULE_UTC, requestVideoRender } from '../_video-runner.js';
+import { readFinancialReceipts, recordVerifiedReceipt, validateReceipt } from '../_financial-receipts.js';
 import { SEED_DATA } from '../_data.js';
 import { pilotTurn } from '../_meeting-turn-pilot.js';
 import { internalColleagueStyle, isColleagueConversation, gateInternalColleagueIdentity, isOwnPagePublicationQuestion, ownPagePublicationStatus } from '../_internal-colleague-voice.js';
@@ -612,8 +613,8 @@ async function buildCompanyLiveSnapshot(env) {
     active_contingency: contingencies.map((c) => `[${c.id} • ${c.owner_employee_id}] ${String(c.alternative_ar || '').slice(0, 180)}`).join(' ; '),
     cron_runs: cronRuns,
     tasks_done: tasksDone,
-    verified_cash_egp: 0.0,
-    paying_customers: 0,
+    verified_cash_egp: null,
+    paying_customers: null,
     month_1_targets: '6 paying customers, ~18,494 EGP revenue, >=10,000 EGP surplus, 0 EGP ads, +100..300 organic followers',
     packages_official: 'POWER START 999 ج.م/شهر | POWER GROWTH 1,999 ج.م/شهر + 750 تأسيس | POWER SALES 2,999 ج.م/شهر + 750 تأسيس | POWER AUTOPILOT 4,499 ج.م/شهر + 750 تأسيس (+ باقات إكسبرس من 750 ج.م)',
     website_and_free_tools: 'https://power-to-tech-ai-company.pages.dev/ (مركز الأدوات المجانية /free-tools/ + صفحة الأسعار /pricing/ + الديموهات /demos/ + التواصل /contact/ + الخصوصية /privacy/)',
@@ -636,7 +637,7 @@ ${P2TECH_B2B_IDENTITY_LOCK}
 
 ${roleContract ? `عقد دورك الإلزامي (${emp.id}):\n${roleContract}\n` : ''}
 بيانات شركة P2Tech الحية الموثّقة الآن من قاعدة البيانات (${snapshot.cairo_now}):
-- الكاش المحصّل المؤكد: ${snapshot.verified_cash_egp} ج.م | العملاء الدافعون: ${snapshot.paying_customers}/6 | أهداف الشهر 1: ${snapshot.month_1_targets}
+- الكاش المحصّل المؤكد: غير متاح | عدد العملاء الدافعين غير متاح، والهدف ٦ | أهداف الشهر 1: ${snapshot.month_1_targets}
 - مؤشرات الحساب التاريخي إن وُجدت: ${snapshot.followers} متابع (صافي ${snapshot.net_new_followers}). مؤشرات صفحة P2Tech الجديدة تتطلب إثباتًا منفصلًا من الحساب الجديد. أحدث سجلات المحتوى: ${snapshot.recent_social_pubs.join(' ; ') || 'لا توجد منشورات موثقة في السجل'}
 - فرص OpenStreetMap الحقيقية المؤكدة: ${snapshot.verified_osm_opportunities.join(' ; ') || 'استخدم أداة البحث لفتح فرص جديدة'}
 - أبرز العملاء في CRM (${snapshot.leads_count}): ${snapshot.top_leads.join(' ; ')}
@@ -1023,14 +1024,14 @@ async function buildFivePmReportEdge(env, sendTg = true) {
 - دورات Cron المستقلة اليوم: ${cronToday} | أخطاء تم معالجتها تلقائياً بالبديل التقني: ${recoveredErrors}
 - فرص OSM جديدة اليوم: ${oppsToday} | عملاء CRM اليوم: ${leadsToday} | ديموهات اليوم: ${demosToday} | منشورات فيسبوك اليوم: ${pubsToday}
 - متابعو Power2Tech الحاليون: ${ag.kpis.current_followers} (صافي +${ag.kpis.net_new_followers})
-- الكاش المحصل اليوم: 0.00 ج.م | البديل التقني النشط: ${latestAlt?.id || 'متاح عبر الموقع وفيسبوك'}
+- الكاش المحصل اليوم: غير متاح | البديل التقني النشط: ${latestAlt?.id || 'متاح عبر الموقع وفيسبوك'}
 
 اكتب خلاصة صادقة ومركزة بالعامية المصرية (4 إلى 6 سطور): ماذا تم فعلاً، أين توجد فجوة/عائق، وكيف يغطي البديل التقني قبل نهاية اليوم.`,
     { maxTokens: 700, temperature: 0.35 }
   );
 
   const auditSummary = gRep?.text ||
-    `حتى الساعة 5:00 مساءً نُفذت ${todayTasks.length} مهمة عبر ${Object.keys(byEmp).length} موظف و${cronToday} دورة Cron مستقلة بتكلفة 0 ج.م، وتم اكتشاف ${oppsToday} فرصة OSM. الكاش المحصل ما زال 0.00 ج.م ويتطلب متابعة إغلاق ديموهات CRM وتفعيل البديل التقني عبر الموقع وفيسبوك.`;
+    `حتى الساعة 5:00 مساءً نُفذت ${todayTasks.length} مهمة عبر ${Object.keys(byEmp).length} موظف و${cronToday} دورة Cron مستقلة بتكلفة 0 ج.م، وتم اكتشاف ${oppsToday} فرصة OSM. الكاش المحصل غير متاح من مصدر تسوية ويتطلب متابعة إغلاق ديموهات CRM وتفعيل البديل التقني عبر الموقع وفيسبوك.`;
 
   const reportText =
 `🌆 تقرير الإنجاز الفعلي الساعة 5:00 مساءً — Power To Tech (${todayStr})
@@ -1041,7 +1042,7 @@ async function buildFivePmReportEdge(env, sendTg = true) {
 • دورات Cron اليوم: ${cronToday} | تعافي ذاتي بالبديل: ${recoveredErrors}
 • فرص OSM اليوم: ${oppsToday} | عملاء جدد اليوم: ${leadsToday} | ديموهات اليوم: ${demosToday}
 • منشورات اليوم: ${pubsToday} | متابعو Power2Tech: ${ag.kpis.current_followers} (+${ag.kpis.net_new_followers})
-• 💰 الكاش المؤكد: 0.00 ج.م (العملاء الدافعون: 0/6)
+• 💰 الكاش المؤكد وعدد العملاء الدافعين: غير متاحين من مصدر تسوية
 
 🔎 الخلاصة التنفيذية:
 ${auditSummary}
@@ -1240,15 +1241,17 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   }
 
   const identityRejected = gated.governance.qa_violations.includes('unverified_human_identity_or_personal_history');
-  const hasAnalysis = hasCandidate && !identityRejected;
+  const qaRejected = hasCandidate && !gated.governance.qa_gate_passed;
+  const hasAnalysis = hasCandidate && !qaRejected;
   const usedModel = llmRes?.model || null;
   const status = hasAnalysis ? 'completed' : 'blocked';
   const mode = unmet.length ? 'blocked_dependency'
     : hasAnalysis ? `live_${usedModel.replace(/[^a-z0-9]/gi, '_')}`
     : identityRejected ? 'internal_identity_unverified'
+    : qaRejected ? 'qa_rejected'
     : !env?.GEMINI_API_KEY ? 'missing_gemini_key'
     : llmRes?.partial ? 'incomplete_provider_response' : 'gemini_provider_unavailable';
-  const summaryAr = (hasAnalysis || identityRejected) ? gated.text
+  const summaryAr = (hasAnalysis || qaRejected) ? gated.text
     : unmet.length ? 'المهمة مستنية مهمة سابقة ما اكتملتش.'
     : 'المحاولة اتسجلت، لكن مزود الذكاء الاصطناعي ما رجعش بتحليل مكتمل.';
   const taskId = uid('TSK');
@@ -1303,17 +1306,18 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   return taskObj;
 }
 
-function buildFinanceSummary(controls) {
+async function buildFinanceSummary(controls, db) {
+  const now = nowCairo();
+  const ledger = await readFinancialReceipts(db, now.slice(0, 7));
   return {
     currency: 'EGP',
-    as_of: nowCairo(),
+    as_of: now,
+    ledger_status: ledger.status,
+    recorded_totals: ledger.recorded_totals,
     actual: {
-      collected_cash_egp: 0.0, recognized_revenue_egp: 0.0, unearned_deferred_revenue_egp: 0.0,
-      mrr_egp: 0.0, unpaid_invoices_egp: 0.0, paying_customers_verified: 0,
-      direct_delivery_costs_egp: 0.0, onboarding_costs_egp: 0.0, infra_costs_egp: 0.0,
-      ai_usage_costs_egp: 0.0, ad_spend_egp: 0.0, referral_commissions_egp: 0.0,
-      refunds_egp: 0.0, tax_provisions_egp: 0.0, founder_labor_egp: 0.0,
-      total_cash_outflow_egp: 0.0, operating_cash_surplus_egp: 0.0, accounting_profit_egp: 0.0, target_progress_pct: 0.0,
+      status: 'UNAVAILABLE', collected_cash_egp: null, recognized_revenue_egp: null,
+      mrr_egp: null, unpaid_invoices_egp: null, paying_customers_verified: null,
+      total_cash_outflow_egp: null, operating_cash_surplus_egp: null,
     },
     provisional_month1_target: {
       label: 'Provisional Month-1 Target Model (NOT actual realized revenue)',
@@ -1612,30 +1616,29 @@ export async function onRequest(context) {
     if (method!=='POST') return jsonRes({detail:'الطريقة مش مدعومة.'},405);
     if (!db) return jsonRes({detail:'قاعدة البيانات مش متاحة.'},503);
   }
-  if (db) await ensureD1(db);
-
-  // Founder Auth Protection (Section 23 & 29):
-  // When env.FOUNDER_AUTH_TOKEN is configured in Cloudflare Secrets, protect ALL non-public GET & mutation endpoints!
+  // A missing founder secret must not open the operations API.
   const PUBLIC_PREFIXES = ['auth/', 'analyzer', 'packages', 'webhooks/', 'tools/', 'customer/'];
   const isPublicReelAudio = method === 'GET' && /^reels\/[^/]+\/audio$/.test(path);
   const isPublicPath = isPublicReelAudio || PUBLIC_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
   const suppliedToken = request.headers.get('x-founder-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const authRequired = Boolean(env && env.FOUNDER_AUTH_TOKEN);
-  const authValid = !authRequired || timingSafeEqualStr(suppliedToken, env.FOUNDER_AUTH_TOKEN);
+  const authValid = authRequired && timingSafeEqualStr(suppliedToken, env.FOUNDER_AUTH_TOKEN);
 
   if (path === 'auth/status' && method === 'GET') {
-    return jsonRes({ auth_required: authRequired, authenticated: authValid, mode: authRequired ? 'founder_token_rotated_locked' : 'open_until_secret_configured' });
+    return jsonRes({ auth_required: true, authenticated: authValid, mode: authRequired ? 'founder_token_rotated_locked' : 'founder_secret_missing_locked' });
   }
   if (path === 'auth/verify' && method === 'POST') {
     const b = await request.json().catch(() => ({}));
     const tok = String(b.token || suppliedToken || '');
-    const ok = !authRequired || timingSafeEqualStr(tok, env.FOUNDER_AUTH_TOKEN);
+    const ok = authRequired && timingSafeEqualStr(tok, env.FOUNDER_AUTH_TOKEN);
     if (!ok) return jsonRes({ authenticated: false, detail: 'رمز المؤسس غير صحيح.' }, 401);
     return jsonRes({ authenticated: true, auth_required: authRequired });
   }
-  if (authRequired && !isPublicPath && !authValid) {
+  if (!isPublicPath && !authValid) {
     return jsonRes({ detail: 'UNAUTHORIZED: Valid Founder token required (X-Founder-Token / Bearer).' }, 401);
   }
+
+  if (db) await ensureD1(db);
 
   try {
     // ------------------------------------------------------------------
@@ -1892,7 +1895,7 @@ export async function onRequest(context) {
         auto_pilot_enabled: controls.auto_pilot_enabled,
         operation_mode: controls.operation_mode,
         controls,
-        finance: buildFinanceSummary(controls),
+        finance: await buildFinanceSummary(controls, db),
         audience_kpis: ag.kpis,
         pipeline: {
           total_opportunities: leads.length,
@@ -2140,7 +2143,20 @@ export async function onRequest(context) {
       });
     }
 
-    if (path === 'finance/summary' && method === 'GET') return jsonRes(buildFinanceSummary(controls));
+    if (path === 'finance/summary' && method === 'GET') return jsonRes(await buildFinanceSummary(controls, db));
+    if (path === 'finance/receipts' && method === 'POST') {
+      if (!authRequired || !authValid) return jsonRes({ detail: 'Founder authorization required.' }, 401);
+      if (!db) return jsonRes({ detail: 'Financial ledger unavailable.' }, 503);
+      const body = await request.json().catch(() => null);
+      const now = nowCairo();
+      if (!validateReceipt(body, now.slice(0, 10))) return jsonRes({ detail: 'Invalid receipt.' }, 400);
+      try {
+        const result = await recordVerifiedReceipt(db, body, now);
+        return jsonRes({ status: result }, result === 'recorded' ? 201 : result === 'already_recorded' ? 200 : 409);
+      } catch {
+        return jsonRes({ detail: 'Financial ledger unavailable.' }, 503);
+      }
+    }
     if (path === 'finance/projections' && method === 'POST') return jsonRes(buildProjections(await request.json()));
     if (path === 'finance/expense' && method === 'POST') {
       const body = await request.json();
