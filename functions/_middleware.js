@@ -1,3 +1,4 @@
+import {readInsightsFromPreview} from './_insights-preview-gate-v14.js';
 // Staging-only fence. The deployment is not an application environment.
 const reply=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function onRequest({request,env}){
@@ -7,6 +8,7 @@ export async function onRequest({request,env}){
  if(!['GET','HEAD'].includes(request.method))return reply(405,{state:'preview_read_only'});
  if(url.pathname==='/api/v14-preview-status')
    return reply(200,{version:'v14-acceptance-preview-1',mode:'static_acceptance_only',production_data_bound:false,customer_actions:false});
+ if(url.pathname==='/api/ops/meta-insights-v14')return readInsightsFromPreview({request,env});
  if(/^\/(?:api|health|reels)(?:\/|$)/i.test(url.pathname))return reply(404,{state:'preview_api_disabled'});
  // Only forward to the static asset binding, not next(): no other Pages function can execute.
  if(typeof env?.ASSETS?.fetch!=='function')return reply(503,{state:'assets_unavailable'});
