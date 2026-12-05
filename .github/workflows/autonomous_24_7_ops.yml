@@ -6,8 +6,12 @@ on:
     - cron: '*/15 * * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   autonomous_cycle:
+    if: github.repository == 'engmahmoud2057-netizen/power-to-tech-ai-company'
     runs-on: ubuntu-latest
     steps:
       - name: Verify Cloudflare and D1 (read-only)

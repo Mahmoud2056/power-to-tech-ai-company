@@ -2,6 +2,7 @@
 // Features: 31 AI Employees (incl. EMP-031 Assem), D1 persistence, DST-aware Africa/Cairo 13:00 Standup,
 // Interactive Voice Meetings & Meeting-to-Task automation, Organic Audience Growth Engine, Free Value Tools,
 // Official Meta Graph API v22.0, WhatsApp Business Cloud API, Founder Telegram Control Center, Gemini Live/TTS Voice Abstraction.
+import { VIDEO_RUNNER_REPO, VIDEO_RUNNER_SCHEDULE_UTC, requestVideoRender } from '../_video-runner.js';
 import { SEED_DATA } from '../_data.js';
 import { pilotTurn } from '../_meeting-turn-pilot.js';
 import { internalColleagueStyle, isColleagueConversation, gateInternalColleagueIdentity, isOwnPagePublicationQuestion, ownPagePublicationStatus } from '../_internal-colleague-voice.js';
@@ -617,7 +618,7 @@ async function buildCompanyLiveSnapshot(env) {
     packages_official: 'POWER START 999 ج.م/شهر | POWER GROWTH 1,999 ج.م/شهر + 750 تأسيس | POWER SALES 2,999 ج.م/شهر + 750 تأسيس | POWER AUTOPILOT 4,499 ج.م/شهر + 750 تأسيس (+ باقات إكسبرس من 750 ج.م)',
     website_and_free_tools: 'https://power-to-tech-ai-company.pages.dev/ (مركز الأدوات المجانية /free-tools/ + صفحة الأسعار /pricing/ + الديموهات /demos/ + التواصل /contact/ + الخصوصية /privacy/)',
     fb_page: `صفحة P2Tech الرسمية الوحيدة النشطة (Graph Page ID ${NEW_P2TECH_PAGE_ID} | Meta App ${NEW_P2TECH_APP_ID} — النشر التلقائي 24/7 والرد التلقائي على Messenger مفعّلين بتفويض كامل للرئيس التنفيذي عمر EMP-001؛ وتم فصل الصفحة القديمة تماماً لمنع التشتيت)`,
-    cloud_video_mp4_studio: 'GitHub Actions Mahmoud2056/power-to-tech-ai-company (.github/workflows/cloud_video_studio.yml — ريلز سينمائية 1080x1920 30fps بصوت بشري مصري تُنشر تلقائياً مرتين يومياً الساعة 09:00 صباحاً و18:00 مساءً القاهرة على صفحة P2Tech)',
+    cloud_video_mp4_studio: `GitHub Actions ${VIDEO_RUNNER_REPO} | ${VIDEO_RUNNER_SCHEDULE_UTC} | رندر للمراجعة`,
     external_blockers: 'صفحة P2Tech (1476777775520022) شغالة حياً في النشر والـ Reels وردود Messenger؛ قفل WhatsApp Cloud API الوحيد هو كود Meta 131031 (بانتظار توثيق النشاط التجاري Business Verification على Business Portfolio 1903375904175671)، وتطبيق WhatsApp Business على موبايل المؤسس يعمل يدوياً بشكل مستقل.',
   };
 }
@@ -1143,23 +1144,10 @@ async function executeFounderToolIntent(env, text) {
   } else if (/(اعمل|نزل|انشر|شغل).*(ريل|فيديو|reel)/i.test(text)) {
     defaultTarget = 'EMP-011';
     const rOut = await generateAndSaveCloudReel(env, text, false);
-    let ghDispatch = 'scheduled_0900_and_1800_cairo_github_actions';
-    if (env?.GITHUB_WORKFLOW_TOKEN) {
-      try {
-        const ghResp = await fetch('https://api.github.com/repos/Mahmoud2056/power-to-tech-ai-company/actions/workflows/cloud_video_studio.yml/dispatches', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.GITHUB_WORKFLOW_TOKEN}`,
-            Accept: 'application/vnd.github+json',
-            'User-Agent': 'P2Tech-Autonomous-Studio',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ ref: 'main', inputs: { topic: text.slice(0, 140), voice: 'female', publish_to_facebook: 'true' } }),
-        });
-        ghDispatch = ghResp.ok ? 'dispatched_live_github_actions_render_and_publish' : `github_dispatch_http_${ghResp.status}`;
-      } catch (_) {}
-    }
-    extraContext = `[فارس EMP-011 وليلى EMP-008 ونور EMP-009 جهّزوا الريل الفوري (${rOut.id})]:\n• المعاينة التفاعلية: ${rOut.live_url}\n• حالة الرندر والنشر MP4 على صفحة P2Tech (${NEW_P2TECH_PAGE_ID}): ${ghDispatch}\n• الجدول اليومي المستقل: 2 ريلز يومياً الساعة 09:00 صباحاً و18:00 مساءً بتوقيت القاهرة بدون موافقة يدوية.`;
+    const ghDispatch = (await getControls(env)).emergency_stop
+      ? 'blocked_by_emergency_stop'
+      : await requestVideoRender(env);
+    extraContext = `[اتجهزت معاينة Reel رقم ${rOut.id}]:\n• المعاينة: ${rOut.live_url}\n• حالة طلب رندر GitHub: ${ghDispatch}\n• الرندر للمراجعة. النشر يحتاج موافقة وإيصال منفصلين.`;
   }
   return { defaultTarget, extraContext };
 }

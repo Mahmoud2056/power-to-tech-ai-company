@@ -27,6 +27,7 @@ import json
 import os
 import re
 import shutil
+import hashlib
 import struct
 import subprocess
 import urllib.error
@@ -50,7 +51,6 @@ LOGO_PATH = (
         else ROOT / "brand" / "logo_primary.png"
     )
 )
-MASTER_FEMALE_FALLBACK = ROOT / "video_studio" / "audio" / "master_female_studio.m4a"
 OUT_DIR = Path(os.environ.get("CLOUD_VIDEO_OUT_DIR", str(ROOT / "cloud_video_studio" / "out")))
 
 GEMINI_VOICES_FEMALE = ["Aoede", "Kore", "Leda", "Zephyr"]
@@ -75,7 +75,7 @@ COUNCIL_FALLBACK = {
         "transition_style": "smoothleft",
         "accent_hex": "#fde047",
         "yara_art_choice": "لقطات تجارية دافية مخصصة + عنصر زجاجي واحد رفيع في مشهدين فقط.",
-        "hager_qa": "معتمد: صادق 100%، بدون وعود وهمية، ومدة سريعة تحت 26 ثانية.",
+        "hager_qa": "مسودة تحتاج مراجعة تحريرية مستقلة.",
     },
     "title_ar": "العميل في مصر مبيستناش للصبح",
     "caption_ar": (
@@ -299,7 +299,7 @@ def synthesize_gemini_human_voice(
                 print(f"[VOICE] Real Human Gemini Studio TTS generated: model={model}, voice={voice_name}, bytes={len(raw)}")
                 return out_wav, f"{model}:{voice_name}"
             except Exception as e:
-                print(f"[WARN] Gemini TTS {model} failed: {e}")
+                print(f"[WARN] Gemini TTS {model} failed: {type(e).__name__}")
 
     # Secondary neural Egyptian Arabic voice (edge-tts) so brand-new scripts ALWAYS match audio accurately
     try:
@@ -312,14 +312,9 @@ def synthesize_gemini_human_voice(
             print(f"[VOICE] Egyptian Neural TTS generated: edge-tts:{edge_voice}")
             return out_wav, f"edge_tts:{edge_voice}"
     except Exception as e:
-        print(f"[WARN] edge-tts secondary voice failed: {e}")
+        print(f"[WARN] Egyptian TTS failed: {type(e).__name__}")
 
-    # Guaranteed real human Egyptian female fallback (Launch Reel #1 studio master!)
-    if MASTER_FEMALE_FALLBACK.exists():
-        run_cmd(["ffmpeg", "-y", "-i", str(MASTER_FEMALE_FALLBACK), "-ar", "48000", "-ac", "2", str(out_wav)])
-        print("[VOICE] Using Studio Master Egyptian Female fallback (master_female_studio.m4a)")
-        return out_wav, "studio_master_female_fallback"
-    raise RuntimeError("No Gemini human voice or studio master fallback available.")
+    raise RuntimeError("NARRATION_UNAVAILABLE: no audio was generated for this script.")
 
 
 PIXABAY_BANNED_TAGS = {
@@ -1315,11 +1310,12 @@ def publish_video_to_facebook(
 def main() -> int:
     topic = os.environ.get("VIDEO_TOPIC", "").strip()
     voice_gender = os.environ.get("VIDEO_VOICE", "female").strip().lower()
-    publish_fb = os.environ.get("PUBLISH_TO_FACEBOOK", "true").strip().lower() in ("1", "true", "yes")
+    publish_fb = os.environ.get("PUBLISH_TO_FACEBOOK", "false").strip().lower() in ("1", "true", "yes")
+    send_tg = os.environ.get("SEND_TO_TELEGRAM", "false").strip().lower() in ("1", "true", "yes")
     slot = os.environ.get("REEL_SLOT", "auto").strip()
 
     print(f"=== P2TECH v8.5 — AUTONOMOUS 2X DAILY WORLD-CLASS REELS STUDIO (SLOT={slot}, PAGE={P2TECH_PAGE_ID}) ===")
-    meeting = fetch_employee_meeting_decision(slot)
+    meeting = fetch_employee_meeting_decision(slot) if publish_fb else None
     meeting_id = None
     visual_direction = ""
     if meeting and not topic:
@@ -1337,7 +1333,14 @@ def main() -> int:
     print(f"[COUNCIL] Source={script.get('script_source')} | Title={script.get('title_ar')}")
     print(f"[TOOLS_CHOSEN] {json.dumps(script.get('creative_decisions', {}), ensure_ascii=False)}")
 
-    mp4_path, dur, voice_used, custom_imgs, pexels_vids, pexels_ids = build_reel_mp4(script, voice_gender=voice_gender)
+    script_bytes = json.dumps(script, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    try:
+        mp4_path, dur, voice_used, custom_imgs, pexels_vids, pexels_ids = build_reel_mp4(script, voice_gender=voice_gender)
+    except RuntimeError as error:
+        if not str(error).startswith("NARRATION_UNAVAILABLE:"):
+            raise
+        print(str(error))
+        return 2
     size_mb = mp4_path.stat().st_size / (1024 * 1024)
     print(f"[RENDERED] {mp4_path} ({size_mb:.2f} MB, {dur:.1f}s, voice={voice_used}, pexels_4k_vids={pexels_vids}/4 {pexels_ids}, nano_banana_imgs={custom_imgs})")
 
@@ -1358,7 +1361,9 @@ def main() -> int:
             and fb_res.get("reel_url")):
         script = dict(script)
         script["caption_ar"] = f"تم التأكد من النشر على صفحة P2Tech:\n{fb_res['reel_url']}\n\n{script.get('caption_ar', '')}"
-    tg_res = send_video_to_telegram(mp4_path, script, dur, voice_used, custom_imgs, pexels_vids=pexels_vids, meeting_id=meeting_id)
+    tg_res = {"status": "telegram_disabled_by_default"}
+    if send_tg:
+        tg_res = send_video_to_telegram(mp4_path, script, dur, voice_used, custom_imgs, pexels_vids=pexels_vids, meeting_id=meeting_id)
     print("[TELEGRAM]", json.dumps(tg_res, ensure_ascii=False)[:400])
 
     manifest = {
@@ -1366,6 +1371,13 @@ def main() -> int:
         "version": "v8.5-p2tech-autonomous-pexels-video-reels",
         "page_id": P2TECH_PAGE_ID,
         "slot": slot,
+        "render_status": "render_completed" if qa["qa_passed"] else "technical_qa_failed",
+        "source_sha": os.environ.get("GITHUB_SHA"),
+        "run_id": os.environ.get("GITHUB_RUN_ID"),
+        "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+        "render_repository": os.environ.get("GITHUB_REPOSITORY"),
+        "render_script_sha256": hashlib.sha256(script_bytes).hexdigest(),
+        "artifact_sha256": hashlib.sha256(mp4_path.read_bytes()).hexdigest(),
         "employee_meeting_id": meeting_id,
         "video_file": mp4_path.name,
         "duration_sec": round(dur, 2),
@@ -1379,11 +1391,12 @@ def main() -> int:
         "technical_qa": qa,
         "script": script,
         "telegram_ok": bool(tg_res.get("ok")),
+        "telegram_status": tg_res["status"],
         "facebook_result": fb_res,
     }
     (OUT_DIR / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("[DONE] P2Tech v8.5 Autonomous Reel Studio completed at 0 EGP!")
-    return 0
+    print("[RENDER STATUS]", manifest["render_status"])
+    return 0 if qa["qa_passed"] else 3
 
 
 if __name__ == "__main__":

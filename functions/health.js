@@ -1,3 +1,5 @@
+import { VIDEO_RUNNER_REPO, VIDEO_RUNNER_WORKFLOW, VIDEO_RUNNER_SCHEDULE_UTC } from './_video-runner.js';
+
 // Power To Tech 5.0 — Cloudflare Pages /health Edge Function (DST-aware Africa/Cairo + D1 status)
 function nowCairoIso() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -42,13 +44,13 @@ export async function onRequest(context) {
       active_facebook_page_id: '1476777775520022',
       active_meta_app_id: '1872749660528296',
       autonomous_ceo_mode: true,
-      deployment: 'Cloudflare Pages + D1 + Scheduled Cron Worker + GitHub Actions 2x Daily Reels (24/7 Cloud Independent, 0 EGP)',
+      deployment: 'Cloudflare Pages + D1 + Scheduled Cron Worker + GitHub Actions review renders',
       timestamp_cairo: nowCairoIso(),
       timezone: 'Africa/Cairo',
       employees_registered: 33,
       lightweight_workers: 7,
       daily_founder_standup_cairo: '13:00',
-      daily_reels_schedule_cairo: ['09:00', '18:00'],
+      video_render_schedule_utc: VIDEO_RUNNER_SCHEDULE_UTC,
       d1_connected: d1Connected,
       durable_tasks_count: durableTasks,
       cron_executions_count: cronExecutions,
@@ -64,7 +66,9 @@ export async function onRequest(context) {
       whatsapp_configured: Boolean(env && env.P2TECH_WA_ACCESS_TOKEN && env.P2TECH_NEXT_WA_PHONE_ID),
       telegram_configured: Boolean(env && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_FOUNDER_CHAT_ID),
       founder_auth_locked: Boolean(env && env.FOUNDER_AUTH_TOKEN),
-      autonomous_cloud_video: 'github_actions:Mahmoud2056/power-to-tech-ai-company (.github/workflows/cloud_video_studio.yml @ 09:00 & 18:00 Cairo)',
+      autonomous_cloud_video: `github_actions:${VIDEO_RUNNER_REPO}/${VIDEO_RUNNER_WORKFLOW}`,
+      video_runner_mode: 'render_for_review',
+      video_dispatch_token_configured: Boolean(env?.GITHUB_WORKFLOW_TOKEN),
       emergency_stop: emergencyStop,
     }),
     {
