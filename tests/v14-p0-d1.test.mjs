@@ -93,6 +93,24 @@ test('signed inbound eligibility is scoped, replay cannot undo opt-out, approval
  assert.equal(await claimFounderApproval(DB,action,now),false);
  await DB.prepare("UPDATE system_controls SET value='true' WHERE key='control_publishing'").run();
  assert.equal(await claimFounderApproval(DB,{...action,payload:'wrong'},now),false);
+ assert.equal(await claimFounderApproval(DB,{...action,operation:'unknown_publish'},now),false);
+ assert.equal(await claimFounderApproval(DB,action,now+600000),false);
+ await DB.prepare("UPDATE system_controls SET value='true' WHERE key='emergency_stop'").run();
+ assert.equal(await claimFounderApproval(DB,action,now),false);
+ await DB.prepare("UPDATE system_controls SET value='false' WHERE key='emergency_stop'").run();
  const won=await Promise.all([claimFounderApproval(DB,action,now),claimFounderApproval(DB,action,now)]);
  assert.deepEqual(won.sort(),[false,true]);
+ const recipient={...event,recipientId:'4444455555'};
+ const reply={...action,operation:'messenger_reply',subjectId:'synthetic-reply',
+   reply:{recipientId:recipient.recipientId,inboundId:recipient.inboundId}};
+ await DB.prepare("INSERT OR REPLACE INTO system_controls(key,value,updated_at) VALUES ('control_external_communication','true','fixture')").run();
+ assert.ok(await recordFounderApproval(DB,reply,now));
+ assert.equal(await claimFounderApproval(DB,reply,now),false);
+ await recordSignedInquiry(DB,recipient,now);
+ const other={...recipient,recipientId:'9999911111'};
+ await recordSignedInquiry(DB,other,now);
+ assert.equal(await claimFounderApproval(DB,{...reply,reply:{...reply.reply,recipientId:other.recipientId}},now),false);
+ assert.equal(await claimFounderApproval(DB,{...reply,reply:{...reply.reply,inboundId:'different'}},now),false);
+ assert.equal(await claimFounderApproval(DB,reply,now),true);
+ assert.equal(await claimFounderApproval(DB,reply,now),false);
 });
