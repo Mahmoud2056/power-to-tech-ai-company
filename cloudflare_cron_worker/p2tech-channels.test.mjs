@@ -80,7 +80,7 @@ test('verifyP2TechPageIdentity rejects legacy Power2Tech Page 146942974167044 an
   assert.equal(good.followers_count, 12);
 });
 
-test('Messenger inbound message drafts AI reply, deduplicates by mid, and only sends when live_approved', async (t) => {
+test('Messenger inbound message drafts AI reply, deduplicates by mid, and requires an individual approval even when live_approved is set', async (t) => {
   let sendCalls = 0;
   t.mock.method(globalThis, 'fetch', async (url) => {
     const s = String(url);
@@ -116,15 +116,15 @@ test('Messenger inbound message drafts AI reply, deduplicates by mid, and only s
   );
   assert.equal(dup.deduplicated, true);
 
-  // Live approved mode sends verified reply from Page 1476777775520022
+  // A feature flag alone never authorizes an external reply.
   const liveRes = await processInboundChannelMessage(
     { DB: db, GEMINI_API_KEY: 'synthetic-key', P2TECH_MESSENGER_AUTO_REPLY: 'live_approved', P2TECH_PAGE_ACCESS_TOKEN: 'synthetic-p2tech-token' },
     { channel: 'messenger', externalMid: 'm_in_002', pageOrPhoneId: P2TECH_PAGE_ID, senderId: '999000111', messageText: 'عايز ديمو لمتجر ملابس ومقاسات' }
   );
   assert.equal(liveRes.assigned_employee_id, 'EMP-024');
-  assert.equal(liveRes.delivery_status, 'sent_via_p2tech_messenger_api');
-  assert.equal(liveRes.outgoing_message_id, 'm_verified_out_1');
-  assert.equal(sendCalls, 1);
+  assert.equal(liveRes.delivery_status, 'draft_pending_approval');
+  assert.equal(liveRes.outgoing_message_id, null);
+  assert.equal(sendCalls, 0);
 });
 
 test('24/7 P2Tech Facebook growth cycle verifies Page ID 1476777775520022 and creates verified unpublished draft by default', async (t) => {

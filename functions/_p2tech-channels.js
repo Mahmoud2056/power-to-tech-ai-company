@@ -1,3 +1,4 @@
+import { recordSignedInquiry } from './_channel-authorization.js';
 import { channelVoiceWasDisclosed, employeeVoiceInstructions, falselyClaimsHumanIdentity, hasEmployeeAIDisclosure, plainEmployeeVoice } from './_employee-voice-eg.js';
 
 // P2Tech (by Power To Tech) — Isolated Omnichannel AI Employee Engine (Messenger + WhatsApp + Facebook Page Growth).
@@ -307,68 +308,19 @@ export async function sendP2TechMessengerReply(token, recipientPsid, text) {
       }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (resp.ok && typeof data?.message_id === 'string' && data.message_id) {
+    if (resp.ok && data?.recipient_id === recipientPsid && typeof data.message_id === 'string' && data.message_id) {
       return { sent: true, status: 'sent_via_p2tech_messenger_api', message_id: data.message_id };
     }
-    return { sent: false, status: `meta_send_rejected_http_${resp.status}`, error: data?.error?.message || null };
+    return { sent: false, status: resp.ok ? 'meta_send_unconfirmed' : `meta_send_rejected_http_${resp.status}` };
   } catch {
     return { sent: false, status: 'meta_send_network_error' };
   }
 }
 
 /**
- * Sends a verified WhatsApp Cloud API reply ONLY when configured with P2Tech WhatsApp Cloud token & phone ID.
- */
-async function sendP2TechWhatsAppReply(env, recipientWaId, text) {
-  const token = env?.P2TECH_WA_ACCESS_TOKEN || env?.WHATSAPP_CLOUD_ACCESS_TOKEN;
-  const phoneId = env?.P2TECH_NEXT_WA_PHONE_ID || env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID;
-  if (!token || !phoneId) return { sent: false, status: 'draft_ready_requires_wa_cloud_token' };
-  if (env?.P2TECH_WA_TEST_RECIPIENT && String(recipientWaId) !== String(env.P2TECH_WA_TEST_RECIPIENT)) {
-    return { sent: false, status: 'draft_ready_non_test_recipient_held' };
-  }
-  try {
-    const resp = await fetch(`https://graph.facebook.com/v22.0/${phoneId}/messages`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      redirect: 'manual',
-      signal: AbortSignal.timeout(12000),
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to: String(recipientWaId),
-        type: 'text',
-        text: { body: String(text).slice(0, 1000) },
-      }),
-    });
-    const data = await resp.json().catch(() => ({}));
-    const msgId = data?.messages?.[0]?.id || null;
-    if (resp.ok && msgId) {
-      return { sent: true, status: 'sent_via_whatsapp_cloud_api', message_id: msgId };
-    }
-    return { sent: false, status: `wa_send_rejected_http_${resp.status}`, error: data?.error?.message || null };
-  } catch {
-    return { sent: false, status: 'wa_send_network_error' };
-  }
-}
-
-async function notifyFounderTelegram(env, text) {
-  if (!env?.TELEGRAM_BOT_TOKEN || !env?.TELEGRAM_FOUNDER_CHAT_ID) return false;
-  try {
-    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: AbortSignal.timeout(6000),
-      body: JSON.stringify({ chat_id: env.TELEGRAM_FOUNDER_CHAT_ID, text: String(text).slice(0, 3900) }),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Full end-to-end inbound handler for P2Tech Messenger or WhatsApp messages.
  * Deduplicates by external_mid, routes to the right AI employee, drafts grounded Egyptian Arabic reply,
- * logs CRM Lead + Task in D1, and ONLY dispatches externally when explicitly authorized by env flags.
+ * and stores a CRM lead and internal draft. Delivery uses the separately approved inbox route.
  */
 export async function processInboundChannelMessage(env, {
   channel,
@@ -378,6 +330,7 @@ export async function processInboundChannelMessage(env, {
   senderName = '',
   messageText,
   isSimulation = false,
+  signedInboundTimestamp = null,
 }) {
   const db = env?.DB;
   const now = nowIsoCairo();
@@ -401,6 +354,13 @@ export async function processInboundChannelMessage(env, {
   }
 
   const route = routeCustomerMessage(messageText);
+  if (!isSimulation && db && signedInboundTimestamp !== null) {
+    await recordSignedInquiry(db, {
+      channel, assetId: String(pageOrPhoneId || ''), recipientId: String(senderId || ''),
+      inboundId: externalMid, inboundMs: Number(signedInboundTimestamp), optedOut: route.intent === 'opt_out',
+    }).catch(() => {});
+  }
+
 
   // Pull bounded conversation history for multi-turn context
   const history = [];
@@ -422,29 +382,10 @@ export async function processInboundChannelMessage(env, {
     history,
   });
 
-  // Delivery gate: NEVER send externally during simulation or before live_approved flag
-  let deliveryStatus = isSimulation ? 'simulation_draft_only_not_sent' : 'draft_pending_approval';
-  let approvalStatus = route.intent === 'opt_out' ? 'auto_compliance_opt_out' : 'pending_approval';
-  let outgoingId = null;
-
-  if (!isSimulation) {
-    if (channel === 'messenger' && env?.P2TECH_MESSENGER_AUTO_REPLY === 'live_approved') {
-      const token = env.P2TECH_PAGE_ACCESS_TOKEN || env.P2TECH_MESSENGER_TEST_ACCESS_TOKEN;
-      const sendRes = await sendP2TechMessengerReply(token, senderId, generated.replyAr);
-      deliveryStatus = sendRes.status;
-      if (sendRes.sent) {
-        outgoingId = sendRes.message_id;
-        approvalStatus = 'auto_approved_live_window';
-      }
-    } else if (channel === 'whatsapp' && env?.P2TECH_WA_AUTO_REPLY === 'live_approved') {
-      const sendRes = await sendP2TechWhatsAppReply(env, senderId, generated.replyAr);
-      deliveryStatus = sendRes.status;
-      if (sendRes.sent) {
-        outgoingId = sendRes.message_id;
-        approvalStatus = 'auto_approved_live_window';
-      }
-    }
-  }
+  // Public delivery requires an individual founder approval after reviewing the stored draft.
+  const deliveryStatus = isSimulation ? 'simulation_draft_only_not_sent' : 'draft_pending_approval';
+  const approvalStatus = route.intent === 'opt_out' ? 'auto_compliance_opt_out' : 'pending_approval';
+  const outgoingId = null;
 
   const inboxId = makeId('INB');
   const leadId = isSimulation ? null : makeId('LEAD');
@@ -485,8 +426,9 @@ export async function processInboundChannelMessage(env, {
           contact_channel: channel,
           contact_value: String(senderId),
           consent_status: 'inbound_customer_initiated',
-          qualification_score: route.intent === 'demo_request' || route.intent === 'pricing_inquiry' ? 86 : 75,
-          stage: 'Qualified',
+          qualification_score: route.intent === 'demo_request' || route.intent === 'pricing_inquiry' ? 86 : 40,
+          stage: route.intent === 'demo_request' || route.intent === 'pricing_inquiry' ? 'Qualified' : 'New',
+          contact_eligible: false,
           assigned_closer_id: route.employeeId,
           created_at: now,
         }),
@@ -518,12 +460,6 @@ export async function processInboundChannelMessage(env, {
     ).run().catch(() => {});
   }
 
-  if (!isSimulation) {
-    await notifyFounderTelegram(
-      env,
-      `💬 رسالة واردة على P2Tech (${channel}) — ${route.employeeName} (${route.employeeId})\nالنية: ${route.intent}\nالعميل: ${String(messageText || '').slice(0, 180)}\nالرد المقترح:\n${generated.replyAr}\nالحالة: ${deliveryStatus}${outgoingId ? ` (ID: ${outgoingId})` : ''}`
-    );
-  }
 
   return {
     id: inboxId,
@@ -553,7 +489,7 @@ export async function processInboundChannelMessage(env, {
  *    ONLY when P2TECH_PAGE_PUBLISH_MODE === 'live_publish'.
  * 3) Optionally triages recent page comments for buying intent (Youssef EMP-004 + Nada EMP-024).
  */
-export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forceDraftOnly = false } = {}) {
+export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual' } = {}) {
   const db = env?.DB;
   const now = nowIsoCairo();
   const today = now.slice(0, 10);
@@ -639,7 +575,7 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
       author_employee_id: 'EMP-009',
       reviewer_employee_id: 'EMP-012',
       qa_status: 'passed_internal_policy',
-      approval_status: env?.P2TECH_PAGE_PUBLISH_MODE === 'live_publish' && !forceDraftOnly ? 'auto_approved_growth_schedule' : 'pending_founder_approval',
+      approval_status: 'pending_founder_approval',
       publish_status: 'queued_in_d1',
       meta_asset_id: null,
       meta_post_url: null,
@@ -666,11 +602,11 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
 
   // 3. Execute on Meta Graph API ONLY if P2Tech Page token is valid & pinned to 1476777775520022
   if (result.page_identity?.ok && !contentRow.meta_asset_id) {
-    const livePublish = env?.P2TECH_PAGE_PUBLISH_MODE === 'live_publish' && !forceDraftOnly;
+    const livePublish = false;
     try {
       const form = new URLSearchParams({
         message: contentRow.caption_ar,
-        published: livePublish ? 'true' : 'false',
+        published: 'false',
       });
       const resp = await fetch(`${META_GRAPH_V27}/${P2TECH_PAGE_ID}/feed`, {
         method: 'POST',
@@ -689,9 +625,9 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
           signal: AbortSignal.timeout(10000),
         });
         const vData = await vResp.json().catch(() => ({}));
-        const isPub = Boolean(vData?.is_published);
-        const pubStatus = isPub ? 'published_live_verified' : 'meta_draft_verified_unpublished';
-        const postUrl = isPub ? `https://www.facebook.com/${assetId}` : null;
+        const verifiedDraft = vResp.ok && vData.id === assetId && vData.is_published === false;
+        const pubStatus = verifiedDraft ? 'meta_draft_verified_unpublished' : 'meta_draft_readback_pending';
+        const postUrl = null;
         contentRow.meta_asset_id = assetId;
         contentRow.meta_post_url = postUrl;
         contentRow.publish_status = pubStatus;
@@ -701,12 +637,6 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
             'UPDATE p2tech_content_queue SET meta_asset_id = ?, meta_post_url = ?, publish_status = ?, updated_at = ? WHERE id = ?'
           ).bind(assetId, postUrl, pubStatus, now, contentRow.id).run().catch(() => {});
         }
-        await notifyFounderTelegram(
-          env,
-          isPub
-            ? `📣 جنى (EMP-012) وعاصم (EMP-031) نشروا بوست نمو جديد على صفحة P2Tech (${P2TECH_PAGE_ID}):\nالرابط: ${postUrl}\nمعرّف البوست: ${assetId}`
-            : `📝 جنى (EMP-012) أنشأت مسودة غير منشورة على صفحة P2Tech (${P2TECH_PAGE_ID}) وتم التحقق من is_published=false:\nمعرّف المسودة: ${assetId}\nللاعتماد والنشر أرسل موافقتك.`
-        );
       } else {
         result.meta_action = `meta_feed_rejected_http_${resp.status}`;
       }
@@ -739,22 +669,8 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
               messageText: c.message,
               route,
             });
-            let cDelivery = 'draft_not_sent';
-            let replyCommentId = null;
-            if (env?.P2TECH_COMMENT_AUTO_REPLY === 'live_approved' && route.intent !== 'opt_out') {
-              const rResp = await fetch(`${META_GRAPH_V27}/${c.id}/comments`, {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${pageToken}` },
-                body: new URLSearchParams({ message: reply.replyAr.slice(0, 400) }),
-                redirect: 'manual',
-                signal: AbortSignal.timeout(10000),
-              });
-              const rData = await rResp.json().catch(() => ({}));
-              if (rResp.ok && rData?.id) {
-                cDelivery = 'replied_live_verified';
-                replyCommentId = rData.id;
-              }
-            }
+            const cDelivery = 'draft_not_sent';
+            const replyCommentId = null;
             await db.prepare(
               `INSERT OR IGNORE INTO p2tech_comment_triage (id, comment_id, post_id, page_id, commenter_name, comment_text, intent, assigned_employee_id, draft_reply_ar, delivery_status, reply_comment_id, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`

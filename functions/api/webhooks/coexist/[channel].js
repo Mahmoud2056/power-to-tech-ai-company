@@ -157,6 +157,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         pageOrPhoneId: PAGE_ID,
         senderId: String(ev.sender.id),
         messageText: cleanText,
+        signedInboundTimestamp: Number(ev.timestamp),
       }).catch(() => {}));
     }
   } else if (channel === 'whatsapp' && (env.P2TECH_WA_AI_ENABLED === 'true' || env.P2TECH_WA_AUTO_REPLY === 'live_approved')) {
@@ -173,6 +174,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
             senderId: String(m.from),
             senderName: names[m.from] || '',
             messageText: String(m.text.body),
+            signedInboundTimestamp: Number(m.timestamp) * 1000,
           }).catch(() => {}));
         }
       }

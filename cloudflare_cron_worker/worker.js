@@ -1,3 +1,4 @@
+import { runHourlySupervision, supervisionCoverage } from './supervision.js';
 // Power To Tech 5.0 — Independent 24/7 Cloudflare Scheduled Cron Worker (0 EGP Free Tier)
 // Production D1 Binding: power-to-tech-db (ee132301-7c15-47d7-bfc2-27e55962cbcd) | Cron: */15 * * * *
 // Runs every 15 minutes on Cloudflare's Edge even when Antigravity, Chrome, and Founder's Mac are completely powered off.
@@ -255,7 +256,7 @@ async function runP2TechNewPageGrowthCron(env, db, cairo, slotLabel) {
 
     const idemKey = `p2tech_cron_post_${cairo.date}_${slotLabel}`;
     const existing = await db.prepare('SELECT id, meta_asset_id, publish_status FROM p2tech_content_queue WHERE idempotency_key = ?').bind(idemKey).first().catch(() => null);
-    if (existing?.meta_asset_id) return { status: 'already_processed', id: existing.id, meta_asset_id: existing.meta_asset_id };
+    if (existing) return { status: 'already_processed', id: existing.id, meta_asset_id: existing.meta_asset_id };
 
     let meetingTopic = `تنظيم ردود العملاء ودليل المقاسات والمحتوى لأصحاب متاجر الملابس والمشاريع في مصر (${slotLabel})`;
     const mtgRow = await db.prepare('SELECT id, decision_json FROM p2tech_executive_meetings WHERE meeting_date = ? ORDER BY created_at DESC LIMIT 1').bind(cairo.date).first().catch(() => null);
@@ -275,46 +276,15 @@ async function runP2TechNewPageGrowthCron(env, db, cairo, slotLabel) {
     const caption = gPost?.text ||
       `لو عندك متجر ملابس أونلاين وبتضيع وقت كل يوم في تكرار سؤال المقاس والتوصيل، P2Tech بتنظم ردود صفحتك ومحتواك بالعامية المصرية.\nجرّب أدواتنا المجانية أو اطلب ديمو باسم مشروعك:\nhttps://power-to-tech-ai-company.pages.dev/contact/\n#P2Tech #متاجر_ملابس #مشاريع_مصر`;
 
-    const livePublish = env.P2TECH_PAGE_PUBLISH_MODE === 'live_publish';
-    const fResp = await fetch(`https://graph.facebook.com/v27.0/${NEW_P2TECH_PAGE}/feed`, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + token },
-      body: new URLSearchParams({ message: caption, published: livePublish ? 'true' : 'false' }),
-      redirect: 'manual',
-      signal: AbortSignal.timeout(15000),
-    });
-    const fData = await fResp.json().catch(() => ({}));
-    if (fResp.ok && typeof fData?.id === 'string' && fData.id.startsWith(`${NEW_P2TECH_PAGE}_`)) {
-      const assetId = fData.id;
-      const vResp = await fetch(`https://graph.facebook.com/v27.0/${assetId}?fields=id,is_published`, {
-        headers: { Authorization: 'Bearer ' + token },
-        redirect: 'manual',
-        signal: AbortSignal.timeout(10000),
-      });
-      const vData = await vResp.json().catch(() => ({}));
-      const isPub = Boolean(vData?.is_published);
-      const status = isPub ? 'published_live_verified' : 'meta_draft_verified_unpublished';
-      const postUrl = isPub ? `https://www.facebook.com/${assetId}` : null;
-      await db.prepare(
-        `INSERT OR REPLACE INTO p2tech_content_queue (
-          id, idempotency_key, page_id, content_kind, topic_ar, caption_ar, cta_url,
-          author_employee_id, reviewer_employee_id, qa_status, approval_status, publish_status,
-          meta_asset_id, meta_post_url, model_used, created_at, updated_at
-        ) VALUES (?, ?, ?, 'post', ?, ?, 'https://power-to-tech-ai-company.pages.dev/contact/', 'EMP-009', 'EMP-012', 'passed_internal_policy', ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(
-        existing?.id || uid('P2P'), idemKey, NEW_P2TECH_PAGE, `P2Tech Growth ${slotLabel}`, caption,
-        isPub ? 'auto_approved_growth_schedule' : 'pending_founder_approval', status,
-        assetId, postUrl, gPost?.model || 'deterministic_growth_fallback', cairo.iso, cairo.iso
-      ).run();
-      await notifyTelegram(
-        env,
-        isPub
-          ? `📣 نشر تلقائي 24/7 على صفحة P2Tech الجديدة (${NEW_P2TECH_PAGE}):\n${postUrl}`
-          : `📝 مسودة نمو جديدة غير منشورة على صفحة P2Tech (${NEW_P2TECH_PAGE}) — تم التحقق من is_published=false:\nمعرّف المسودة: ${assetId}`
-      );
-      return { status, meta_asset_id: assetId, meta_post_url: postUrl };
-    }
-    return { status: `meta_feed_http_${fResp.status}` };
+    const id = existing?.id || uid('P2P');
+    await db.prepare(`INSERT INTO p2tech_content_queue
+      (id,idempotency_key,page_id,content_kind,topic_ar,caption_ar,cta_url,author_employee_id,reviewer_employee_id,
+       qa_status,approval_status,publish_status,model_used,created_at,updated_at)
+      VALUES (?,?,?,'post',?,?,'https://power-to-tech-ai-company.pages.dev/contact/','EMP-009','EMP-012',
+        'pending_review','pending_founder_approval','queued_in_d1',?,?,?) ON CONFLICT(idempotency_key) DO NOTHING`)
+      .bind(id, idemKey, NEW_P2TECH_PAGE, `P2Tech Growth ${slotLabel}`, caption,
+        gPost?.model || 'deterministic_growth_fallback', cairo.iso, cairo.iso).run();
+    return { status: 'queued_for_founder_review', id };
   } catch (e) {
     return { status: 'error', detail: String(e).slice(0, 120) };
   }
@@ -970,6 +940,9 @@ async function validManualTrigger(request, env) {
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runAutonomousTick(env, `cloudflare_cron:${event.cron}`));
+    if (env?.P2TECH_HOURLY_SUPERVISION === 'true') {
+      ctx.waitUntil(runHourlySupervision(env.DB, event.scheduledTime).catch(() => 'unavailable'));
+    }
     if (meetReminderEnabled(env)) {
       // Separate from employee/model budgets. Same 15-minute trigger, no new cron or paid service.
       ctx.waitUntil(deliverFounderMeetReminder(env).catch(() => ({ status: 'reminder_state_unavailable' })));
@@ -983,6 +956,15 @@ export default {
       }
       const res = await runAutonomousTick(env, 'manual_cloud_trigger');
       return new Response(JSON.stringify(res), { headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }
+    if (url.pathname === '/supervision' && request.method === 'GET') {
+      if (!await validManualTrigger(request, env)) return new Response('Not authorized.', { status: 401 });
+      if (env?.P2TECH_HOURLY_SUPERVISION !== 'true' || !env.DB) return Response.json({ status: 'disabled' }, { status: 503 });
+      try {
+        return Response.json(await supervisionCoverage(env.DB), { headers: { 'Cache-Control': 'no-store' } });
+      } catch {
+        return Response.json({ status: 'unavailable' }, { status: 503 });
+      }
     }
     const cnt = env.DB ? await env.DB.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first().catch(() => ({ cnt: 0 })) : { cnt: 0 };
     return new Response(

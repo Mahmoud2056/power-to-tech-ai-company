@@ -1,3 +1,4 @@
+import { claimFounderApproval } from '../../_channel-authorization.js';
 // Scoped, replay-safe Meta Reels bridge for P2Tech's new Page only.
 import { P2TECH_PAGE_ID, META_GRAPH_V27, ensureChannelTables, verifyP2TechPageIdentity } from '../../_p2tech-channels.js';
 
@@ -178,6 +179,14 @@ export async function onRequest({ request, env }) {
     }
     claimed = { request_key: requestKey, slot, title, caption, meeting_id: meetingId, video_state: state, phase: 'claimed', created_at: now };
 
+    if (live) {
+      const authorized = await claimFounderApproval(db, { operation: 'facebook_reel', assetId: P2TECH_PAGE_ID,
+        subjectId: requestKey, payload: JSON.stringify([mediaSha, caption, title, slot, meetingId]) });
+      if (!authorized) {
+        await db.prepare("DELETE FROM p2tech_reel_bridge_receipts WHERE request_key=? AND phase='claimed'").bind(requestKey).run();
+        return json(403, { status: 'scoped_founder_approval_required', automatic_resend: false });
+      }
+    }
     const started = await graph('/' + P2TECH_PAGE_ID + '/video_reels', token, { upload_phase: 'start' });
     const id = String(started.video_id || '');
     const uploadUrl = new URL(started.upload_url);
