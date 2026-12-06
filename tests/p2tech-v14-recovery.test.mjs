@@ -18,6 +18,15 @@ test('a missing founder secret locks private operations and reports locked auth'
   assert.equal(status.authenticated, false);
 });
 
+test('marketing calendar does not attribute the historic Page reel to P2Tech', async () => {
+  const response = await api('marketing/calendar', { FOUNDER_AUTH_TOKEN: founder }, {
+    headers: { 'x-founder-token': founder },
+  });
+  assert.equal(response.status, 200);
+  const calendar = await response.json();
+  assert.deepEqual(calendar.promo_videos, []);
+});
+
 test('nonidentity QA failure cannot close a task as completed', async t => {
   t.mock.method(globalThis, 'fetch', async () =>
     Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'تم النشر بالفعل.' }] } }] }));
