@@ -206,7 +206,55 @@ const origin = 'https://fixture.invalid';
     assert.equal(corrected.output.founder_policies.find(row=>row.rule_key==='privacy').effect,'reduced_prompt_context');
     const other=await (await run('tasks',{assigned_employee_id:'EMP-015',objective:'راجع حالة تجريبية مختلفة'})).json();
     assert.deepEqual(other.output.founder_policies,[]);
-    console.log('D1 fixtures passed: T05 evidence scope, T06 scoped analytics, T10/T14 commercial case, and T15 eight scoped correction rules.');
+    const { fetchGemini } = await load('functions/_gemini-meter.js');
+    const meterEnv={...env,P2TECH_GEMINI_METER:'enforce',P2TECH_GEMINI_DAILY_ATTEMPTS:'3',
+      P2TECH_GEMINI_ZERO_COST_MODELS:'gemini-3.5-flash-lite',P2TECH_GEMINI_ZERO_COST_ATTESTED:'true'};
+    await DB.prepare("UPDATE system_controls SET value='false' WHERE key='emergency_stop'").run();
+    const init={method:'POST',body:JSON.stringify({fixture:'private prompt value'})};
+    let providerAttempts=0;
+    globalThis.fetch=async (url,request)=>{
+      providerAttempts++;
+      assert.equal(new URL(url).search,'');
+      assert.equal(request.headers.get('x-goog-api-key'),'fixture-model');
+      if (providerAttempts===1) return Response.json({error:{code:429}},{status:429});
+      if (providerAttempts===2) {
+        return Response.json({responseId:'provider-receipt-2',candidates:[{finishReason:'STOP'}],
+          usageMetadata:{promptTokenCount:11,candidatesTokenCount:0,thoughtsTokenCount:7,totalTokenCount:18}});
+      }
+      throw new Error('provider timeout fixture');
+    };
+    const meteredCall = (override={},retry=0,model='gemini-3.5-flash-lite') => fetchGemini({...meterEnv,...override},model,init,
+      {workflow:'fixture_employee_task',employeeId:'EMP-024',taskId:'TSK-FIXTURE-01',retry});
+    assert.equal((await meteredCall({P2TECH_GEMINI_ZERO_COST_ATTESTED:'false'})).status,403);
+    assert.equal((await meteredCall({},0,'gemini-3.8-flash')).status,403);
+    assert.equal((await meteredCall({DB:{prepare(){throw new Error('unavailable');}}})).status,503);
+    assert.equal(providerAttempts,0);
+    assert.equal((await meteredCall()).status,429);
+    assert.equal((await meteredCall({},1)).status,200);
+    assert.equal((await api({request:request('voice/ephemeral-token',{}),env:meterEnv})).status,200);
+    assert.equal(providerAttempts,2);
+    const concurrent = await Promise.allSettled([meteredCall({},2),meteredCall({},2)]);
+    assert.equal(concurrent.filter(entry=>entry.status==='rejected').length,1);
+    assert.equal(concurrent.find(entry=>entry.status==='fulfilled').value.status,429);
+    assert.equal(providerAttempts,3);
+    const receipts=(await DB.prepare('SELECT * FROM p2tech_provider_requests ORDER BY retry_count').all()).results;
+    assert.deepEqual(receipts.map(r=>r.status),['provider_http_failure','provider_response','network_failure']);
+    assert.deepEqual(receipts.map(r=>r.input_tokens),[null,11,null]);
+    assert.deepEqual(receipts.map(r=>r.output_tokens),[null,0,null]);
+    assert.equal(receipts[1].provider_request_id,'provider-receipt-2');
+    assert.ok(receipts.every(r=>r.task_id==='TSK-FIXTURE-01' && r.employee_id==='EMP-024' && r.actual_cost_micros===null));
+    assert.equal(JSON.stringify(receipts).includes('private prompt value'),false);
+    assert.equal((await run('finance/provider-usage',null,{})).status,401);
+    const usage=await (await api({request:request('finance/provider-usage'),env:meterEnv})).json();
+    assert.equal(usage.requests,3);
+    assert.equal(usage.token_receipts,1);
+    assert.equal(usage.failures,2);
+    assert.equal(usage.actual_cost_micros,null);
+    assert.equal(usage.actual_cost_source,'unreconciled');
+    await DB.prepare("UPDATE system_controls SET value='true' WHERE key='emergency_stop'").run();
+    assert.equal((await meteredCall({P2TECH_GEMINI_DAILY_ATTEMPTS:'4'})).status,429);
+    assert.equal(providerAttempts,3);
+    console.log('D1 fixtures passed: T05 evidence scope, T06 scoped analytics, T10/T14 commercial case, T15 scoped correction rules, and T16 provider receipts and quota.');
   } finally {
     globalThis.fetch = nativeFetch;
     await mf.dispose();

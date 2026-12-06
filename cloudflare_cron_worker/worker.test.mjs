@@ -52,7 +52,7 @@ function mockProvider(t, response) {
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
     assert.match(String(url), /^https:\/\/generativelanguage\.googleapis\.com\//);
     assert.ok(!String(url).includes('?key='));
-    assert.equal(opts?.headers?.['x-goog-api-key'], 'synthetic-provider-key');
+    assert.equal(new Headers(opts?.headers).get('x-goog-api-key'), 'synthetic-provider-key');
     return Response.json(response);
   });
 }

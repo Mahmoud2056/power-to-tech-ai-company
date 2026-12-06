@@ -1,3 +1,4 @@
+import { fetchGemini } from '../functions/_gemini-meter.js';
 import { runHourlySupervision, supervisionCoverage } from './supervision.js';
 // Power To Tech 5.0 — Independent 24/7 Cloudflare Scheduled Cron Worker (0 EGP Free Tier)
 // Production D1 Binding: power-to-tech-db (ee132301-7c15-47d7-bfc2-27e55962cbcd) | Cron: */15 * * * *
@@ -168,6 +169,7 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
   const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
   let reportedTokens = 0;
   let usageReported = false;
+  let retry = 0;
   for (const model of models) {
     const maxAttempts = model === 'gemini-3.5-flash-lite' ? 2 : 1;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -178,7 +180,7 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
         };
         if (!model.includes('lite')) cfg.thinkingConfig = { thinkingLevel: 'low' };
         if (opts.jsonMode) cfg.responseMimeType = 'application/json';
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        const r = await fetchGemini(env,model, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
           signal: AbortSignal.timeout(model.includes('lite') ? 18000 : 12000),
@@ -186,7 +188,7 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
             contents: [{ role: 'user', parts: [{ text: promptText }] }],
             generationConfig: cfg,
           }),
-        });
+        }, {workflow:'cron_generation',...opts.meter,retry:retry++});
         if (r.ok) {
           const j = await r.json();
           const tokens = j?.usageMetadata?.totalTokenCount;
@@ -871,7 +873,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
       const gTask = await callGeminiSmartCron(
         env,
         cronPrompt,
-        { maxTokens: 1400, temperature: 0.42 }
+        { maxTokens: 1400, temperature: 0.42, meter:{workflow:'cron_employee_task',employeeId:targetEmp,taskId} }
       );
       usageTokens = gTask?.usageTokens ?? null;
       if (gTask?.text) {

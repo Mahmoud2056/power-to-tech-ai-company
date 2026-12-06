@@ -1,3 +1,4 @@
+import { fetchGemini, geminiMeterEnabled, readGeminiUsage } from '../_gemini-meter.js';
 import { applicableFounderPolicies, recordFounderPolicy } from '../_founder-policies.js';
 import { taskWithEvidence } from '../_task-evidence.js';
 import { advanceCommercialCase, openCommercialCase, readCommercialCase } from '../_commercial-cases.js';
@@ -528,19 +529,16 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
         generationConfig.thinkingConfig = { thinkingLevel: 'low' };
       }
       if (opts.jsonMode) generationConfig.responseMimeType = 'application/json';
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-          signal: AbortSignal.timeout(12000),
-          body: JSON.stringify({
-            ...(systemPrompt ? { system_instruction: { parts: [{ text: systemPrompt }] } } : {}),
-            contents,
-            generationConfig,
-          }),
-        }
-      );
+      const resp = await fetchGemini(env, model, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          ...(systemPrompt ? { system_instruction: { parts: [{ text: systemPrompt }] } } : {}),
+          contents,
+          generationConfig,
+        }),
+      }, { workflow:'pages_generation', ...opts.meter, retry:(opts.meter?.retry || 0) + attempts.length });
       if (resp.ok) {
         const j = await resp.json();
         const tokens = j?.usageMetadata?.totalTokenCount;
@@ -1161,6 +1159,8 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   const emp = employees.find((e) => e.id === empId) || employees[0];
   const db = env?.DB;
   const now = nowCairo();
+  const taskId = uid('TSK');
+  const meter = { workflow:'employee_task',employeeId:emp.id,taskId };
   const dependencyIds = Array.isArray(deps) ? [...new Set(deps.map(String))] : [];
   const unmet = [];
   const completedPredecessors = [];
@@ -1215,7 +1215,7 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
       env,
       sysPrompt,
       fullUserPrompt,
-      { history: applyPrivacy ? [] : opts.history || [], maxTokens: opts.maxTokens ?? 1600, temperature: opts.temperature ?? 0.35 }
+      { history: applyPrivacy ? [] : opts.history || [], meter, maxTokens: opts.maxTokens ?? 1600, temperature: opts.temperature ?? 0.35 }
     );
     if (Array.isArray(llmRes?.attempts)) attempts = [...llmRes.attempts];
     if (Number.isSafeInteger(llmRes?.usageTokens)) {
@@ -1242,7 +1242,7 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
       env,
       sysPrompt,
       repairPrompt,
-      { maxTokens: opts.maxTokens ?? 1600, temperature: 0.2 }
+      { maxTokens: opts.maxTokens ?? 1600, temperature: 0.2, meter:{...meter,retry:attempts.length} }
     );
     if (Array.isArray(retryRes?.attempts)) attempts = [...attempts, ...retryRes.attempts];
     if (Number.isSafeInteger(retryRes?.usageTokens)) {
@@ -1269,7 +1269,6 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   const summaryAr = (hasAnalysis || qaRejected) ? gated.text
     : unmet.length ? 'المهمة مستنية مهمة سابقة ما اكتملتش.'
     : 'المحاولة اتسجلت، لكن مزود الذكاء الاصطناعي ما رجعش بتحليل مكتمل.';
-  const taskId = uid('TSK');
   const usageTokens = usageReported ? totalTokens : (llmRes?.usageTokens ?? null);
   const outputObj = {
     employee: `${emp.name_ar} (${emp.role})`,
@@ -2200,6 +2199,13 @@ export async function onRequest(context) {
     }
 
     if (path === 'finance/summary' && method === 'GET') return jsonRes(await buildFinanceSummary(controls, db));
+    if (path === 'finance/provider-usage' && method === 'GET') {
+      if (!db) return jsonRes({status:'provider_usage_unavailable'},503);
+      const usage = await readGeminiUsage(db).catch(()=>null);
+      return usage ? jsonRes({ meter_enabled:geminiMeterEnabled(env),...usage })
+        : jsonRes({ status:'provider_usage_unavailable' },503);
+    }
+
     if (path === 'finance/receipts' && method === 'POST') {
       if (!authRequired || !authValid) return jsonRes({ detail: 'Founder authorization required.' }, 401);
       if (!db) return jsonRes({ detail: 'Financial ledger unavailable.' }, 503);
@@ -2548,6 +2554,9 @@ export async function onRequest(context) {
 
     // Server-side Voice Abstraction (Section 16 — NEVER exposes long-lived GEMINI_API_KEY!)
     if (path === 'voice/ephemeral-token' && method === 'POST') {
+      if (geminiMeterEnabled(env)) {
+        return jsonRes({ mode:'fallback_hybrid_voice',reason:'streaming_usage_cannot_be_metered_by_pages' });
+      }
       if (!env || !env.GEMINI_API_KEY) {
         return jsonRes({
           mode: 'fallback_hybrid_voice',
@@ -2558,16 +2567,16 @@ export async function onRequest(context) {
       try {
         const expireTime = new Date(Date.now() + 15 * 60 * 1000).toISOString();
         const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1alpha/auth_tokens?key=${env.GEMINI_API_KEY}`, {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1alpha/auth_tokens', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-goog-api-key':env.GEMINI_API_KEY },
           body: JSON.stringify({ uses: 1, expire_time: expireTime, new_session_expire_time: newSessionExpireTime }),
         });
         const j = await r.json().catch(() => ({}));
         if (r.ok && j.name) {
           return jsonRes({ mode: 'gemini_live_ephemeral', live_model: 'gemini-3.8-live', api_version: 'v1beta', token_name: j.name, expires_at: expireTime });
         }
-        return jsonRes({ mode: 'fallback_hybrid_voice', live_model: 'gemini-3.8-live', reason: `Ephemeral token HTTP ${r.status}`, details: j });
+        return jsonRes({ mode: 'fallback_hybrid_voice', live_model: 'gemini-3.8-live', reason: `Ephemeral token HTTP ${r.status}` });
       } catch (e) {
         return jsonRes({ mode: 'fallback_hybrid_voice', reason: String(e) });
       }
@@ -2581,14 +2590,14 @@ export async function onRequest(context) {
         return jsonRes({ mode: 'browser_speech_fallback', reason: 'GEMINI_API_KEY secret not set in Cloudflare; using zero-cost Browser Egyptian Arabic speech synthesis.', voice });
       }
       try {
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${env.GEMINI_API_KEY}`, {
+        const resp = await fetchGemini(env,'gemini-3.8-flash-tts', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text }] }],
             generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
           }),
-        });
+        }, {workflow:'founder_voice_tts'});
         if (resp.ok) {
           const j = await resp.json();
           const inline = j?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
@@ -2596,7 +2605,7 @@ export async function onRequest(context) {
             return jsonRes({ mode: 'gemini_tts_live', mime_type: inline.mimeType || 'audio/wav', audio_base64: inline.data, voice });
           }
         }
-        return jsonRes({ mode: 'browser_speech_fallback', reason: `Gemini TTS HTTP ${resp.status} (Free Tier 10/day quota); seamlessly falling back to Browser Arabic voice.`, voice });
+        return jsonRes({ mode: 'browser_speech_fallback', reason: `Gemini TTS HTTP ${resp.status}`, voice });
       } catch (e) {
         return jsonRes({ mode: 'browser_speech_fallback', reason: String(e), voice });
       }
@@ -2827,14 +2836,14 @@ export async function onRequest(context) {
           const scenes = row ? JSON.parse(row.scenes_json || '[]') : [];
           const narration = scenes.map((s) => String(s.voiceover || '').trim()).filter(Boolean).join(' ... ').slice(0, 750);
           if (narration) {
-            for (const ttsModel of ['gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts']) {
-              const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent?key=${env.GEMINI_API_KEY}`, {
+            for (const [retry,ttsModel] of ['gemini-3.8-flash-tts','gemini-2.5-flash-preview-tts'].entries()) {
+              const resp = await fetchGemini(env,ttsModel, {
                 method: 'POST', headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({
                   contents: [{ role: 'user', parts: [{ text: `اقرأي النص التسويقي التالي بصوت بنت مصرية طبيعية دافية وواثقة وسريعة الإيقاع بدون أي مقدمات:\n${narration}` }] }],
                   generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } } },
                 }),
-              });
+              }, {workflow:'reel_voice_tts',employeeId:'EMP-011',taskId:reelId,retry});
               if (resp.ok) {
                 const j = await resp.json();
                 const inline = j?.candidates?.[0]?.content?.parts?.[0]?.inlineData;

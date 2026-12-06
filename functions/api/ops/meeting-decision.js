@@ -1,3 +1,4 @@
+import { fetchGemini } from '../../_gemini-meter.js';
 // P2Tech Autonomous Executive Meeting Decision Engine (EMP-001 Omar + Department Heads).
 // Employees read real D1 customer messages, follower metrics, and recent posts to decide
 // today's exact publishing plan (09:00 Reel, 12:00 Post, 18:00 Reel, 19:00 Post) without Founder bottlenecks.
@@ -171,16 +172,16 @@ export async function conveneEmployeePublishingMeeting(env, { meetingSlot = '08:
   "qa_compliance_signoff": "EMP-028 هاجر + EMP-029 ريم — مطابق للسياسات"
 }`;
 
-    for (const model of COUNCIL_MODELS) {
+    for (const [retry,model] of COUNCIL_MODELS.entries()) {
       try {
         const cfg = { temperature: 0.45, maxOutputTokens: 1200, responseMimeType: 'application/json' };
         if (!model.includes('lite')) cfg.thinkingConfig = { thinkingLevel: 'low' };
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        const r = await fetchGemini(env,model, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
           signal: AbortSignal.timeout(16000),
           body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: cfg }),
-        });
+        }, {workflow:'council_draft',employeeId:'EMP-001',retry});
         if (!r.ok) continue;
         const j = await r.json();
         const txt = (j?.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();

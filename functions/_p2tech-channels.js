@@ -1,3 +1,4 @@
+import { fetchGemini } from './_gemini-meter.js';
 import { recordSignedInquiry } from './_channel-authorization.js';
 import { channelVoiceWasDisclosed, employeeVoiceInstructions, falselyClaimsHumanIdentity, hasEmployeeAIDisclosure, plainEmployeeVoice } from './_employee-voice-eg.js';
 
@@ -161,16 +162,16 @@ export function routeCustomerMessage(text) {
   };
 }
 
-async function callChannelGemini(env, systemPrompt, userPrompt, history = []) {
+async function callChannelGemini(env, systemPrompt, userPrompt, history = [], meter) {
   if (!env?.GEMINI_API_KEY) return null;
   const contents = [...history, { role: 'user', parts: [{ text: userPrompt }] }];
-  for (const model of CHANNEL_GEMINI_MODELS) {
+  for (const [retry,model] of CHANNEL_GEMINI_MODELS.entries()) {
     try {
       const cfg = { temperature: 0.35, maxOutputTokens: 450 };
       if (model.startsWith('gemini-3.') && !model.includes('lite')) {
         cfg.thinkingConfig = { thinkingLevel: 'low' };
       }
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const resp = await fetchGemini(env,model, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
         signal: AbortSignal.timeout(16000),
@@ -179,7 +180,7 @@ async function callChannelGemini(env, systemPrompt, userPrompt, history = []) {
           contents,
           generationConfig: cfg,
         }),
-      });
+      }, {...meter,retry});
       if (!resp.ok) continue;
       const data = await resp.json();
       const cand = data?.candidates?.[0] || {};
@@ -232,7 +233,7 @@ ${route.recommendedPackage ? `الباقة الأنسب مبدئياً لو سأ
 
   const englishMessage = !/\p{Script=Arabic}/u.test(String(messageText || ''))
     && /[a-z]{2}/i.test(String(messageText || ''));
-  const ai = await callChannelGemini(env, systemPrompt, userPrompt, history);
+  const ai = await callChannelGemini(env, systemPrompt, userPrompt, history, {workflow:'inbox_draft',employeeId:route.employeeId});
   const unsafeIdentity = dmVoice && !!ai?.text && falselyClaimsHumanIdentity(ai.text);
   const introduce = !disclosed || unsafeIdentity;
   const fallbackIntro = introduce ? 'معاك مساعد P2Tech الذكي. ' : '';
@@ -557,7 +558,9 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual' } = {
 - ممنوع أي نسب مئوية أو أرقام إحصائية غير موثقة أو وعود أرباح مضمونة أو خصومات غير رسمية.
 - اختم بدعوة واضحة لتجربة الأدوات المجانية أو طلب ديمو باسم مشروعهم عبر https://power-to-tech-ai-company.pages.dev/contact/.
 - اكتب نص البوست فقط (من 4 إلى 6 سطور طبيعية وجذابة + 3 هاشتاجات مصرية).`,
-      `موضوع اليوم (${today}): ${topic}`
+      `موضوع اليوم (${today}): ${topic}`,
+      [],
+      {workflow:'organic_post_draft',employeeId:'EMP-009'}
     );
 
     const captionAr = aiPost?.text ||
