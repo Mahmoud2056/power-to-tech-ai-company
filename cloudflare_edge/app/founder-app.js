@@ -898,9 +898,9 @@
 
     if (state.activeView === 'video') {
       return `
-        <div class="alert-banner alert-info" style="margin-bottom:20px;">${PTT.icon('video', 18)}<div><strong>${en ? 'Autonomous Cloud MP4 vs Interactive Preview:' : 'التمييز الصادق بين الفيديو السحابي MP4 والمعاينة التفاعلية:'}</strong> ${en ? 'Full 1080x1920 30fps MP4 videos render autonomously on GitHub Actions daily at 18:00 Cairo (0 EGP). Interactive /reels/live/* links below are instant browser previews.' : 'فيديوهات MP4 الكاملة 1080×1920 30fps تُنتَج سحابياً تلقائياً عبر GitHub Actions يومياً الساعة 18:00 (0 ج.م)، بينما روابط /reels/live/* هي معاينات فورية بالصوت المصري.'}</div></div>
+        <div class="alert-banner alert-info" style="margin-bottom:20px;">${PTT.icon('video', 18)}<div><strong>${en ? 'Video review and interactive previews:' : 'فيديو للمراجعة ومعاينات تفاعلية:'}</strong> ${en ? 'GitHub 2057 renders MP4 files for review; the links below are interactive previews. Publication requires approval.' : 'GitHub 2057 بيجهز ملفات MP4 للمراجعة، والروابط أدناه معاينات تفاعلية. النشر يحتاج موافقة.'}</div></div>
         <div class="card" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-          <div><span class="badge badge-success">LIVE FACEBOOK REEL</span><h3 style="margin-top:6px;">${en ? 'Published Launch Video (Power2Tech)' : 'فيديو الإطلاق المنشور لايف (Power2Tech)'}</h3></div>
+          <div><span class="badge badge-success">ARCHIVE</span><h3 style="margin-top:6px;">${en ? 'Historic reel on the previous page' : 'ريل تاريخي على الصفحة السابقة'}</h3></div>
           <a href="https://www.facebook.com/reel/1494829032832089" target="_blank" rel="noopener" class="btn btn-primary btn-sm">${en ? 'Watch on Facebook' : 'مشاهدة على فيسبوك'}</a>
         </div>
         <div class="grid-3">
