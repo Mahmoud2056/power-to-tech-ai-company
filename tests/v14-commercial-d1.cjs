@@ -94,9 +94,25 @@ const origin = 'https://fixture.invalid';
     assert.deepEqual(asset.metrics.map(metric => metric.name),['fb_reels_total_plays','post_video_view_time']);
     assert.equal((await (await run(metricsPath,{date,kind:'post',object_id:post})).json()).metrics[0].value,17);
 
+    const researchPath='commercial/research';
+    const provenance={observed_at:new Date().toISOString(),review_reference:'fixture-source-reviewed'};
+    assert.equal((await run(researchPath,{...provenance,source_kind:'public_request',source_url:'https://www.openstreetmap.org/node/234567'})).status,400);
+    assert.equal((await run(researchPath,{...provenance,source_kind:'directory',source_url:'https://openstreetmap.org.example.invalid/node/234567'})).status,400);
+    const discovered=await (await run(researchPath,{...provenance,source_kind:'directory',source_url:'https://www.openstreetmap.org/node/234567'})).json();
+    assert.equal(discovered.source.intent,'unknown');
+    assert.equal(discovered.source.contact_eligible,false);
+    const requestSource=await (await run(researchPath,{...provenance,source_kind:'public_request',
+      source_url:'https://www.facebook.com/FictionalSource/posts/123456789'})).json();
+    assert.equal(requestSource.source.intent,'founder_attested_public_request');
+    assert.equal(requestSource.source.contact_eligible,false);
+    const registration={referral_code:'fixture-partner',partner_reference:'sandbox-partner',valid_days:30};
+    assert.equal((await run('commercial/referral-codes',registration,{})).status,401);
+    assert.equal((await run('commercial/referral-codes',registration)).status,201);
+    assert.equal((await run('commercial/referral-codes',registration)).status,409);
+
     const lead = {submission_id:webcrypto.randomUUID(), business_name:'Fixture Clothes', industry:'clothing',city:'Cairo',
       plan_id:'pkg_power_start',contact_value:'clothes@example.invalid',utm_source:'facebook',utm_content:'reel_01',
-      utm_campaign:'clothes@example.invalid',consent:true};
+      utm_campaign:'clothes@example.invalid',referral_code:'fixture-partner',consent:true};
     const submit = data => intake({ request:request('lead-intake',data,{'Origin':origin,'Content-Type':'application/json'}), env });
     assert.equal((await submit({...lead,consent:false})).status,400);
     const reference = (await (await submit(lead)).json()).reference;
@@ -106,8 +122,14 @@ const origin = 'https://fixture.invalid';
     let result = await (await run(casePath,opening)).json();
     const caseId = result.case.id;
     assert.equal(result.case.next_owner,'EMP-007');
-    assert.deepEqual(result.case.timeline[0].evidence.attribution,{utm_source:'facebook',utm_content:'reel_01'});
+    assert.deepEqual(result.case.timeline[0].evidence.attribution,{utm_source:'facebook',utm_content:'reel_01',referral_code:'fixture-partner'});
     assert.equal((await (await run(casePath,opening)).json()).case.id,caseId);
+    const referralPath='commercial/referral-conversions';
+    const approval={case_id:caseId,approval_reference:'fixture-approved-commission',amount_piastre:2500};
+    assert.equal((await run(referralPath,approval)).status,422);
+    const otherRef=(await (await submit({...lead,submission_id:webcrypto.randomUUID(),referral_code:'unknown-referral'})).json()).reference;
+    const otherCase=(await (await run(casePath,{...opening,lead_id:otherRef})).json()).case;
+    assert.equal(otherCase.timeline[0].evidence.attribution.referral_code,undefined);
     const change = (stage, evidence, extra={}) => run(casePath,{action:'advance',case_id:caseId,stage,
       expected_version:result.case.version,event_id:'fixture-' + stage,evidence,...extra});
     const step = async (stage,evidence,nextOwner) => {
@@ -142,7 +164,16 @@ const origin = 'https://fixture.invalid';
     await step('onboarded',{reference:'fixture-onboarding-check'},'EMP-024');
     await step('delivered',{reference:'fixture-customer-acceptance'},null);
     assert.equal(result.case.timeline.length,9);
-    assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM tasks WHERE id LIKE 'CASE-WORK-%'").first()).n,8);
+    assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM tasks WHERE id LIKE 'CASE-WORK-%' AND output_json LIKE ?").bind('%'+caseId+'%').first()).n,8);
+    const recorded=await run(referralPath,approval);
+    assert.equal(recorded.status,201);
+    assert.deepEqual((await recorded.json()).conversion,{case_id:caseId,referral_code:'fixture-partner',amount_piastre:2500,
+      currency:'EGP',state:'recorded',paid:false});
+    assert.equal((await run(referralPath,approval)).status,200);
+    assert.equal((await run(referralPath,{...approval,amount_piastre:2501})).status,409);
+    assert.equal((await run('finance/receipts',{kind:'refund',case_id:caseId,proposal_ref:offer.reference,
+      source_ref:'fixture-refund',amount_piastre:1,occurred_on:period+'-01'})).status,201);
+    assert.equal((await run(referralPath,approval)).status,422);
 
     for (const [id,output] of [['missing',null],['corrupt','{'],['simulated','{"is_simulation":true,"inbox_id":"fake"}'],
       ['qa','{"qa_gate_passed":false,"execution_scope":"analysis_only"}'],['receipt','{}'],['analysis','{"execution_scope":"analysis_only"}']]) {
@@ -254,7 +285,7 @@ const origin = 'https://fixture.invalid';
     await DB.prepare("UPDATE system_controls SET value='true' WHERE key='emergency_stop'").run();
     assert.equal((await meteredCall({P2TECH_GEMINI_DAILY_ATTEMPTS:'4'})).status,429);
     assert.equal(providerAttempts,3);
-    console.log('D1 fixtures passed: T05 evidence scope, T06 scoped analytics, T10/T14 commercial case, T15 scoped correction rules, and T16 provider receipts and quota.');
+    console.log('D1 fixtures passed: T05 evidence scope, T06 scoped analytics, T10/T14 commercial case, T15 scoped correction rules, T16 provider receipts and quota, and T19 attribution without outbound delivery.');
   } finally {
     globalThis.fetch = nativeFetch;
     await mf.dispose();

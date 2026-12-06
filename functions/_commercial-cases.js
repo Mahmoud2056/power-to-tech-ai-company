@@ -76,6 +76,21 @@ function matchesEvent(event, body) {
   return body.stage !== 'offer_accepted' || event.evidence.proposal_reference === proposed.proposal_reference;
 }
 
+export async function reconciledCasePayment(db,current,receiptRef) {
+  const proposal=current.timeline.find(row=>row.stage==='proposal_received')?.evidence;
+  if (!proposal || !receiptRef) return null;
+  const paid=await db.prepare(`SELECT amount_piastre,occurred_on,proposal_ref,
+    (SELECT COALESCE(SUM(r.amount_piastre),0) FROM financial_receipts r
+      WHERE r.case_id=p.case_id AND r.proposal_ref=p.proposal_ref AND r.kind='refund') AS refunds
+    FROM financial_receipts p WHERE p.source_ref=? AND p.case_id=? AND p.kind='payment'`)
+    .bind(receiptRef,current.id).first();
+  if (!paid || paid.proposal_ref !== proposal.reference) return null;
+  const net=paid.amount_piastre-paid.refunds;
+  if (net<proposal.amount_piastre) return null;
+  const review=await readFinancialReceipts(db,paid.occurred_on.slice(0,7));
+  return review.status==='FOUNDER_RECONCILED' ? {net_piastre:net} : null;
+}
+
 async function validateStageEvidence(db, current, body, origin) {
   const e = body.evidence || {};
   if (!REF.test(e.reference || '')) return null;
@@ -106,17 +121,8 @@ async function validateStageEvidence(db, current, body, origin) {
     }
     case 'payment_verified':
     case 'onboarded': {
-      const proposal = current.timeline.find(row=>row.stage==='proposal_received')?.evidence;
       const receiptRef = body.stage === 'payment_verified' ? e.reference : current.timeline.find(row=>row.stage==='payment_verified')?.evidence?.reference;
-      const paid = await db.prepare(`SELECT amount_piastre,occurred_on,proposal_ref,
-        (SELECT COALESCE(SUM(r.amount_piastre),0) FROM financial_receipts r
-          WHERE r.case_id=p.case_id AND r.proposal_ref=p.proposal_ref AND r.kind='refund') AS refunds
-        FROM financial_receipts p WHERE p.source_ref=? AND p.case_id=? AND p.kind='payment'`)
-        .bind(receiptRef || '', current.id).first();
-      if (!proposal || !paid || paid.proposal_ref !== proposal.reference ||
-        paid.amount_piastre - paid.refunds < proposal.amount_piastre) return null;
-      const review = await readFinancialReceipts(db,paid.occurred_on.slice(0,7));
-      return review.status === 'FOUNDER_RECONCILED'
+      return await reconciledCasePayment(db,current,receiptRef)
         ? {...common, payment_reference:receiptRef, reconciliation:'founder_statement_reconciled'} : null;
     }
     case 'delivered':

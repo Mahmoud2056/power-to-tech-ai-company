@@ -1,3 +1,4 @@
+import { createReferralCode, recordReferralConversion, recordResearchSource } from '../_referral-provenance.js';
 import { fetchGemini, geminiMeterEnabled, readGeminiUsage } from '../_gemini-meter.js';
 import { applicableFounderPolicies, recordFounderPolicy } from '../_founder-policies.js';
 import { taskWithEvidence } from '../_task-evidence.js';
@@ -2042,6 +2043,16 @@ export async function onRequest(context) {
       if (!db) return jsonRes({ code:'policy_store_unavailable' },503);
       const body = await request.json().catch(() => null);
       const {status,...result} = await recordFounderPolicy(db,body);
+      return jsonRes(result,status);
+    }
+
+    if (method === 'POST' && ['commercial/research','commercial/referral-codes','commercial/referral-conversions'].includes(path)) {
+      if (!db) return jsonRes({ code:'provenance_store_unavailable' },503);
+      const body=await request.json().catch(()=>null);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonRes({ code:'invalid_provenance_request' },400);
+      const record=path === 'commercial/research' ? recordResearchSource
+        : path === 'commercial/referral-codes' ? createReferralCode : recordReferralConversion;
+      const {status,...result}=await record(db,body);
       return jsonRes(result,status);
     }
 
