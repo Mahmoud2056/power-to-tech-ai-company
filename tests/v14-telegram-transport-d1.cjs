@@ -14,7 +14,7 @@ globalThis.crypto = webcrypto;
     const DB = await worker.getD1Database('DB');
     const chat = '123456789';
     const env = {
-      DB, TELEGRAM_BOT_TOKEN:'fixture-bot', TELEGRAM_WEBHOOK_SECRET:'fixture-webhook-secret',
+      DB, TELEGRAM_BOT_TOKEN:'99999999:fixture-not-real', TELEGRAM_WEBHOOK_SECRET:'fixture-webhook-secret',
       TELEGRAM_FOUNDER_CHAT_ID:chat, GEMINI_API_KEY:'must-never-be-used',
       ASSETS:{fetch:async request=>{
         assert.equal(new URL(request.url).pathname,'/assets/p2tech-telegram-voice-check.mp3');
@@ -32,12 +32,14 @@ globalThis.crypto = webcrypto;
     await DB.prepare("INSERT INTO system_controls (key,value) VALUES ('emergency_stop','false'),('control_external_communication','true')").run();
     const calls = [];
     let wrongVoiceChat = false;
+    let textTimeout = false;
     globalThis.fetch = async (url,init) => {
       assert.equal(new URL(url).hostname,'api.telegram.org');
       const method = new URL(url).pathname.split('/').pop();
       calls.push(method);
       if (method === 'sendMessage') {
         assert.equal(JSON.parse(init.body).chat_id,chat);
+        if (textTimeout) throw new DOMException('fixture timed out','TimeoutError');
         return Response.json({ok:true,result:{chat:{id:Number(chat)},message_id:500+calls.length,text:'test confirmation'}});
       }
       assert.equal(method,'sendVoice');
@@ -64,14 +66,18 @@ globalThis.crypto = webcrypto;
     wrongVoiceChat=true;
     const split=await (await call(fixture(6))).json();
     assert.equal(split.text,'accepted_by_telegram');
-    assert.equal(split.voice,'delivery_unconfirmed');
+    assert.equal(split.voice,'telegram_receipt_chat_mismatch');
     await DB.prepare("UPDATE system_controls SET value='true' WHERE key='emergency_stop'").run();
     assert.equal((await (await call(fixture(7))).json()).status,'blocked_or_already_recorded');
     await DB.prepare("UPDATE system_controls SET value='false' WHERE key='emergency_stop'").run();
     await DB.prepare("UPDATE system_controls SET value='false' WHERE key='control_external_communication'").run();
     assert.equal((await (await call(fixture(7))).json()).status,'blocked_or_already_recorded');
     await DB.prepare("UPDATE system_controls SET value='true' WHERE key='control_external_communication'").run();
-    assert.equal((await (await call(fixture(7))).json()).status,'recorded');
+    textTimeout=true;
+    wrongVoiceChat=false;
+    const timeout=await (await call(fixture(7))).json();
+    assert.equal(timeout.text,'telegram_request_timed_out');
+    assert.equal(timeout.voice,'accepted_by_telegram');
     assert.equal((await (await call(fixture(8))).json()).status,'blocked_or_already_recorded');
     assert.equal(calls.length,6);
     console.log('Telegram D1 fixture passed: private founder, signed webhook, no model, separate receipts, duplicate prevention, emergency stop, and daily cap.');
