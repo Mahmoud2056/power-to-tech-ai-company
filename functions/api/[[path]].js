@@ -4,6 +4,7 @@ import { applicableFounderPolicies, recordFounderPolicy } from '../_founder-poli
 import { taskWithEvidence } from '../_task-evidence.js';
 import { advanceCommercialCase, openCommercialCase, readCommercialCase } from '../_commercial-cases.js';
 import { businessSuiteEvidence, cairoDate, collectMetaInsights, readMetaEvidence, saveMetaEvidence, validateMetaReport } from '../_meta-insights.js';
+import { isTelegramTransportCheck, runTelegramTransportCheck } from '../_telegram-transport-check.js';
 // Power To Tech 5.0 — Durable Cloudflare D1 + Pages Functions Edge API (0 EGP Free Tier, 24/7 Cloud Independent)
 // Features: 31 AI Employees (incl. EMP-031 Assem), D1 persistence, DST-aware Africa/Cairo 13:00 Standup,
 // Interactive Voice Meetings & Meeting-to-Task automation, Organic Audience Growth Engine, Free Value Tools,
@@ -3219,17 +3220,20 @@ export async function onRequest(context) {
     // Private Founder Telegram Control Center Webhook (Section 22 + Acceptance TEST H)
     if (path === 'webhooks/telegram' && method === 'POST') {
       const secretHdr = request.headers.get('x-telegram-bot-api-secret-token') || '';
-      const expectedSecret = env?.TELEGRAM_WEBHOOK_SECRET || 'ptt-telegram-secret-dev';
-      if (expectedSecret && secretHdr !== expectedSecret) return jsonRes({ detail: 'INVALID_TELEGRAM_SECRET_TOKEN' }, 403);
-      const update = await request.json();
+      const expectedSecret = env?.TELEGRAM_WEBHOOK_SECRET;
+      if (!expectedSecret || !timingSafeEqualStr(secretHdr,expectedSecret)) return jsonRes({ detail: 'INVALID_TELEGRAM_SECRET_TOKEN' }, 403);
+      const update = await request.json().catch(() => null);
+      if (!update || typeof update !== 'object') return jsonRes({ status:'invalid_update' },400);
       const msg = update.message || update.edited_message || {};
+      if (isTelegramTransportCheck(msg)) return jsonRes(await runTelegramTransportCheck(env,update,url.origin));
       const chatId = String(msg.chat?.id || '');
       const username = String(msg.from?.username || '');
       let text = String(msg.text || msg.caption || '').trim();
       let voiceTranscribed = false;
       const allowedChat = env?.TELEGRAM_FOUNDER_CHAT_ID || '';
-      if (allowedChat && chatId !== String(allowedChat)) {
-        if (db) await db.prepare('INSERT INTO telegram_audit_log (id, chat_id, username, command_text, authorized, reply_ar, delivery_status, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)').bind(uid('TGL'), chatId, username, text.slice(0, 200), 'Unauthorized', 'blocked', nowCairo()).run();
+      if (!/^[1-9][0-9]{4,15}$/.test(String(allowedChat)) || chatId !== String(allowedChat) ||
+          msg.chat?.type !== 'private' || String(msg.from?.id) !== chatId || msg.from?.is_bot !== false ||
+          msg.forward_origin || msg.sender_chat || !update.message) {
         return jsonRes({ detail: 'UNAUTHORIZED_TELEGRAM_CHAT_ID' }, 403);
       }
 
