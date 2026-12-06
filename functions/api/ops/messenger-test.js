@@ -16,12 +16,22 @@ async function hasKey(request, key) {
   return a.reduce((difference, byte, i) => difference | (byte ^ b[i]), 0) === 0;
 }
 
+async function hasFounderKey(request, key) {
+  const supplied = request.headers.get('x-founder-token') || '';
+  if (!key || !supplied || supplied.length > 512) return false;
+  const bytes = new TextEncoder();
+  const [a, b] = await Promise.all([supplied, key].map(async value =>
+    new Uint8Array(await crypto.subtle.digest('SHA-256', bytes.encode(value)))));
+  return a.reduce((difference, byte, i) => difference | (byte ^ b[i]), 0) === 0;
+}
+
 export async function onRequest({ request, env }) {
   if (!testEnabled(env)) return json(404);
   const method = request.method;
   const approver = await hasKey(request, env.P2TECH_MESSENGER_TEST_APPROVAL_KEY);
   const operator = await hasKey(request, env.P2TECH_MESSENGER_TEST_OPERATOR_KEY);
-  if (!approver && !operator) return json(401);
+  const founderRead = method === 'GET' && await hasFounderKey(request, env.FOUNDER_AUTH_TOKEN);
+  if (!approver && !operator && !founderRead) return json(401);
   const db = env.DB;
   try {
     await openInbox(db);

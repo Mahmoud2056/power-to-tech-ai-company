@@ -910,6 +910,10 @@
           <button type="button" class="btn btn-secondary" id="p2MetaReelCreate">${en ? 'Create Reel draft' : 'إنشاء مسودة Reel'}</button>
           <button type="button" class="btn btn-secondary" id="p2MetaReelRead">${en ? 'Check Reel' : 'فحص مسودة Reel'}</button>
           <pre id="p2MetaReelResult" style="white-space:pre-wrap" aria-live="polite"></pre>
+          <h3>${en ? 'Messenger test inbox' : 'صندوق اختبار Messenger'}</h3>
+          <p class="small">${en ? 'Shows only messages from the configured test account. Reading does not send a reply.' : 'يعرض رسائل حساب الاختبار المحدد فقط. الفحص لا يرسل ردًا.'}</p>
+          <button type="button" class="btn btn-secondary" id="p2MessengerRead">${en ? 'Check test inbox' : 'فحص صندوق الاختبار'}</button>
+          <pre id="p2MessengerResult" style="white-space:pre-wrap" aria-live="polite"></pre>
         </div>
         <div class="alert-banner alert-info" style="margin-bottom:20px;">${PTT.icon('video', 18)}<div><strong>${en ? 'Video review and interactive previews:' : 'فيديو للمراجعة ومعاينات تفاعلية:'}</strong> ${en ? 'GitHub 2057 renders MP4 files for review; the links below are interactive previews. Publication requires approval.' : 'GitHub 2057 بيجهز ملفات MP4 للمراجعة، والروابط أدناه معاينات تفاعلية. النشر يحتاج موافقة.'}</div></div>
         <div class="card" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
@@ -1174,6 +1178,20 @@
     document.getElementById('p2MetaDraftRead')?.addEventListener('click', (e) => metaDraftAction('post', 'GET', e.currentTarget));
     document.getElementById('p2MetaReelCreate')?.addEventListener('click', (e) => metaDraftAction('reel', 'POST', e.currentTarget));
     document.getElementById('p2MetaReelRead')?.addEventListener('click', (e) => metaDraftAction('reel', 'GET', e.currentTarget));
+    document.getElementById('p2MessengerRead')?.addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      const result = document.getElementById('p2MessengerResult');
+      button.disabled = true;
+      result.textContent = isEn() ? 'Checking…' : 'جارٍ التحقق…';
+      try {
+        const response = await fetch('/api/ops/messenger-test', {
+          headers: { 'X-Founder-Token': founderToken }, redirect: 'error', signal: AbortSignal.timeout(15000),
+        });
+        const body = await response.json().catch(() => ({}));
+        result.textContent = `HTTP ${response.status}\n` + JSON.stringify(body, null, 2);
+      } catch (err) { result.textContent = (isEn() ? 'Test unavailable: ' : 'الاختبار غير متاح: ') + err.message; }
+      finally { button.disabled = false; }
+    });
     root.querySelectorAll('[data-marketing-filter]').forEach(b=>b.addEventListener('click',()=>{state.marketingFilter=b.dataset.marketingFilter;render();root.querySelector('[data-marketing-filter="'+state.marketingFilter+'"]')?.focus();}));
     document.getElementById('p2CalendarWeek')?.addEventListener('change',e=>{state.calendarWeek=e.target.value;render();document.getElementById('p2CalendarWeek')?.focus();});
     document.getElementById('p2MeetLinkForm')?.addEventListener('submit', (e) => {
