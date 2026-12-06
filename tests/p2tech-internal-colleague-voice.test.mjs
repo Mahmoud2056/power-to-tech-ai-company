@@ -7,7 +7,7 @@ globalThis.crypto ||= webcrypto;
 const env = {
   GEMINI_API_KEY: 'mock-key',
   FOUNDER_AUTH_TOKEN: 'mock-founder',
-  TELEGRAM_FOUNDER_CHAT_ID: '1234',
+  TELEGRAM_FOUNDER_CHAT_ID: '123456789',
   TELEGRAM_WEBHOOK_SECRET: 'mock-webhook',
   TELEGRAM_BOT_TOKEN: 'mock-bot-token',
 };
@@ -87,7 +87,7 @@ test('unverified publish is still rejected by existing governance on the real ro
 test('authorized Telegram reply keeps task receipt without internal model boilerplate; bad secret sends nothing',async t=>{
   const reply = 'لقيت سجل TSK-XYZ؛ مفيش دليل يؤكد التسليم.';
   const {prompts,outbound} = redirectNetwork(t,[reply]);
-  const update = {message:{chat:{id:1234},from:{username:'fixture'},text:'يا زياد، إيه اللي متأكدين منه؟'}};
+  const update = {message:{chat:{id:123456789,type:'private'},from:{id:123456789,is_bot:false,username:'fixture'},text:'يا زياد، إيه اللي متأكدين منه؟'}};
   assert.equal((await api('webhooks/telegram',update,{'X-Telegram-Bot-Api-Secret-Token':'wrong'})).status,403);
   const res = await api('webhooks/telegram',update,{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET});
   assert.equal(res.status,200);
@@ -122,7 +122,7 @@ test('a publication timing question in founder chat or Telegram cannot launch pu
   assert.match(body.output.summary_ar,/مسار الريلز المجدولة منفصل/);
   assert.match(body.output.summary_ar,/الخطوة على جنى/);
   assert.doesNotMatch(body.output.summary_ar, /محتاج موافقتك|Approve|هننشره فورًا/);
-  const update = {message:{chat:{id:1234},from:{username:'fixture'},text:question}};
+  const update = {message:{chat:{id:123456789,type:'private'},from:{id:123456789,is_bot:false,username:'fixture'},text:question}};
   assert.equal((await api('webhooks/telegram',update,{'X-Telegram-Bot-Api-Secret-Token':env.TELEGRAM_WEBHOOK_SECRET})).status,200);
   assert.equal(prompts.length,0);
   assert.equal(outbound.length,1);

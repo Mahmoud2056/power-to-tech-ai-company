@@ -16,7 +16,7 @@ export function telegramTransportReady(env) {
 
 export async function telegramTransportStatus(db) {
   try {
-    const row = await db?.prepare(`SELECT text_status,voice_status FROM ${RECEIPT} ORDER BY started_at DESC LIMIT 1`).first();
+    const row = await db?.prepare(`SELECT text_status,voice_status FROM ${RECEIPT} ORDER BY started_at DESC, update_id DESC LIMIT 1`).first();
     return row ? {text:row.text_status,voice:row.voice_status} : null;
   } catch {
     return null;
