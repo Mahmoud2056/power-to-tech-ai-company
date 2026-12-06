@@ -2136,7 +2136,8 @@ export async function onRequest(context) {
     if (path === 'marketing/calendar' && method === 'GET') {
       return jsonRes({
         brand_assets: { logo_primary: '/static/brand/logo_primary.png', profile_picture: '/static/brand/profile_picture.png', facebook_cover: '/static/brand/facebook_cover.png' },
-        promo_videos: [{ id: 'vid_female_live_fb', label_ar: 'فيديو الإطلاق المعتمد (صوت الست المصري 30fps — منشور لايف على فيسبوك)', url: 'https://www.facebook.com/reel/1494829032832089' }],
+        // The historic reel belongs to a different Page; no verified live reel for P2Tech yet.
+        promo_videos: [],
         items: SEED_DATA.content_items,
       });
     }
