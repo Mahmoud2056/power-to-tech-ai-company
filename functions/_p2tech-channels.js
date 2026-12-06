@@ -603,52 +603,8 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual' } = {
     }
   }
 
-  // 3. Execute on Meta Graph API ONLY if P2Tech Page token is valid & pinned to 1476777775520022
-  if (result.page_identity?.ok && !contentRow.meta_asset_id) {
-    const livePublish = false;
-    try {
-      const form = new URLSearchParams({
-        message: contentRow.caption_ar,
-        published: 'false',
-      });
-      const resp = await fetch(`${META_GRAPH_V27}/${P2TECH_PAGE_ID}/feed`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${pageToken}` },
-        body: form,
-        redirect: 'manual',
-        signal: AbortSignal.timeout(15000),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok && typeof data?.id === 'string' && data.id.startsWith(`${P2TECH_PAGE_ID}_`)) {
-        const assetId = data.id;
-        // Verify publish state back from Graph API
-        const vResp = await fetch(`${META_GRAPH_V27}/${assetId}?fields=id,is_published`, {
-          headers: { Authorization: `Bearer ${pageToken}` },
-          redirect: 'manual',
-          signal: AbortSignal.timeout(10000),
-        });
-        const vData = await vResp.json().catch(() => ({}));
-        const verifiedDraft = vResp.ok && vData.id === assetId && vData.is_published === false;
-        const pubStatus = verifiedDraft ? 'meta_draft_verified_unpublished' : 'meta_draft_readback_pending';
-        const postUrl = null;
-        contentRow.meta_asset_id = assetId;
-        contentRow.meta_post_url = postUrl;
-        contentRow.publish_status = pubStatus;
-        result.meta_action = pubStatus;
-        if (db) {
-          await db.prepare(
-            'UPDATE p2tech_content_queue SET meta_asset_id = ?, meta_post_url = ?, publish_status = ?, updated_at = ? WHERE id = ?'
-          ).bind(assetId, postUrl, pubStatus, now, contentRow.id).run().catch(() => {});
-        }
-      } else {
-        result.meta_action = `meta_feed_rejected_http_${resp.status}`;
-      }
-    } catch {
-      result.meta_action = 'meta_feed_network_error';
-    }
-  } else if (contentRow.meta_asset_id) {
-    result.meta_action = `already_created_${contentRow.publish_status}`;
-  }
+  // Founder reviews saved content before an external publishing operation.
+  result.meta_action = contentRow.meta_asset_id ? `already_created_${contentRow.publish_status}` : 'queued_in_d1';
 
   // 4. Optional comment intent reader on P2Tech Page 1476777775520022 (read-only triage unless auto-reply approved)
   if (result.page_identity?.ok && db) {

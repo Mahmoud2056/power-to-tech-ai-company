@@ -127,7 +127,7 @@ test('Messenger inbound message drafts AI reply, deduplicates by mid, and requir
   assert.equal(sendCalls, 0);
 });
 
-test('24/7 P2Tech Facebook growth cycle verifies Page ID 1476777775520022 and creates verified unpublished draft by default', async (t) => {
+test('P2Tech Facebook growth verifies the Page and queues a founder-reviewed internal draft', async (t) => {
   let feedPublishedFlag = null;
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
     const s = String(url);
@@ -154,7 +154,7 @@ test('24/7 P2Tech Facebook growth cycle verifies Page ID 1476777775520022 and cr
   );
   assert.equal(res.page_identity.ok, true);
   assert.equal(res.followers_synced.followers_count, 25);
-  assert.equal(feedPublishedFlag, 'false');
-  assert.equal(res.meta_action, 'meta_draft_verified_unpublished');
-  assert.equal(res.content_item.meta_asset_id, `${P2TECH_PAGE_ID}_777888999`);
+  assert.equal(feedPublishedFlag, null);
+  assert.equal(res.meta_action, 'queued_in_d1');
+  assert.equal(res.content_item.meta_asset_id, null);
 });
