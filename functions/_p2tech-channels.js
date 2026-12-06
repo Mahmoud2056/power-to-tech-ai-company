@@ -281,8 +281,8 @@ export async function verifyP2TechPageIdentity(token) {
       ok: true,
       page_id: String(data.id),
       page_name: String(data.name || 'P2Tech'),
-      followers_count: Number(data.followers_count ?? 0),
-      fan_count: Number(data.fan_count ?? 0),
+      followers_count: Number.isSafeInteger(data.followers_count) && data.followers_count >= 0 ? data.followers_count : null,
+      fan_count: Number.isSafeInteger(data.fan_count) && data.fan_count >= 0 ? data.fan_count : null,
     };
   } catch (err) {
     return { ok: false, reason: 'meta_network_error', detail: String(err?.message || err) };
@@ -512,11 +512,11 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual' } = {
   if (pageToken) {
     const idCheck = await verifyP2TechPageIdentity(pageToken);
     result.page_identity = idCheck;
-    if (idCheck.ok && db) {
+    if (idCheck.ok && db && idCheck.followers_count !== null) {
       const mId = makeId('PMET');
       await db.prepare(
         'INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-      ).bind(mId, idCheck.page_id, idCheck.page_name, idCheck.followers_count, idCheck.fan_count, 'p2tech_graph_v27_live', now).run().catch(() => {});
+      ).bind(mId, idCheck.page_id, idCheck.page_name, idCheck.followers_count, idCheck.fan_count, 'p2tech_verified_graph_v27', now).run().catch(() => {});
       result.followers_synced = { id: mId, followers_count: idCheck.followers_count, fan_count: idCheck.fan_count };
     }
   } else {

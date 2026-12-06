@@ -1,3 +1,7 @@
+import { applicableFounderPolicies, recordFounderPolicy } from '../_founder-policies.js';
+import { taskWithEvidence } from '../_task-evidence.js';
+import { advanceCommercialCase, openCommercialCase, readCommercialCase } from '../_commercial-cases.js';
+import { businessSuiteEvidence, cairoDate, collectMetaInsights, readMetaEvidence, saveMetaEvidence, validateMetaReport } from '../_meta-insights.js';
 // Power To Tech 5.0 — Durable Cloudflare D1 + Pages Functions Edge API (0 EGP Free Tier, 24/7 Cloud Independent)
 // Features: 31 AI Employees (incl. EMP-031 Assem), D1 persistence, DST-aware Africa/Cairo 13:00 Standup,
 // Interactive Voice Meetings & Meeting-to-Task automation, Organic Audience Growth Engine, Free Value Tools,
@@ -439,37 +443,32 @@ async function getAllDemos(env) {
 async function getAudienceDashboard(env) {
   const seedAg = SEED_DATA.audience_growth || {};
   const db = env && env.DB;
-  let snaps = seedAg.snapshots || [];
+  let snaps = [];
   let exps = seedAg.experiments || [];
   let queue = seedAg.manual_action_queue || [];
   let freeUses = 0;
-  let freeLeads = 0;
 
   let p2techMetrics = [];
   if (db) {
     await ensureD1(db);
     snaps = (await db.prepare('SELECT * FROM audience_snapshots WHERE page_id = ? ORDER BY created_at DESC LIMIT 30').bind(NEW_P2TECH_PAGE_ID).all().catch(() => ({ results: [] }))).results || [];
-    p2techMetrics = (await db.prepare('SELECT * FROM p2tech_page_metrics WHERE page_id = ? ORDER BY captured_at DESC LIMIT 30').bind(NEW_P2TECH_PAGE_ID).all().catch(() => ({ results: [] }))).results || [];
+    p2techMetrics = (await db.prepare("SELECT * FROM p2tech_page_metrics WHERE page_id = ? AND data_source IN ('p2tech_verified_graph_v27','telegram_verified_p2tech_sync','cloudflare_cron_verified_p2tech_v27','cron_verified_p2tech_graph_v27') ORDER BY captured_at DESC LIMIT 30").bind(NEW_P2TECH_PAGE_ID).all().catch(() => ({ results: [] }))).results || [];
     exps = ((await db.prepare('SELECT * FROM growth_experiments ORDER BY created_at DESC').all()).results || []).map((r) => ({
       ...r, collaborators: JSON.parse(r.collaborators_json || '[]'),
     }));
     queue = (await db.prepare('SELECT * FROM growth_manual_queue ORDER BY created_at DESC').all()).results || queue;
     const f1 = await db.prepare('SELECT COUNT(*) AS cnt FROM free_tools_usage').first();
-    const f2 = await db.prepare('SELECT COUNT(*) AS cnt FROM free_tools_usage WHERE opted_in = 1').first();
     freeUses = Number(f1?.cnt || 0);
-    freeLeads = Number(f2?.cnt || 0);
   }
 
-  const latestMetric = p2techMetrics[0] || null;
-  const firstMetric = p2techMetrics[p2techMetrics.length - 1] || latestMetric;
-  const latest = latestMetric
-    ? { followers_count: Number(latestMetric.followers_count || 0), net_new_followers: Number(latestMetric.followers_count || 0) - Number(firstMetric?.followers_count || 0), unfollows: 0, organic_reach: 0, non_follower_reach: 0, engagement_rate_pct: 0, video_completion_rate_pct: 0, shares_count: 0, profile_visits: 0, website_visits: 0, qualified_leads_attributed: 0, paying_customers_attributed: 0, snapshot_date: String(latestMetric.captured_at || '').slice(0, 10), data_source: latestMetric.data_source || 'p2tech_graph_v27_live' }
-    : (snaps[0] || { followers_count: 2, net_new_followers: 0, unfollows: 0, organic_reach: 0, non_follower_reach: 0, engagement_rate_pct: 0, video_completion_rate_pct: 0, shares_count: 0, profile_visits: 0, website_visits: 0, qualified_leads_attributed: 0, paying_customers_attributed: 0, snapshot_date: todayCairo(), data_source: 'p2tech_initial_baseline' });
-  const baseline = firstMetric
-    ? { followers_count: Number(firstMetric.followers_count || 0), snapshot_date: String(firstMetric.captured_at || '').slice(0, 10) }
-    : (snaps[snaps.length - 1] || latest);
-  const followersNow = Number(latest.followers_count || 0);
-  const netSince = followersNow - Number(baseline.followers_count || 0);
+  const providerSnapshots = p2techMetrics.filter(row => Number.isSafeInteger(row.followers_count) && row.followers_count >= 0);
+  const currentMetric = providerSnapshots[0];
+  const olderMetric = providerSnapshots.findLast(row => row.captured_at < currentMetric.captured_at);
+  const snapshot = row => row ? { followers_count:row.followers_count, captured_at:row.captured_at, data_source:row.data_source } : null;
+  const latest = snapshot(currentMetric);
+  const baseline = snapshot(olderMetric);
+  const followersNow = latest?.followers_count ?? null;
+  const netSince = baseline ? followersNow - baseline.followers_count : null;
 
   return {
     owner: { employee_id: 'EMP-031', name_ar: 'عاصم', name_en: 'Assem', role: 'Organic Audience Growth Specialist', manager_id: 'EMP-003' },
@@ -479,23 +478,23 @@ async function getAudienceDashboard(env) {
     current: latest,
     kpis: {
       current_followers: followersNow,
-      baseline_followers: Number(baseline.followers_count || 0),
+      baseline_followers: baseline?.followers_count ?? null,
       net_new_followers: netSince,
       month_one_target_min: 100,
       month_one_target_max: 300,
-      unfollows: Number(latest.unfollows || 0),
-      organic_reach: Number(latest.organic_reach || 0),
-      non_follower_reach: Number(latest.non_follower_reach || 0),
-      engagement_rate_pct: Number(latest.engagement_rate_pct || 0),
-      video_completion_rate_pct: Number(latest.video_completion_rate_pct || 0),
-      shares_count: Number(latest.shares_count || 0),
-      profile_visits: Number(latest.profile_visits || 0),
-      website_visits: Number(latest.website_visits || 0),
-      qualified_leads_attributed: Number(latest.qualified_leads_attributed || 0) + freeLeads,
-      paying_customers_attributed: Number(latest.paying_customers_attributed || 0),
+      unfollows: null,
+      organic_reach: null,
+      non_follower_reach: null,
+      engagement_rate_pct: null,
+      video_completion_rate_pct: null,
+      shares_count: null,
+      profile_visits: null,
+      website_visits: null,
+      qualified_leads_attributed: null,
+      paying_customers_attributed: null,
       free_tools_uses: freeUses,
     },
-    generated_strategy_ar: `صفحة P2Tech الرسمية (${NEW_P2TECH_PAGE_ID}) حالياً عند ${followersNow} متابع حقيقي (نمو صافي +${netSince}). خطة عاصم وليلى ونور وفارس وجنى تعمل أوتوماتيك 24/7: 2 ريلز سينمائية يومياً (09:00 صباحاً و18:00 مساءً) + بوستات نمو عضوي + ردود Messenger فورية بتكلفة إعلانات 0 جنيه.`,
+    generated_strategy_ar: 'حضّر محتوى عضوي مرتبط بديمو الملابس، وراجع مسودة واحدة في اليوم ورندر لحد ثلاثة فيديوهات في الأسبوع. الموافقة مطلوبة قبل إرسال أو نشر المحتوى. ميزانية الإعلانات صفر.',
     strategies: seedAg.strategies || [],
     content_series: seedAg.content_series || [],
     experiments: exps,
@@ -641,7 +640,7 @@ ${P2TECH_B2B_IDENTITY_LOCK}
 ${roleContract ? `عقد دورك الإلزامي (${emp.id}):\n${roleContract}\n` : ''}
 بيانات شركة P2Tech الحية الموثّقة الآن من قاعدة البيانات (${snapshot.cairo_now}):
 - الكاش المحصّل المؤكد: غير متاح | عدد العملاء الدافعين غير متاح، والهدف ٦ | أهداف الشهر 1: ${snapshot.month_1_targets}
-- مؤشرات الحساب التاريخي إن وُجدت: ${snapshot.followers} متابع (صافي ${snapshot.net_new_followers}). مؤشرات صفحة P2Tech الجديدة تتطلب إثباتًا منفصلًا من الحساب الجديد. أحدث سجلات المحتوى: ${snapshot.recent_social_pubs.join(' ; ') || 'لا توجد منشورات موثقة في السجل'}
+- صفحة P2Tech الجديدة، آخر قياس متاح للمتابعين: ${snapshot.followers ?? 'غير متاح'}، والتغيير بين قراءتين: ${snapshot.net_new_followers ?? 'غير متاح'}. أحدث سجلات المحتوى: ${snapshot.recent_social_pubs.join(' ; ') || 'لا توجد منشورات موثقة في السجل'}
 - فرص OpenStreetMap الحقيقية المؤكدة: ${snapshot.verified_osm_opportunities.join(' ; ') || 'استخدم أداة البحث لفتح فرص جديدة'}
 - أبرز العملاء في CRM (${snapshot.leads_count}): ${snapshot.top_leads.join(' ; ')}
 - الديموهات الجاهزة (${snapshot.demos_count}): ${snapshot.top_demos.join(' ; ')}
@@ -925,10 +924,11 @@ async function buildPreNoonPlanEdge(env, sendTg = true) {
     latestAlt = { id: invented.id, alternative_ar: invented.alternative_ar, created_at: invented.created_at };
   }
 
+  const finance = await buildFinanceSummary({}, db);
   const gExec = await callGeminiSmart(
     env,
     'أنت عمر (EMP-001 CEO) بالتعاون مع زياد (EMP-002 CTO) تكتب خطة عمل ما قبل 12 ظهراً للمؤسس محمود في مصر. التزم بالأرقام الحقيقية فقط بدون أي تجميل.',
-    `تاريخ اليوم: ${todayStr} (${now} القاهرة)\nبيانات الشركة الحية:\n- متابعو Power2Tech: ${snapshot.followers} (صافي +${snapshot.net_new_followers})\n- عملاء CRM: ${snapshot.leads_count} | الديموهات: ${snapshot.demos_count} | فرص OSM: ${snapshot.verified_osm_opportunities.length}\n- دورات Cron: ${snapshot.cron_runs} | الكاش المحصل: 0.00 ج.م (الهدف 6 عملاء)\n- البديل التقني النشط (${latestAlt.id}): ${String(latestAlt.alternative_ar || '').slice(0, 320)}\n\nاكتب 6 إلى 8 سطور مركزة بالعامية المصرية الذكية توضح:\n1) أولوية اليوم التجارية قبل اجتماع الساعة 1:00.\n2) كيف نوزع الجهد رغم العوائق عبر البديل التقني الشرعي 0-جنيه.\n3) هدف نهاية اليوم المطلوب قياسه الساعة 5 مساءً.`,
+    `تاريخ اليوم: ${todayStr} (${now} القاهرة)\nبيانات الشركة الحية:\n- متابعو P2Tech في آخر قياس: ${snapshot.followers ?? 'غير متاح'} (صافي ${snapshot.net_new_followers ?? 'غير متاح'})\n- عملاء CRM: ${snapshot.leads_count} | الديموهات: ${snapshot.demos_count} | فرص OSM: ${snapshot.verified_osm_opportunities.length}\n- دورات Cron: ${snapshot.cron_runs} | الكاش المحصل: ${finance.actual.collected_cash_egp ?? 'غير متاح'} ج.م (الهدف 6 عملاء)\n- البديل التقني النشط (${latestAlt.id}): ${String(latestAlt.alternative_ar || '').slice(0, 320)}\n\nاكتب 6 إلى 8 سطور مركزة بالعامية المصرية الذكية توضح:\n1) أولوية اليوم التجارية قبل اجتماع الساعة 1:00.\n2) كيف نوزع الجهد رغم العوائق عبر البديل التقني الشرعي 0-جنيه.\n3) هدف نهاية اليوم المطلوب قياسه الساعة 5 مساءً.`,
     { maxTokens: 900, temperature: 0.4 }
   );
 
@@ -1183,6 +1183,18 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
     completedPredecessors.push(previous);
   }
 
+  const policyWorkflow = requester === 'FOUNDER_TELEGRAM' ? 'telegram' : 'internal_task';
+  let policyStoreUnavailable = false;
+  const policies = await applicableFounderPolicies(db,emp.id,policyWorkflow).catch(() => {
+    policyStoreUnavailable = true;
+    return [];
+  });
+  const policyPrompt = policies.map(policy => `[${policy.correction_id} v${policy.version}] ${policy.approved_rule}`).join('\n');
+  const applyPrivacy = policies.some(policy => policy.rule_key === 'privacy');
+  const makePrompt = (snapshot, mode) => {
+    const scoped = applyPrivacy ? { ...snapshot, top_leads:[], top_demos:[], verified_osm_opportunities:[] } : snapshot;
+    return buildEmployeePersonaPrompt(emp,scoped,mode) + (policyPrompt ? '\n\nقواعد تشغيل المؤسس المعتمدة:\n' + policyPrompt : '');
+  };
   const verifiedMath = computeDeterministicMathAudit(objective, emp.id);
   const handoffPrompt = formatHandoffContext(completedPredecessors);
   let llmRes = null;
@@ -1191,11 +1203,11 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   let attempts = [];
   if (!unmet.length && env?.GEMINI_API_KEY) {
     const snapshot = opts.snapshot || await buildCompanyLiveSnapshot(env);
-    const sysPrompt = buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || (requester === 'FOUNDER_TELEGRAM' ? 'telegram_direct' : 'executive_task'));
+    const sysPrompt = makePrompt(snapshot, opts.modeHint || (requester === 'FOUNDER_TELEGRAM' ? 'telegram_direct' : 'executive_task'));
     const userSegments = [
-      handoffPrompt,
+      applyPrivacy ? '' : handoffPrompt,
       verifiedMath?.prompt_block_ar || '',
-      opts.extraContext || '',
+      applyPrivacy ? '' : opts.extraContext || '',
       `أمر/مهمة المؤسس الآن: ${objective}`,
     ].filter(Boolean);
     const fullUserPrompt = userSegments.join('\n\n');
@@ -1203,7 +1215,7 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
       env,
       sysPrompt,
       fullUserPrompt,
-      { history: opts.history || [], maxTokens: opts.maxTokens ?? 1600, temperature: opts.temperature ?? 0.35 }
+      { history: applyPrivacy ? [] : opts.history || [], maxTokens: opts.maxTokens ?? 1600, temperature: opts.temperature ?? 0.35 }
     );
     if (Array.isArray(llmRes?.attempts)) attempts = [...llmRes.attempts];
     if (Number.isSafeInteger(llmRes?.usageTokens)) {
@@ -1222,10 +1234,10 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   // Automatic 1-shot self-healing retry ONLY if a concrete governance/math violation was caught
   if (hasCandidate && !gated.governance.qa_gate_passed && opts.allowSelfHeal !== false && env?.GEMINI_API_KEY) {
     const snapshot = opts.snapshot || await buildCompanyLiveSnapshot(env);
-    const sysPrompt = buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || 'executive_task');
+    const sysPrompt = makePrompt(snapshot, opts.modeHint || 'executive_task');
     const identityRepair = gated.governance.qa_violations.includes('unverified_human_identity_or_personal_history')
       ? ' وضّح إنك مساعد ذكي، من غير ادعاء حياة أو خبرة شخصية بشرية.' : '';
-    const repairPrompt = `${handoffPrompt ? handoffPrompt + '\n\n' : ''}${verifiedMath?.prompt_block_ar ? verifiedMath.prompt_block_ar + '\n\n' : ''}أمر/مهمة المؤسس: ${objective}\n\n[تنبيه حارس الحوكمة والتحقق]: الرد السابق خالف القواعد التالية: ${gated.governance.qa_violations.join(', ')}.\nأعد كتابة الرد بالكامل بالعامية المصرية الاحترافية مع تصحيح كل مخالفة حرفياً: التزم بالأرقام الحتمية إن وجدت، ولا تدّعِ الموافقة أو النشر أو الإرسال أو إنشاء ديمو بدون إيصال فعلي، واذكر حالة المسودة والخطوة التالية بوضوح.${identityRepair}`;
+    const repairPrompt = `${!applyPrivacy && handoffPrompt ? handoffPrompt + '\n\n' : ''}${verifiedMath?.prompt_block_ar ? verifiedMath.prompt_block_ar + '\n\n' : ''}أمر/مهمة المؤسس: ${objective}\n\n[تنبيه حارس الحوكمة والتحقق]: الرد السابق خالف القواعد التالية: ${gated.governance.qa_violations.join(', ')}.\nأعد كتابة الرد بالكامل بالعامية المصرية الاحترافية مع تصحيح كل مخالفة حرفياً: التزم بالأرقام الحتمية إن وجدت، ولا تدّعِ الموافقة أو النشر أو الإرسال أو إنشاء ديمو بدون إيصال فعلي، واذكر حالة المسودة والخطوة التالية بوضوح.${identityRepair}`;
     const retryRes = await callGeminiSmart(
       env,
       sysPrompt,
@@ -1269,6 +1281,11 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
     unmet_dependency_task_ids: unmet,
     handoff_from_task_ids: completedPredecessors.map((p) => p.id),
     model_attempts: attempts,
+    founder_policy_store: !db || policyStoreUnavailable ? 'unavailable' : 'available',
+    founder_policies: policies.map(({ correction_id,rule_key,version }) => ({
+      correction_id, rule_key, version,
+      effect: !attempts.length ? 'retrieved_no_provider_attempt' : rule_key === 'privacy' ? 'reduced_prompt_context' : 'included_in_prompt',
+    })),
     ...gated.governance,
   };
   const place = db ? 'Cloudflare D1' : 'non-durable memory';
@@ -1890,7 +1907,7 @@ export async function onRequest(context) {
 
       const warnings = [
         { code: 'NO_VERIFIED_SALES_YET', severity: 'high', owner: 'EMP-013', title_ar: 'لم يتم تسجيل أول عميل دافع مؤكد بعد (الهدف: 6 عملاء)', detail: `${demos.length} live private demos ready to share.` },
-        { code: 'AUDIENCE_BASELINE', severity: 'medium', owner: 'EMP-031', title_ar: `المتابعون الحقيقيون على Power2Tech: ${ag.kpis.current_followers} (+${ag.kpis.net_new_followers} صافي)`, detail: 'Target: +100 to +300 genuine Egyptian SMB followers in Month 1 (0 EGP ads).' },
+        { code: 'AUDIENCE_BASELINE', severity: 'medium', owner: 'EMP-031', title_ar: `آخر قياس لمتابعي P2Tech: ${ag.kpis.current_followers ?? 'غير متاح'} (التغيّر: ${ag.kpis.net_new_followers ?? 'غير متاح'})`, detail: 'Target: +100 to +300 genuine Egyptian SMB followers in Month 1 (0 EGP ads).' },
       ];
       if (!env?.META_PAGE_ACCESS_TOKEN) warnings.push({ code: 'META_TOKEN_MISSING', severity: 'medium', owner: 'EMP-025', title_ar: 'Meta Graph API بانتظار META_PAGE_ACCESS_TOKEN', detail: 'Add secret in Cloudflare to enable live Facebook publishing & Insights.' });
       if (!env?.WHATSAPP_CLOUD_ACCESS_TOKEN) warnings.push({ code: 'WA_TOKEN_MISSING', severity: 'medium', owner: 'EMP-025', title_ar: 'WhatsApp Cloud API بانتظار توكن الإرسال الرسمي', detail: 'Webhook active; add WHATSAPP_CLOUD_ACCESS_TOKEN for outbound delivery.' });
@@ -1990,9 +2007,16 @@ export async function onRequest(context) {
     if (path === 'tasks' && method === 'GET') {
       if (db) {
         const rows = (await db.prepare('SELECT * FROM tasks ORDER BY created_at DESC LIMIT 60').all()).results || [];
-        return jsonRes(rows.map((r) => ({ ...r, output: r.output_json ? JSON.parse(r.output_json) : null, dependency_task_ids: JSON.parse(r.dependency_task_ids_json || '[]') })));
+        const ids = rows.map(row => row.id);
+        const transport = ids.length ? await db.prepare(`SELECT task_id, outgoing_message_id
+          FROM p2tech_channel_inbox WHERE channel='messenger' AND page_or_phone_id=?
+          AND is_simulation=0 AND delivery_status='sent_via_p2tech_messenger_api'
+          AND LENGTH(TRIM(outgoing_message_id)) > 0 AND task_id IN (${ids.map(() => '?').join(',')})`)
+          .bind(NEW_P2TECH_PAGE_ID,...ids).all().catch(() => ({results:[]})) : {results:[]};
+        const receipts = new Map(transport.results.map(row => [row.task_id, { channel:'messenger', id:row.outgoing_message_id }]));
+        return jsonRes(rows.map(row => taskWithEvidence(row, receipts.get(row.id))));
       }
-      return jsonRes(getFallback().tasks);
+      return jsonRes(getFallback().tasks.map(task => taskWithEvidence(task)));
     }
 
     if (path === 'tasks' && method === 'POST') {
@@ -2004,7 +2028,7 @@ export async function onRequest(context) {
         return jsonRes({ detail: 'Unknown employee.' }, 404);
       }
       const t = await createAndRunTask(env, assigned, obj, body.requester_employee_id || 'FOUNDER', body.dependency_task_ids || []);
-      return jsonRes(t);
+      return jsonRes(taskWithEvidence(t));
     }
 
     if (path === 'events' && method === 'GET') {
@@ -2013,6 +2037,28 @@ export async function onRequest(context) {
         return jsonRes(rows.map((r) => ({ ...r, payload: JSON.parse(r.payload_json || '{}') })));
       }
       return jsonRes(getFallback().events);
+    }
+
+    if (path === 'founder/policies' && method === 'POST') {
+      if (!db) return jsonRes({ code:'policy_store_unavailable' },503);
+      const body = await request.json().catch(() => null);
+      const {status,...result} = await recordFounderPolicy(db,body);
+      return jsonRes(result,status);
+    }
+
+    if (path === 'commercial/cases' && (method === 'GET' || method === 'POST')) {
+      if (!db) return jsonRes({ status: 'commercial_case_store_unavailable' }, 503);
+      if (method === 'GET') {
+        const id = url.searchParams.get('id') || '';
+        const row = /^CASE-WEB-[a-f0-9-]{36}$/i.test(id) ? await readCommercialCase(db,id) : null;
+        return jsonRes(row ? { case:row } : { code:'case_not_found' }, row ? 200 : 404);
+      }
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object') return jsonRes({ code:'invalid_case_request' }, 400);
+      const { status,...result } = body.action === 'open' ? await openCommercialCase(db,body)
+        : body.action === 'advance' ? await advanceCommercialCase(db,body,url.origin)
+        : { status:400, code:'invalid_case_operation' };
+      return jsonRes(result,status);
     }
 
     if (path === 'leads' && method === 'GET') return jsonRes(await getAllLeads(env));
@@ -2027,10 +2073,11 @@ export async function onRequest(context) {
         source_url: data.source_url || '',
         contact_channel: data.contact_channel || 'official_business_inquiry',
         contact_value: data.contact_value || '',
-        consent_status: data.consent_status || 'public_business_inquiry_pending_approval',
+        consent_status: 'public_business_inquiry_pending_approval',
+        contact_eligible: false,
         observable_issues: data.observable_issues || [],
-        qualification_score: 78,
-        stage: 'Qualified',
+        qualification_score: 0,
+        stage: 'Discovered',
         assigned_hunter_id: data.assigned_hunter_id || 'EMP-004',
         assigned_closer_id: (await getAllLeads(env)).length % 2 === 0 ? 'EMP-016' : 'EMP-017',
         created_at: nowCairo(),
@@ -2193,28 +2240,7 @@ export async function onRequest(context) {
     if (path === 'audience-growth' && method === 'GET') return jsonRes(await getAudienceDashboard(env));
 
     if (path === 'audience-growth/snapshot' && method === 'POST') {
-      const b = await request.json();
-      const ag = await getAudienceDashboard(env);
-      const prev = ag.kpis.current_followers;
-      const newCount = Number(b.followers_count ?? prev);
-      const snap = {
-        id: uid('SNAP'), platform: b.platform || 'facebook', page_id: b.page_id || '146942974167044',
-        snapshot_date: b.snapshot_date || todayCairo(), followers_count: newCount,
-        net_new_followers: Number(b.net_new_followers ?? (newCount - prev)), unfollows: Number(b.unfollows || 0),
-        organic_reach: Number(b.organic_reach || 0), non_follower_reach: Number(b.non_follower_reach || 0),
-        engagement_rate_pct: Number(b.engagement_rate_pct || 0), video_completion_rate_pct: Number(b.video_completion_rate_pct || 0),
-        shares_count: Number(b.shares_count || 0), profile_visits: Number(b.profile_visits || 0), website_visits: Number(b.website_visits || 0),
-        qualified_leads_attributed: Number(b.qualified_leads_attributed || 0), paying_customers_attributed: Number(b.paying_customers_attributed || 0),
-        page_restrictions: b.page_restrictions || 'none', data_source: b.data_source || 'meta_insights_api', notes_ar: b.notes_ar || '', created_at: nowCairo(),
-      };
-      if (db) {
-        await db.prepare(
-          `INSERT INTO audience_snapshots (id, platform, page_id, snapshot_date, followers_count, net_new_followers, unfollows, organic_reach, non_follower_reach, engagement_rate_pct, video_completion_rate_pct, shares_count, profile_visits, website_visits, qualified_leads_attributed, paying_customers_attributed, page_restrictions, data_source, notes_ar, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(snap.id, snap.platform, snap.page_id, snap.snapshot_date, snap.followers_count, snap.net_new_followers, snap.unfollows, snap.organic_reach, snap.non_follower_reach, snap.engagement_rate_pct, snap.video_completion_rate_pct, snap.shares_count, snap.profile_visits, snap.website_visits, snap.qualified_leads_attributed, snap.paying_customers_attributed, snap.page_restrictions, snap.data_source, snap.notes_ar, snap.created_at).run();
-      }
-      await logEvent(env, 'audience.snapshot_recorded', 'EMP-031', 'B', { id: snap.id, followers: snap.followers_count });
-      return jsonRes(snap);
+      return jsonRes({ code:'use_scoped_insights_evidence', path:'/api/integrations/meta/insights' }, 410);
     }
 
     if (path === 'audience-growth/experiments' && method === 'POST') {
@@ -3054,20 +3080,21 @@ export async function onRequest(context) {
     }
 
     if (path === 'integrations/meta/insights' && (method === 'GET' || method === 'POST')) {
-      const token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
-      if (!token) {
-        const ag = await getAudienceDashboard(env);
-        return jsonRes({ status: 'requires_authorization', blocker: 'P2TECH_PAGE_ACCESS_TOKEN not configured.', baseline: ag.baseline, current: ag.current, generated_strategy_ar: ag.generated_strategy_ar });
+      if (!db) return jsonRes({ status: 'evidence_store_unavailable' }, 503);
+      const body = method === 'GET' ? Object.fromEntries(url.searchParams) : await request.json().catch(() => null);
+      if (!body) return jsonRes({ status: 'invalid_request' }, 400);
+      const date = cairoDate(Date.now() - 86400000);
+      const report = validateMetaReport({ ...body, date: body.date || date });
+      if (!report) return jsonRes({ status: 'invalid_asset_or_reporting_period' }, 400);
+      if (method === 'GET') {
+        const evidence = await readMetaEvidence(db, report);
+        return jsonRes({ status: evidence.length ? 'evidence_available' : 'unavailable', evidence });
       }
-      const check = await verifyP2TechPageIdentity(token);
-      if (!check.ok) return jsonRes({ status: 'api_error', error: check }, 502);
-      const snapId = uid('PMET');
-      const now = nowCairo();
-      if (db) {
-        await db.prepare('INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .bind(snapId, NEW_P2TECH_PAGE_ID, check.page_name, check.followers_count, check.fan_count, 'p2tech_graph_v27_live', now).run().catch(() => {});
-      }
-      return jsonRes({ status: 'synced_live', snapshot_id: snapId, page_id: NEW_P2TECH_PAGE_ID, page_name: check.page_name, followers_count: check.followers_count, fan_count: check.fan_count });
+      const result = body.source === 'business_suite_export'
+        ? businessSuiteEvidence(report, body) : await collectMetaInsights(env, report);
+      if (!result) return jsonRes({ status: 'invalid_business_suite_evidence' }, 400);
+      await saveMetaEvidence(db, report, result);
+      return jsonRes(result);
     }
 
     // Meta & WhatsApp Webhook GET Verification Challenge
@@ -3246,19 +3273,21 @@ export async function onRequest(context) {
       }
       else if (low === '/sales' || low === '/finance') {
         const leads = await getAllLeads(env);
-        replyAr = `💰 تقرير مصطفى (CFO): الكاش المحصل المؤكد = 0.00 ج.م | العملاء الدافعون = 0/6 | فرص CRM = ${leads.length} | مصروفات الإعلانات والسحابة = 0.00 ج.م.`;
+        const ledger = await readFinancialReceipts(db, nowCairo().slice(0,7));
+        const actual = ledger.status === 'FOUNDER_RECONCILED' ? ledger.recorded_totals : null;
+        replyAr = `💰 تقرير مصطفى (CFO): الكاش المحصل المؤكد = ${actual ? actual.collected_cash_egp + ' ج.م' : 'غير متاح'} | العملاء الدافعون = ${actual?.paid_cases ?? 'غير متاح'} | هدف الشهر ٦ عملاء | سجلات CRM = ${leads.length}.`;
       }
       else if (low === '/followers' || low === '/sync_followers') {
         const p2Token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
         if (low === '/sync_followers' && p2Token) {
           const check = await verifyP2TechPageIdentity(p2Token);
-          if (check.ok && db) {
+          if (check.ok && db && Number.isSafeInteger(check.followers_count)) {
             await db.prepare('INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-              .bind(uid('PMET'), NEW_P2TECH_PAGE_ID, check.page_name, check.followers_count, check.fan_count, 'telegram_p2tech_sync', nowCairo()).run().catch(() => {});
+              .bind(uid('PMET'), NEW_P2TECH_PAGE_ID, check.page_name, check.followers_count, check.fan_count, 'telegram_verified_p2tech_sync', nowCairo()).run().catch(() => {});
           }
         }
         const ag = await getAudienceDashboard(env);
-        replyAr = `📈 تقرير عاصم (صفحة P2Tech ${NEW_P2TECH_PAGE_ID}): المتابعون الحاليون = ${ag.kpis.current_followers} | صافي الزيادة = +${ag.kpis.net_new_followers} | هدف الشهر 1 = +100 إلى +300.`;
+        replyAr = `📈 تقرير عاصم (صفحة P2Tech ${NEW_P2TECH_PAGE_ID}): المتابعون الحاليون = ${ag.kpis.current_followers ?? 'غير متاح'} | صافي الزيادة = ${ag.kpis.net_new_followers ?? 'غير متاح'} | هدف الشهر 1 = +100 إلى +300.`;
       }
       else if (low === '/standup' || low === '/meeting') { replyAr = '🎙 موعد اجتماع الـ Standup اليومي: 1:00 ظهراً بتوقيت القاهرة (33 موظف).\nادخل الآن: https://power-to-tech-ai-company.pages.dev/app/'; }
       else if (low === '/plan12' || /(خطة اليوم|خطة العمل|تاسكات الموظفين|تاسكات ال.?33)/i.test(text)) {

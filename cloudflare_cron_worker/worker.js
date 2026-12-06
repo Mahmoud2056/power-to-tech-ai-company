@@ -142,16 +142,16 @@ async function syncMetaFollowersLive(env, db, cairo) {
       signal: AbortSignal.timeout(10000),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || String(data?.id || '') !== P2TECH_OFFICIAL_PAGE_ID || data.followers_count === undefined) return null;
+    if (!resp.ok || String(data?.id || '') !== P2TECH_OFFICIAL_PAGE_ID || (!Number.isSafeInteger(data.followers_count) || data.followers_count < 0)) return null;
     await db.prepare(`CREATE TABLE IF NOT EXISTS p2tech_page_metrics (
       id TEXT PRIMARY KEY, page_id TEXT NOT NULL, page_name TEXT NOT NULL,
       followers_count INTEGER NOT NULL, fan_count INTEGER DEFAULT 0, data_source TEXT NOT NULL, captured_at TEXT NOT NULL
     )`).run();
-    const count = Number(data.followers_count);
+    const count = data.followers_count;
     const snapId = uid('PMET');
     await db.prepare(
       'INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).bind(snapId, P2TECH_OFFICIAL_PAGE_ID, String(data.name || 'P2Tech'), count, Number(data.fan_count ?? 0), 'cloudflare_cron_p2tech_v27', cairo.iso).run();
+    ).bind(snapId, P2TECH_OFFICIAL_PAGE_ID, String(data.name || 'P2Tech'), count, Number.isSafeInteger(data.fan_count) && data.fan_count >= 0 ? data.fan_count : null, 'cloudflare_cron_verified_p2tech_v27', cairo.iso).run();
     return { snapshot_id: snapId, page_id: P2TECH_OFFICIAL_PAGE_ID, followers_count: count };
   } catch (_) {
     return null;
@@ -238,12 +238,17 @@ async function runP2TechNewPageGrowthCron(env, db, cairo, slotLabel) {
       id TEXT PRIMARY KEY, page_id TEXT NOT NULL, page_name TEXT NOT NULL,
       followers_count INTEGER NOT NULL, fan_count INTEGER DEFAULT 0, data_source TEXT NOT NULL, captured_at TEXT NOT NULL
     )`).run();
-    await db.prepare(
-      'INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).bind(uid('PMET'), NEW_P2TECH_PAGE, String(me.name || 'P2Tech'), Number(me.followers_count ?? 0), Number(me.fan_count ?? 0), 'cron_p2tech_graph_v27', cairo.iso).run();
+    const followers = Number.isSafeInteger(me.followers_count) && me.followers_count >= 0 ? me.followers_count : null;
+    if (followers !== null) {
+      await db.prepare(
+        'INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).bind(uid('PMET'), NEW_P2TECH_PAGE, String(me.name || 'P2Tech'), followers,
+        Number.isSafeInteger(me.fan_count) && me.fan_count >= 0 ? me.fan_count : null,
+        'cron_verified_p2tech_graph_v27', cairo.iso).run();
+    }
 
     if (slotLabel !== '12:00' && slotLabel !== '19:00') {
-      return { status: 'followers_synced_only', followers_count: Number(me.followers_count ?? 0) };
+      return { status: followers === null ? 'followers_unavailable' : 'followers_synced_only', followers_count: followers };
     }
 
     await db.prepare(`CREATE TABLE IF NOT EXISTS p2tech_content_queue (
@@ -352,11 +357,11 @@ async function getLiveBriefingMetrics(db) {
   let recentOpps = [];
   let recentDemos = [];
   try {
-    const p2Snap = await db.prepare('SELECT followers_count FROM p2tech_page_metrics WHERE page_id = ? ORDER BY captured_at DESC LIMIT 1').bind(P2TECH_OFFICIAL_PAGE_ID).first().catch(() => null);
-    const p2Base = await db.prepare('SELECT followers_count FROM p2tech_page_metrics WHERE page_id = ? ORDER BY captured_at ASC LIMIT 1').bind(P2TECH_OFFICIAL_PAGE_ID).first().catch(() => null);
+    const p2Snap = await db.prepare("SELECT followers_count,captured_at FROM p2tech_page_metrics WHERE page_id = ? AND data_source IN ('p2tech_verified_graph_v27','telegram_verified_p2tech_sync','cloudflare_cron_verified_p2tech_v27','cron_verified_p2tech_graph_v27') ORDER BY captured_at DESC LIMIT 1").bind(P2TECH_OFFICIAL_PAGE_ID).first().catch(() => null);
+    const p2Base = p2Snap && await db.prepare("SELECT followers_count FROM p2tech_page_metrics WHERE page_id = ? AND captured_at < ? AND data_source IN ('p2tech_verified_graph_v27','telegram_verified_p2tech_sync','cloudflare_cron_verified_p2tech_v27','cron_verified_p2tech_graph_v27') ORDER BY captured_at ASC LIMIT 1").bind(P2TECH_OFFICIAL_PAGE_ID,p2Snap.captured_at).first().catch(() => null);
     if (p2Snap?.followers_count != null) {
       followers = Number(p2Snap.followers_count);
-      netNew = followers - Number(p2Base?.followers_count ?? followers);
+      if (p2Base?.followers_count != null) netNew = followers - Number(p2Base.followers_count);
     }
     const l = await db.prepare('SELECT COUNT(*) AS cnt FROM leads_runtime').first().catch(() => null);
     if (l) leads = Number(l.cnt || 0);

@@ -527,10 +527,9 @@
     const collectedEgp = Number(state.finance?.verified_collected_revenue_egp ?? state.finance?.collected_cash_egp ?? 0);
     const expensesEgp = Number(state.finance?.actual_expenses_egp ?? 0);
     const netEgp = collectedEgp - expensesEgp;
-    const followers = Number(state.audience?.kpis?.current_followers ?? 46);
 
+    const hasProof = task => task.result_stage === 'provider_receipt_recorded';
     if (state.activeView === 'overview') {
-      const hasProof = (t) => t.status === 'completed' && String(t.completion_evidence || '').trim().length > 0;
       const verified = state.tasks.filter(hasProof);
       const qualified = state.leads.filter((l) => ['qualified','contact eligible','contacted','interested','demo','proposal'].includes(String(l.stage || '').toLowerCase()));
       const rawRevenue = state.finance?.verified_collected_revenue_egp ?? state.finance?.collected_cash_egp;
@@ -557,7 +556,7 @@
       const kpis = [
         [en?'Collected revenue':'الإيراد المحصّل',amount,'creditCard'],
         [en?'Qualified opportunities':'الفرص المؤهلة',state.readStatus.leads ? fmt.format(qualified.length) : '—','briefcase'],
-        [en?'Completed with evidence':'مهام مكتملة بدليل',state.readStatus.tasks ? fmt.format(verified.length) : '—','listChecks'],
+        [en?'Provider receipts recorded':'إيصالات تنفيذ من مزوّد القناة',state.readStatus.tasks ? fmt.format(verified.length) : '—','listChecks'],
         [en?'Customer conversations':'محادثات العملاء',state.readStatus.inbox ? fmt.format((state.inbox.conversations || []).length) : '—','inbox'],
       ];
       return `
@@ -609,7 +608,7 @@
         ${[...groups].map(([group,items],i)=>`<details class="p2-directory-group" ${q||state.empDept!=='ALL'||i===0?'open':''}><summary><strong>${esc(group)}</strong> <span class="small">(${items.length})</span></summary><ul class="p2-directory-list">${items.map((e)=>{
           const tasks=state.tasks.filter(t=>t.assigned_employee_id===e.id);
           const current=tasks.find(t=>String(t.status||'').toLowerCase()==='in_progress');
-          const last=tasks.find(t=>t.status==='completed' && String(t.completion_evidence||'').trim());
+          const last=tasks.find(hasProof);
           return `<li><button type="button" data-open-emp="${esc(e.id)}" class="p2-directory-row">${avatarHtml(e,34)}<span><strong>${esc(en?e.name_en:e.name_ar)}</strong><small>${esc(e.role)}</small></span><span class="p2-directory-task"><span>${esc(current?.objective || (en?'No active task recorded':'مفيش مهمة جارية مسجّلة'))}</span>${last ? `<small dir="auto">${en?'Last evidence:':'آخر دليل:'} ${esc(String(last.completed_at||last.updated_at||last.created_at||'').slice(0,16))}</small>` : ''}</span><span class="badge ${current?'badge-primary':'badge-neutral'}">${current?(en?'In progress':'قيد التنفيذ'):(en?'No active task':'مفيش مهمة جارية')}</span></button></li>`;
         }).join('')}</ul></details>`).join('') || `<div class="empty-state">${en?'No matching records.':'مفيش نتائج مطابقة.'}</div>`}
       `;
@@ -898,9 +897,9 @@
 
     if (state.activeView === 'video') {
       return `
-        <div class="alert-banner alert-info" style="margin-bottom:20px;">${PTT.icon('video', 18)}<div><strong>${en ? 'Autonomous Cloud MP4 vs Interactive Preview:' : 'التمييز الصادق بين الفيديو السحابي MP4 والمعاينة التفاعلية:'}</strong> ${en ? 'Full 1080x1920 30fps MP4 videos render autonomously on GitHub Actions daily at 18:00 Cairo (0 EGP). Interactive /reels/live/* links below are instant browser previews.' : 'فيديوهات MP4 الكاملة 1080×1920 30fps تُنتَج سحابياً تلقائياً عبر GitHub Actions يومياً الساعة 18:00 (0 ج.م)، بينما روابط /reels/live/* هي معاينات فورية بالصوت المصري.'}</div></div>
+        <div class="alert-banner alert-info" style="margin-bottom:20px;">${PTT.icon('video', 18)}<div><strong>${en ? 'Video review files and interactive previews' : 'ملفات الفيديو للمراجعة والمعاينات التفاعلية'}</strong> ${en ? 'GitHub 2057 renders 1080×1920 MP4s for review on Monday, Wednesday and Saturday. Interactive previews open in the browser.' : 'GitHub 2057 بيجهز ملفات MP4 بمقاس 1080×1920 للمراجعة أيام الإثنين والأربعاء والسبت. المعاينات التفاعلية بتفتح في المتصفح.'}</div></div>
         <div class="card" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-          <div><span class="badge badge-success">LIVE FACEBOOK REEL</span><h3 style="margin-top:6px;">${en ? 'Published Launch Video (Power2Tech)' : 'فيديو الإطلاق المنشور لايف (Power2Tech)'}</h3></div>
+          <div><span class="badge badge-success">ARCHIVE</span><h3 style="margin-top:6px;">${en ? 'Archived launch reel' : 'ريل الإطلاق من الأرشيف'}</h3></div>
           <a href="https://www.facebook.com/reel/1494829032832089" target="_blank" rel="noopener" class="btn btn-primary btn-sm">${en ? 'Watch on Facebook' : 'مشاهدة على فيسبوك'}</a>
         </div>
         <div class="grid-3">
@@ -913,8 +912,8 @@
       const k = state.audience?.kpis || {};
       return `
         <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Real Followers' : 'المتابعون الحقيقيون'}</div><div class="kpi-value">${k.current_followers ?? 46}</div><div class="kpi-sub">Power2Tech FB</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Net Organic Growth' : 'صافي النمو العضوي'}</div><div class="kpi-value">+${k.net_new_followers ?? 0}</div><div class="kpi-sub">${en ? 'Target: +100..300' : 'الهدف: +100..300'}</div></div>
+          <div class="kpi-card"><div class="kpi-label">${en ? 'Real Followers' : 'المتابعون الحقيقيون'}</div><div class="kpi-value">${k.current_followers ?? '—'}</div><div class="kpi-sub">${en ? 'P2Tech Facebook Page' : 'صفحة P2Tech على Facebook'}</div></div>
+          <div class="kpi-card"><div class="kpi-label">${en ? 'Net Organic Growth' : 'صافي النمو العضوي'}</div><div class="kpi-value">${Number.isFinite(k.net_new_followers) ? new Intl.NumberFormat(en ? 'en-EG' : 'ar-EG', {signDisplay:'exceptZero'}).format(k.net_new_followers) : '—'}</div><div class="kpi-sub">${en ? 'Target: +100..300' : 'الهدف: +100..300'}</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Active Experiments' : 'تجارب النمو النشطة'}</div><div class="kpi-value">${(state.audience?.experiments || []).length}</div><div class="kpi-sub">EMP-031 Assem</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Manual Safe Queue' : 'قائمة التنفيذ اليدوي الآمن'}</div><div class="kpi-value">${(state.audience?.manual_action_queue || []).length}</div></div>
         </div>

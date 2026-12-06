@@ -14,6 +14,11 @@
     const key=JSON.stringify(payload);
     if(lastKey!==key){lastKey=key;submissionId=crypto.randomUUID();}
     payload.submission_id=submissionId;
+    const campaign=new URLSearchParams(location.search);
+    for(const key of ['utm_source','utm_medium','utm_campaign','utm_content']) {
+      const value=campaign.get(key);
+      if(value && /^[a-z0-9_.-]{1,80}$/i.test(value)) payload[key]=value;
+    }
     payload.consent=f.get('consent')==='on';
     const label=button.textContent;
     button.disabled=true;
