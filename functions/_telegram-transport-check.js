@@ -1,6 +1,12 @@
 const ASSET = '/assets/p2tech-telegram-voice-check.mp3';
 const COMMAND = /^\/v14check(?:@[a-z0-9_]{5,32})?$/i;
 const PRIVATE_ID = /^[1-9][0-9]{4,15}$/;
+const BOT_TOKEN = /^\d+:[A-Za-z0-9_-]+$/;
+const unconfirmed = status => ({status,id:null});
+
+export function telegramTransportCredentialValid(env) {
+  return typeof env?.TELEGRAM_BOT_TOKEN === 'string' && BOT_TOKEN.test(env.TELEGRAM_BOT_TOKEN.trim());
+}
 const RECEIPT = 'telegram_transport_checks';
 const date = new Intl.DateTimeFormat('sv-SE', {timeZone:'Africa/Cairo',dateStyle:'short'});
 const MAX_CHECKS_PER_DAY = 3;
@@ -11,7 +17,7 @@ export function isTelegramTransportCheck(message) {
 
 export function telegramTransportReady(env) {
   return Boolean(env?.DB && typeof env.TELEGRAM_WEBHOOK_SECRET === 'string' && env.TELEGRAM_WEBHOOK_SECRET &&
-    PRIVATE_ID.test(env.TELEGRAM_FOUNDER_CHAT_ID || '') && env.TELEGRAM_BOT_TOKEN);
+    PRIVATE_ID.test(env.TELEGRAM_FOUNDER_CHAT_ID || '') && telegramTransportCredentialValid(env));
 }
 
 export async function telegramTransportStatus(db) {
@@ -25,21 +31,27 @@ export async function telegramTransportStatus(db) {
 
 async function send(env, operation, body, chat, request) {
   try {
-    const response = await request(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${operation}`, {
-      method:'POST',redirect:'error',body,
+    const token = env.TELEGRAM_BOT_TOKEN.trim();
+    const response = await request(`https://api.telegram.org/bot${token}/${operation}`, {
+      method:'POST',redirect:'manual',body,
       ...(operation === 'sendMessage' ? { headers:{'content-type':'application/json'} } : {}),
-      signal:AbortSignal.timeout(4500),
+      signal:AbortSignal.timeout(7000),
     });
     const payload = await response.json().catch(() => null);
-    const message = payload?.result;
-    if (response.ok && payload?.ok && String(message?.chat?.id) === chat &&
-      Number.isSafeInteger(message?.message_id) && message.message_id > 0 &&
-      (operation === 'sendMessage' ? Boolean(message.text) : Boolean(message.voice?.file_id))) {
-      return {status:'accepted_by_telegram', id:message.message_id};
+    if (!response.ok) return unconfirmed('telegram_http_' + response.status);
+    if (payload === null) return unconfirmed('telegram_non_json_response');
+    if (payload.ok !== true) return unconfirmed(payload.ok === false ? 'rejected_by_telegram' : 'telegram_receipt_missing');
+    const message = payload.result;
+    if (!Number.isSafeInteger(message?.message_id) || message.message_id <= 0) {
+      return unconfirmed('telegram_receipt_missing');
     }
-    return {status:payload?.ok === false ? 'rejected_by_telegram' : 'delivery_unconfirmed', id:null};
-  } catch {
-    return {status:'delivery_unconfirmed', id:null};
+    if (String(message.chat?.id) !== chat) return unconfirmed('telegram_receipt_chat_mismatch');
+    if (operation === 'sendMessage' ? !message.text : !message.voice?.file_id) {
+      return unconfirmed('telegram_receipt_media_mismatch');
+    }
+    return {status:'accepted_by_telegram', id:message.message_id};
+  } catch (error) {
+    return unconfirmed(['AbortError','TimeoutError'].includes(error?.name) ? 'telegram_request_timed_out' : 'telegram_connection_failed');
   }
 }
 
@@ -87,12 +99,16 @@ export async function runTelegramTransportCheck(env, update, origin, request = f
     .bind(update.update_id,day,stamp,day,MAX_CHECKS_PER_DAY).first();
   if (!claim) return {status:'blocked_or_already_recorded'};
 
-  const text = await send(env,'sendMessage',JSON.stringify({chat_id:chat,
-    text:'P2Tech V14 · اختبار الرسالة النصية من بوت المؤسس.'}),chat,request);
+  const [text,voice] = await Promise.all([
+    send(env,'sendMessage',JSON.stringify({chat_id:chat,
+      text:'P2Tech V14 · اختبار الرسالة النصية من بوت المؤسس.'}),chat,request),
+    (async () => {
+      const media = await voiceBody(env,origin,chat,request);
+      return media ? send(env,'sendVoice',media,chat,request) : unconfirmed('voice_asset_unavailable');
+    })(),
+  ]);
   await db.prepare(`UPDATE ${RECEIPT} SET text_status=?, text_message_id=? WHERE update_id=?`)
     .bind(text.status,text.id,update.update_id).run();
-  const media = await voiceBody(env,origin,chat,request);
-  const voice = media ? await send(env,'sendVoice',media,chat,request) : {status:'voice_asset_unavailable',id:null};
   await db.prepare(`UPDATE ${RECEIPT} SET voice_status=?, voice_message_id=? WHERE update_id=?`)
     .bind(voice.status,voice.id,update.update_id).run();
   return {status:'recorded',text:text.status,voice:voice.status};

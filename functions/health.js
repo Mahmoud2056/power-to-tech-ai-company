@@ -1,4 +1,4 @@
-import { telegramTransportReady, telegramTransportStatus } from './_telegram-transport-check.js';
+import { telegramTransportCredentialValid, telegramTransportReady, telegramTransportStatus } from './_telegram-transport-check.js';
 import { VIDEO_RUNNER_REPO, VIDEO_RUNNER_WORKFLOW, VIDEO_RUNNER_SCHEDULE_UTC } from './_video-runner.js';
 
 // Power To Tech 5.0 — Cloudflare Pages /health Edge Function (DST-aware Africa/Cairo + D1 status)
@@ -66,6 +66,7 @@ export async function onRequest(context) {
       facebook_publish_mode: env?.P2TECH_PAGE_PUBLISH_MODE || 'draft_only',
       whatsapp_configured: Boolean(env && env.P2TECH_WA_ACCESS_TOKEN && env.P2TECH_NEXT_WA_PHONE_ID),
       telegram_configured: Boolean(env && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_FOUNDER_CHAT_ID),
+      telegram_transport_credential_format_valid: telegramTransportCredentialValid(env),
       telegram_transport_check_ready: telegramTransportReady(env),
       telegram_transport_check: await telegramTransportStatus(env?.DB),
       founder_auth_locked: Boolean(env && env.FOUNDER_AUTH_TOKEN),
