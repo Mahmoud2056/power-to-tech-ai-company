@@ -1,6 +1,9 @@
+import { scrypt } from 'node:crypto';
 const COOKIE = '__Secure-p2tech_customer';
 export const CUSTOMER_SESSION_SECONDS = 8 * 60 * 60;
-const ITERATIONS = 220000;
+const PREVIEW_PBKDF2_ITERATIONS = 220000;
+const SCRYPT_PARAMETERS = { N:32768, r:8, p:3, maxmem:48 * 1024 * 1024 };
+const SCRYPT_PREFIX = 'scrypt$32768$8$3$';
 const encoder = new TextEncoder();
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 
@@ -27,16 +30,25 @@ export function validCustomerPassword(password, minimum = 12) {
   return typeof password === 'string' && password.length >= minimum && encoder.encode(password).length <= 256;
 }
 
-async function derive(password, salt) {
+async function derivePriorPreviewPassword(password, salt) {
   const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-512', iterations: ITERATIONS, salt }, key, 256,
+    { name: 'PBKDF2', hash: 'SHA-512', iterations: PREVIEW_PBKDF2_ITERATIONS, salt }, key, 256,
   ));
+}
+
+function derivePassword(password, salt) {
+  return new Promise((resolve,reject) => {
+    scrypt(password,salt,32,SCRYPT_PARAMETERS,(error,key) => {
+      if (error) reject(error);
+      else resolve(hex(key));
+    });
+  });
 }
 
 export async function hashCustomerPassword(password) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  return `pbkdf2-sha512$${ITERATIONS}$${hex(salt)}$${await derive(password, salt)}`;
+  return `${SCRYPT_PREFIX}${hex(salt)}$${await derivePassword(password,salt)}`;
 }
 
 export async function verifyCustomerPassword(email, password, stored) {
@@ -44,9 +56,11 @@ export async function verifyCustomerPassword(email, password, stored) {
   if (typeof stored === 'string' && TOKEN_PATTERN.test(stored)) {
     return { valid: equals(stored, await digestHex(`ptt-v7:${email}:${password}`)), legacy: true };
   }
-  const [, iterations, salt, expected] = /^pbkdf2-sha512\$(\d+)\$([0-9a-f]{32})\$([0-9a-f]{64})$/.exec(stored || '') || [];
-  if (Number(iterations) !== ITERATIONS) return { valid: false, legacy: false };
-  return { valid: equals(expected, await derive(password, fromHex(salt))), legacy: false };
+  const modern = /^scrypt\$32768\$8\$3\$([0-9a-f]{32})\$([0-9a-f]{64})$/.exec(stored || '');
+  if (modern) return { valid:equals(modern[2],await derivePassword(password,fromHex(modern[1]))), legacy:false };
+  const prior = /^pbkdf2-sha512\$220000\$([0-9a-f]{32})\$([0-9a-f]{64})$/.exec(stored || '');
+  if (!prior) return { valid:false,legacy:false };
+  return { valid:equals(prior[2],await derivePriorPreviewPassword(password,fromHex(prior[1]))), legacy:true };
 }
 
 export function allowsCustomerOrigin(request) {
