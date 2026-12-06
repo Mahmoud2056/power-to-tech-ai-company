@@ -21,6 +21,14 @@ async function authorized(request, configured) {
   return a.reduce((difference, byte, index) => difference | (byte ^ b[index]), 0) === 0;
 }
 
+async function founderAuthorized(request, configured) {
+  if (!configured) return false;
+  const supplied = request.headers.get('x-founder-token') || '';
+  if (!supplied || supplied.length > 512) return false;
+  const [a, b] = await Promise.all([digest(new TextEncoder().encode(supplied)), digest(new TextEncoder().encode(configured))]);
+  return a.reduce((difference, byte, index) => difference | (byte ^ b[index]), 0) === 0;
+}
+
 async function graph(path, token, fields) {
   const options = {
     headers: { Authorization: 'Bearer ' + token },
@@ -65,7 +73,7 @@ export async function onRequest({ request, env, params }) {
   if (env.P2TECH_DRAFT_MODE !== 'test' || !/^[a-zA-Z0-9_-]{8,64}$/.test(run || '') ||
       !env.DB || !token || !key || !['post', 'reel', 'instagram'].includes(kind) ||
       (kind === 'instagram' && !/^\d{5,30}$/.test(instagramId || ''))) return json(404, {});
-  if (!await authorized(request, key)) return json(401, {});
+  if (!await authorized(request, key) && !await founderAuthorized(request, env.FOUNDER_AUTH_TOKEN)) return json(401, {});
   if (!['GET', 'POST'].includes(request.method)) return json(405, {});
   const db = env.DB;
   let id;

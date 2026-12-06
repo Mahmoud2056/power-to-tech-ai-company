@@ -898,6 +898,13 @@
 
     if (state.activeView === 'video') {
       return `
+        <div class="card" style="margin-bottom:20px;">
+          <h3>${en ? 'Facebook draft test' : 'اختبار مسودة Facebook'}</h3>
+          <p class="small">${en ? 'Creates one unpublished test draft for the current test run. Repeating reads the existing receipt.' : 'ينشئ مسودة اختبار واحدة غير منشورة. تكرار الطلب يعرض الإيصال الموجود.'}</p>
+          <button type="button" class="btn btn-secondary" id="p2MetaDraftCreate">${en ? 'Create test draft' : 'إنشاء مسودة اختبار'}</button>
+          <button type="button" class="btn btn-secondary" id="p2MetaDraftRead">${en ? 'Check draft' : 'فحص المسودة'}</button>
+          <pre id="p2MetaDraftResult" style="white-space:pre-wrap" aria-live="polite"></pre>
+        </div>
         <div class="alert-banner alert-info" style="margin-bottom:20px;">${PTT.icon('video', 18)}<div><strong>${en ? 'Video review and interactive previews:' : 'فيديو للمراجعة ومعاينات تفاعلية:'}</strong> ${en ? 'GitHub 2057 renders MP4 files for review; the links below are interactive previews. Publication requires approval.' : 'GitHub 2057 بيجهز ملفات MP4 للمراجعة، والروابط أدناه معاينات تفاعلية. النشر يحتاج موافقة.'}</div></div>
         <div class="card" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <div><span class="badge badge-success">ARCHIVE</span><h3 style="margin-top:6px;">${en ? 'Historic reel on the previous page' : 'ريل تاريخي على الصفحة السابقة'}</h3></div>
@@ -1137,6 +1144,19 @@
   }
 
   function bindAppEvents() {
+    const metaDraftAction = async (method, button) => {
+      const result = document.getElementById('p2MetaDraftResult');
+      button.disabled = true;
+      result.textContent = isEn() ? 'Checking…' : 'جارٍ التحقق…';
+      try {
+        const res = await api('ops/meta/post', { method });
+        result.textContent = JSON.stringify(res, null, 2);
+      } catch (err) {
+        result.textContent = (isEn() ? 'Test unavailable: ' : 'الاختبار غير متاح: ') + err.message;
+      } finally { button.disabled = false; }
+    };
+    document.getElementById('p2MetaDraftCreate')?.addEventListener('click', (e) => metaDraftAction('POST', e.currentTarget));
+    document.getElementById('p2MetaDraftRead')?.addEventListener('click', (e) => metaDraftAction('GET', e.currentTarget));
     root.querySelectorAll('[data-marketing-filter]').forEach(b=>b.addEventListener('click',()=>{state.marketingFilter=b.dataset.marketingFilter;render();root.querySelector('[data-marketing-filter="'+state.marketingFilter+'"]')?.focus();}));
     document.getElementById('p2CalendarWeek')?.addEventListener('change',e=>{state.calendarWeek=e.target.value;render();document.getElementById('p2CalendarWeek')?.focus();});
     document.getElementById('p2MeetLinkForm')?.addEventListener('submit', (e) => {
