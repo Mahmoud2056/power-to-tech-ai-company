@@ -422,29 +422,10 @@ export async function processInboundChannelMessage(env, {
     history,
   });
 
-  // Delivery gate: NEVER send externally during simulation or before live_approved flag
-  let deliveryStatus = isSimulation ? 'simulation_draft_only_not_sent' : 'draft_pending_approval';
-  let approvalStatus = route.intent === 'opt_out' ? 'auto_compliance_opt_out' : 'pending_approval';
-  let outgoingId = null;
-
-  if (!isSimulation) {
-    if (channel === 'messenger' && env?.P2TECH_MESSENGER_AUTO_REPLY === 'live_approved') {
-      const token = env.P2TECH_PAGE_ACCESS_TOKEN || env.P2TECH_MESSENGER_TEST_ACCESS_TOKEN;
-      const sendRes = await sendP2TechMessengerReply(token, senderId, generated.replyAr);
-      deliveryStatus = sendRes.status;
-      if (sendRes.sent) {
-        outgoingId = sendRes.message_id;
-        approvalStatus = 'auto_approved_live_window';
-      }
-    } else if (channel === 'whatsapp' && env?.P2TECH_WA_AUTO_REPLY === 'live_approved') {
-      const sendRes = await sendP2TechWhatsAppReply(env, senderId, generated.replyAr);
-      deliveryStatus = sendRes.status;
-      if (sendRes.sent) {
-        outgoingId = sendRes.message_id;
-        approvalStatus = 'auto_approved_live_window';
-      }
-    }
-  }
+  // Store inbound messages as drafts until the public messaging permission and approvals are verified.
+  const deliveryStatus = isSimulation ? 'simulation_draft_only_not_sent' : 'draft_pending_approval';
+  const approvalStatus = route.intent === 'opt_out' ? 'auto_compliance_opt_out' : 'pending_approval';
+  const outgoingId = null;
 
   const inboxId = makeId('INB');
   const leadId = isSimulation ? null : makeId('LEAD');
@@ -639,7 +620,7 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
       author_employee_id: 'EMP-009',
       reviewer_employee_id: 'EMP-012',
       qa_status: 'passed_internal_policy',
-      approval_status: env?.P2TECH_PAGE_PUBLISH_MODE === 'live_publish' && !forceDraftOnly ? 'auto_approved_growth_schedule' : 'pending_founder_approval',
+      approval_status: 'pending_founder_approval',
       publish_status: 'queued_in_d1',
       meta_asset_id: null,
       meta_post_url: null,
@@ -664,58 +645,8 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
     }
   }
 
-  // 3. Execute on Meta Graph API ONLY if P2Tech Page token is valid & pinned to 1476777775520022
-  if (result.page_identity?.ok && !contentRow.meta_asset_id) {
-    const livePublish = env?.P2TECH_PAGE_PUBLISH_MODE === 'live_publish' && !forceDraftOnly;
-    try {
-      const form = new URLSearchParams({
-        message: contentRow.caption_ar,
-        published: livePublish ? 'true' : 'false',
-      });
-      const resp = await fetch(`${META_GRAPH_V27}/${P2TECH_PAGE_ID}/feed`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${pageToken}` },
-        body: form,
-        redirect: 'manual',
-        signal: AbortSignal.timeout(15000),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok && typeof data?.id === 'string' && data.id.startsWith(`${P2TECH_PAGE_ID}_`)) {
-        const assetId = data.id;
-        // Verify publish state back from Graph API
-        const vResp = await fetch(`${META_GRAPH_V27}/${assetId}?fields=id,is_published`, {
-          headers: { Authorization: `Bearer ${pageToken}` },
-          redirect: 'manual',
-          signal: AbortSignal.timeout(10000),
-        });
-        const vData = await vResp.json().catch(() => ({}));
-        const isPub = Boolean(vData?.is_published);
-        const pubStatus = isPub ? 'published_live_verified' : 'meta_draft_verified_unpublished';
-        const postUrl = isPub ? `https://www.facebook.com/${assetId}` : null;
-        contentRow.meta_asset_id = assetId;
-        contentRow.meta_post_url = postUrl;
-        contentRow.publish_status = pubStatus;
-        result.meta_action = pubStatus;
-        if (db) {
-          await db.prepare(
-            'UPDATE p2tech_content_queue SET meta_asset_id = ?, meta_post_url = ?, publish_status = ?, updated_at = ? WHERE id = ?'
-          ).bind(assetId, postUrl, pubStatus, now, contentRow.id).run().catch(() => {});
-        }
-        await notifyFounderTelegram(
-          env,
-          isPub
-            ? `📣 جنى (EMP-012) وعاصم (EMP-031) نشروا بوست نمو جديد على صفحة P2Tech (${P2TECH_PAGE_ID}):\nالرابط: ${postUrl}\nمعرّف البوست: ${assetId}`
-            : `📝 جنى (EMP-012) أنشأت مسودة غير منشورة على صفحة P2Tech (${P2TECH_PAGE_ID}) وتم التحقق من is_published=false:\nمعرّف المسودة: ${assetId}\nللاعتماد والنشر أرسل موافقتك.`
-        );
-      } else {
-        result.meta_action = `meta_feed_rejected_http_${resp.status}`;
-      }
-    } catch {
-      result.meta_action = 'meta_feed_network_error';
-    }
-  } else if (contentRow.meta_asset_id) {
-    result.meta_action = `already_created_${contentRow.publish_status}`;
-  }
+  // Founder reviews saved content before an external publishing operation.
+  result.meta_action = contentRow.meta_asset_id ? `already_created_${contentRow.publish_status}` : 'queued_in_d1';
 
   // 4. Optional comment intent reader on P2Tech Page 1476777775520022 (read-only triage unless auto-reply approved)
   if (result.page_identity?.ok && db) {
@@ -741,20 +672,6 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
             });
             let cDelivery = 'draft_not_sent';
             let replyCommentId = null;
-            if (env?.P2TECH_COMMENT_AUTO_REPLY === 'live_approved' && route.intent !== 'opt_out') {
-              const rResp = await fetch(`${META_GRAPH_V27}/${c.id}/comments`, {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${pageToken}` },
-                body: new URLSearchParams({ message: reply.replyAr.slice(0, 400) }),
-                redirect: 'manual',
-                signal: AbortSignal.timeout(10000),
-              });
-              const rData = await rResp.json().catch(() => ({}));
-              if (rResp.ok && rData?.id) {
-                cDelivery = 'replied_live_verified';
-                replyCommentId = rData.id;
-              }
-            }
             await db.prepare(
               `INSERT OR IGNORE INTO p2tech_comment_triage (id, comment_id, post_id, page_id, commenter_name, comment_text, intent, assigned_employee_id, draft_reply_ar, delivery_status, reply_comment_id, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`

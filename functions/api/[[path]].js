@@ -2655,47 +2655,7 @@ export async function onRequest(context) {
     }
 
     if (path === 'integrations/meta/publish' && method === 'POST') {
-      if (controls.emergency_stop || !controls.publishing) {
-        return jsonRes({ detail: 'BLOCKED: Emergency stop or publishing switch is paused.' }, 403);
-      }
-      const b = await request.json();
-      const msg = String(b.message_ar || '');
-      if (hasInjection(msg)) return jsonRes({ detail: 'BLOCKED_PROMPT_INJECTION' }, 403);
-      const idem = String(b.idempotency_key || `${b.content_id || 'manual'}:${msg.slice(0, 60)}`);
-      if (db) {
-        const dup = await db.prepare('SELECT result_json FROM idempotency_keys WHERE idem_key = ?').bind(`fb_${idem}`).first();
-        if (dup) return jsonRes({ ...JSON.parse(dup.result_json), duplicate_prevented: true });
-      }
-      const pubId = uid('PUB');
-      const token = env?.META_PAGE_ACCESS_TOKEN;
-      const pageId = env?.META_PAGE_ID || '146942974167044';
-      const now = nowCairo();
-
-      if (!token) {
-        if (db) await db.prepare('INSERT OR IGNORE INTO social_publications (id, content_id, platform, post_type, message_ar, media_url, status, idempotency_key, error_message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(pubId, b.content_id || null, 'facebook', b.post_type || 'text', msg, b.media_url || '', 'requires_authorization', `${idem}_${pubId}`, 'META_PAGE_ACCESS_TOKEN not configured', now).run();
-        return jsonRes({ publication_id: pubId, status: 'requires_authorization', blocker: 'META_PAGE_ACCESS_TOKEN is not configured in Cloudflare Secrets.', page_id: pageId, docs_url: 'https://developers.facebook.com/docs/graph-api/reference/page/feed/' });
-      }
-
-      const postType = b.post_type || 'text';
-      let endpoint = `https://graph.facebook.com/v22.0/${pageId}/feed`;
-      let body = { message: msg, access_token: token };
-      if (postType === 'image' && b.media_url) { endpoint = `https://graph.facebook.com/v22.0/${pageId}/photos`; body = { url: b.media_url, caption: msg, access_token: token }; }
-      if ((postType === 'video' || postType === 'reel') && b.media_url) { endpoint = `https://graph.facebook.com/v22.0/${pageId}/videos`; body = { file_url: b.media_url, description: msg, access_token: token }; }
-
-      const resp = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok && (data.id || data.post_id)) {
-        const extId = String(data.post_id || data.id);
-        const pubUrl = `https://www.facebook.com/${extId}`;
-        const out = { publication_id: pubId, status: 'published', external_post_id: extId, published_url: pubUrl, published_at: now };
-        if (db) {
-          await db.prepare('INSERT INTO social_publications (id, content_id, platform, post_type, message_ar, media_url, external_post_id, published_url, status, idempotency_key, created_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(pubId, b.content_id || null, 'facebook', postType, msg, b.media_url || '', extId, pubUrl, 'published', idem, now, now).run();
-          await db.prepare('INSERT OR IGNORE INTO idempotency_keys (idem_key, action_type, result_json, created_at) VALUES (?, ?, ?, ?)').bind(`fb_${idem}`, 'meta_publish', JSON.stringify(out), now).run();
-        }
-        await logEvent(env, 'social.meta_published', 'EMP-012', 'C', out);
-        return jsonRes(out);
-      }
-      return jsonRes({ publication_id: pubId, status: 'failed', http_status: resp.status, error: data }, 502);
+      return jsonRes({ status:'approval_required', page_id:NEW_P2TECH_PAGE_ID },403);
     }
 
     // ------------------------------------------------------------------
@@ -2998,25 +2958,7 @@ export async function onRequest(context) {
 
     // Authorized Messenger Official Send API v27.0 — STRICTLY P2Tech 1476777775520022
     if ((path === 'integrations/meta/messenger-send' || path === 'integrations/meta/instagram-send') && method === 'POST') {
-      if (controls.emergency_stop || !controls.external_communication) return jsonRes({ detail: 'BLOCKED: Emergency stop or external communication paused.' }, 403);
-      const isIg = path.endsWith('instagram-send');
-      const b = await request.json();
-      const recipientId = String(b.recipient_id || '').trim();
-      const text = String(b.text_ar || '').trim();
-      if (!recipientId || !text) return jsonRes({ detail: 'recipient_id and text_ar are required.' }, 400);
-      const token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_MESSENGER_TEST_ACCESS_TOKEN;
-      if (!token) return jsonRes({ status: 'requires_authorization', channel: isIg ? 'instagram' : 'messenger', blocker: 'P2TECH_PAGE_ACCESS_TOKEN missing' }, 412);
-      const sendRes = await sendP2TechMessengerReply(token, recipientId, text);
-      if (sendRes.sent) {
-        await logEvent(env, isIg ? 'instagram.message_sent' : 'messenger.message_sent', 'EMP-032', 'D', { message_id: sendRes.message_id, recipient_id: recipientId, page_id: NEW_P2TECH_PAGE_ID });
-        return jsonRes({ status: 'sent', page_id: NEW_P2TECH_PAGE_ID, channel: isIg ? 'instagram' : 'messenger', message_id: sendRes.message_id });
-      }
-      return jsonRes({
-        status: sendRes.status,
-        page_id: NEW_P2TECH_PAGE_ID,
-        channel: isIg ? 'instagram' : 'messenger',
-        error: sendRes.error || null,
-      }, 502);
+      return jsonRes({ status:'approval_required' },403);
     }
 
     // Authorized Messenger & Instagram Webhooks (GET Verify + POST HMAC-SHA256 + Gemini Sales Reply + D1 CRM)

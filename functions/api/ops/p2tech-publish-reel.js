@@ -126,6 +126,7 @@ async function recordPhase(db, row, phase, changes = {}) {
 export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return json(405, { detail: 'Method not allowed' });
   const state = (request.headers.get('x-reel-state') || 'DRAFT').toUpperCase();
+  if (state === 'PUBLISHED') return json(403, {status:'founder_approval_required'});
   if (state !== 'DRAFT' && state !== 'PUBLISHED') return json(400, { status: 'invalid_reel_state' });
   const live = state === 'PUBLISHED';
   const db = env?.DB;

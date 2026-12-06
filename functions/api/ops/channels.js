@@ -133,35 +133,7 @@ export async function onRequest({ request, env }) {
   }
 
   if (body.action === 'approve_and_send_inbox') {
-    const inboxId = String(body.inbox_id || '').trim();
-    const approvedReply = String(body.approved_reply || '').trim();
-    if (!inboxId || !approvedReply) return respond(400, { detail: 'inbox_id and approved_reply are required' });
-    const row = await db.prepare(
-      'SELECT id, channel, sender_id, draft_reply_ar, delivery_status, outgoing_message_id, is_simulation FROM p2tech_channel_inbox WHERE id = ?'
-    ).bind(inboxId).first();
-    if (!row) return respond(404, { detail: 'Inbox record not found' });
-    if (row.is_simulation) return respond(409, { detail: 'Cannot send a simulation record externally' });
-    if (row.outgoing_message_id) {
-      return respond(200, { already_sent: true, inbox_id: row.id, outgoing_message_id: row.outgoing_message_id, delivery_status: row.delivery_status });
-    }
-    if (approvedReply !== String(row.draft_reply_ar || '').trim()) {
-      return respond(409, { detail: 'approved_reply must exactly match saved draft_reply_ar' });
-    }
-    if (row.channel !== 'messenger') return respond(400, { detail: 'Only messenger inbox approval is supported here' });
-    const token = env.P2TECH_PAGE_ACCESS_TOKEN || env.P2TECH_MESSENGER_TEST_ACCESS_TOKEN || '';
-    const sendRes = await sendP2TechMessengerReply(token, row.sender_id, approvedReply);
-    if (!sendRes.sent) return respond(502, { inbox_id: row.id, ...sendRes });
-    await db.prepare(
-      "UPDATE p2tech_channel_inbox SET approval_status = 'founder_approved', delivery_status = ?, outgoing_message_id = ?, updated_at = ? WHERE id = ?"
-    ).bind(sendRes.status, sendRes.message_id, new Date().toISOString(), row.id).run();
-    return respond(200, {
-      inbox_id: row.id,
-      page_id: P2TECH_PAGE_ID,
-      recipient_psid: row.sender_id,
-      approval_status: 'founder_approved',
-      delivery_status: sendRes.status,
-      outgoing_message_id: sendRes.message_id,
-    });
+    return respond(403, { detail:'Public Messenger approval is pending. Use the scoped test inbox.' });
   }
 
   return respond(400, { detail: 'Unsupported action' });

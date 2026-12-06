@@ -80,7 +80,7 @@ test('verifyP2TechPageIdentity rejects legacy Power2Tech Page 146942974167044 an
   assert.equal(good.followers_count, 12);
 });
 
-test('Messenger inbound message drafts AI reply, deduplicates by mid, and only sends when live_approved', async (t) => {
+test('Messenger inbound stays in draft and deduplicates even with a stale live flag', async (t) => {
   let sendCalls = 0;
   t.mock.method(globalThis, 'fetch', async (url) => {
     const s = String(url);
@@ -122,12 +122,12 @@ test('Messenger inbound message drafts AI reply, deduplicates by mid, and only s
     { channel: 'messenger', externalMid: 'm_in_002', pageOrPhoneId: P2TECH_PAGE_ID, senderId: '999000111', messageText: 'عايز ديمو لمتجر ملابس ومقاسات' }
   );
   assert.equal(liveRes.assigned_employee_id, 'EMP-024');
-  assert.equal(liveRes.delivery_status, 'sent_via_p2tech_messenger_api');
-  assert.equal(liveRes.outgoing_message_id, 'm_verified_out_1');
-  assert.equal(sendCalls, 1);
+  assert.equal(liveRes.delivery_status, 'draft_pending_approval');
+  assert.equal(liveRes.outgoing_message_id, null);
+  assert.equal(sendCalls, 0);
 });
 
-test('24/7 P2Tech Facebook growth cycle verifies Page ID 1476777775520022 and creates verified unpublished draft by default', async (t) => {
+test('P2Tech Facebook growth verifies the Page and queues a founder-reviewed internal draft', async (t) => {
   let feedPublishedFlag = null;
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
     const s = String(url);
@@ -154,7 +154,7 @@ test('24/7 P2Tech Facebook growth cycle verifies Page ID 1476777775520022 and cr
   );
   assert.equal(res.page_identity.ok, true);
   assert.equal(res.followers_synced.followers_count, 25);
-  assert.equal(feedPublishedFlag, 'false');
-  assert.equal(res.meta_action, 'meta_draft_verified_unpublished');
-  assert.equal(res.content_item.meta_asset_id, `${P2TECH_PAGE_ID}_777888999`);
+  assert.equal(feedPublishedFlag, null);
+  assert.equal(res.meta_action, 'queued_in_d1');
+  assert.equal(res.content_item.meta_asset_id, null);
 });
