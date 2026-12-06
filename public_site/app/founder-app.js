@@ -1149,8 +1149,11 @@
       button.disabled = true;
       result.textContent = isEn() ? 'Checking…' : 'جارٍ التحقق…';
       try {
-        const res = await api('ops/meta/post', { method });
-        result.textContent = JSON.stringify(res, null, 2);
+        const response = await fetch('/api/ops/meta/post', {
+          method, headers: { 'X-Founder-Token': founderToken }, redirect: 'error', signal: AbortSignal.timeout(45000),
+        });
+        const body = await response.json().catch(() => ({}));
+        result.textContent = `HTTP ${response.status}\n` + JSON.stringify(body, null, 2);
       } catch (err) {
         result.textContent = (isEn() ? 'Test unavailable: ' : 'الاختبار غير متاح: ') + err.message;
       } finally { button.disabled = false; }
