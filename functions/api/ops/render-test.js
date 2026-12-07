@@ -1,4 +1,4 @@
-import { requestVideoRender } from '../../_video-runner.js';
+import { requestVideoRender, VIDEO_RUNNER_REPO, VIDEO_RUNNER_WORKFLOW } from '../../_video-runner.js';
 
 const json = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 async function founderAuthorized(request, secret) {
@@ -14,6 +14,18 @@ export async function onRequest({ request, env }) {
   if (env?.P2TECH_DRAFT_MODE !== 'test' || !/^[a-zA-Z0-9_-]{8,64}$/.test(run || '') || !env.DB) return json(404, {});
   if (!await founderAuthorized(request, env.FOUNDER_AUTH_TOKEN)) return json(401, {});
   if (!['GET', 'POST'].includes(request.method)) return json(405, {});
+  if (request.method === 'GET' && new URL(request.url).searchParams.get('diagnose') === 'github') {
+    if (!env.GITHUB_WORKFLOW_TOKEN) return json(503, { status:'github_render_token_not_configured' });
+    try {
+      const response = await fetch(`https://api.github.com/repos/${VIDEO_RUNNER_REPO}/actions/workflows/${VIDEO_RUNNER_WORKFLOW}`, {
+        method:'GET', redirect:'error', signal:AbortSignal.timeout(10000),
+        headers:{ Authorization:`Bearer ${env.GITHUB_WORKFLOW_TOKEN}`, Accept:'application/vnd.github+json', 'User-Agent':'P2Tech-Studio' },
+      });
+      return json(200, { status:'github_response', github_http_status:response.status, dispatch_attempted:false });
+    } catch (error) {
+      return json(200, { status: error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'github_timeout' : 'github_network_error', dispatch_attempted:false });
+    }
+  }
   try {
     const db = env.DB;
     await db.prepare('CREATE TABLE IF NOT EXISTS p2tech_render_test_receipts (run TEXT PRIMARY KEY, status TEXT NOT NULL, updated_at TEXT NOT NULL)').run();

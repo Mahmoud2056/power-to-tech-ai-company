@@ -915,6 +915,7 @@
           <p class="small">${en ? 'Requests one review render without publishing or messaging; check GitHub for completion.' : 'يطلب رندرًا واحدًا للمراجعة بدون نشر أو رسائل؛ راجع GitHub لتأكيد اكتماله.'}</p>
           <button type="button" class="btn btn-secondary" id="p2RenderCreate">${en ? 'Request test render' : 'طلب رندر تجريبي'}</button>
           <button type="button" class="btn btn-secondary" id="p2RenderRead">${en ? 'Check request' : 'فحص الطلب'}</button>
+          <button type="button" class="btn btn-secondary" id="p2RenderDiagnose">${en ? 'Check GitHub connection' : 'فحص اتصال GitHub'}</button>
           <pre id="p2RenderResult" style="white-space:pre-wrap" aria-live="polite"></pre>
         </div>
         <div class="alert-banner alert-info" style="margin-bottom:20px;">${PTT.icon('video', 18)}<div><strong>${en ? 'Video review and interactive previews:' : 'فيديو للمراجعة ومعاينات تفاعلية:'}</strong> ${en ? 'GitHub 2057 renders MP4 files for review; the links below are interactive previews. Publication requires approval.' : 'GitHub 2057 بيجهز ملفات MP4 للمراجعة، والروابط أدناه معاينات تفاعلية. النشر يحتاج موافقة.'}</div></div>
@@ -1220,12 +1221,12 @@
       finally { button.disabled = false; }
     };
     document.getElementById('p2MessengerRead')?.addEventListener('click', (e) => checkMessengerTest(e.currentTarget));
-    const renderTestAction = async (method, button) => {
+    const renderTestAction = async (method, button, diagnose = false) => {
       const result = document.getElementById('p2RenderResult');
       button.disabled = true;
       result.textContent = isEn() ? 'Checking…' : 'جارٍ التحقق…';
       try {
-        const response = await fetch('/api/ops/render-test', {
+        const response = await fetch('/api/ops/render-test' + (diagnose ? '?diagnose=github' : ''), {
           method, headers: { 'X-Founder-Token': founderToken }, redirect: 'error', signal: AbortSignal.timeout(20000),
         });
         const body = await response.json().catch(() => ({}));
@@ -1235,6 +1236,7 @@
     };
     document.getElementById('p2RenderCreate')?.addEventListener('click', (e) => renderTestAction('POST', e.currentTarget));
     document.getElementById('p2RenderRead')?.addEventListener('click', (e) => renderTestAction('GET', e.currentTarget));
+    document.getElementById('p2RenderDiagnose')?.addEventListener('click', (e) => renderTestAction('GET', e.currentTarget, true));
     root.querySelectorAll('[data-marketing-filter]').forEach(b=>b.addEventListener('click',()=>{state.marketingFilter=b.dataset.marketingFilter;render();root.querySelector('[data-marketing-filter="'+state.marketingFilter+'"]')?.focus();}));
     document.getElementById('p2CalendarWeek')?.addEventListener('change',e=>{state.calendarWeek=e.target.value;render();document.getElementById('p2CalendarWeek')?.focus();});
     document.getElementById('p2MeetLinkForm')?.addEventListener('submit', (e) => {

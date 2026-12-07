@@ -43,3 +43,20 @@ test('emergency stop and missing token prevent dispatch', async t => {
   assert.equal((await call(cfg(fixtureDb({ stopped: true })), 'founder')).status, 409);
   assert.equal((await call({ ...cfg(fixtureDb()), GITHUB_WORKFLOW_TOKEN: '' }, 'founder')).status, 503);
 });
+test('founder-only GitHub diagnostic uses a single read-only request and never returns credentials', async t => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls++;
+    assert.equal(init.method, 'GET');
+    assert.match(url, /^https:\/\/api\.github\.com\/repos\/engmahmoud2057-netizen\/power-to-tech-ai-company\/actions\/workflows\/cloud_video_studio\.yml$/);
+    return new Response(null,{status:403});
+  });
+  const env=cfg(fixtureDb());
+  const req=token=>new Request('https://example.invalid/api/ops/render-test?diagnose=github',{headers:{'x-founder-token':token}});
+  assert.equal((await onRequest({request:req('wrong'),env})).status,401);
+  assert.equal(calls,0);
+  const data=await (await onRequest({request:req('founder'),env})).json();
+  assert.deepEqual(data,{status:'github_response',github_http_status:403,dispatch_attempted:false});
+  assert.equal(JSON.stringify(data).includes(env.GITHUB_WORKFLOW_TOKEN),false);
+  assert.equal(calls,1);
+});
