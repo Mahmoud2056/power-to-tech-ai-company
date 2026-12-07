@@ -3,12 +3,28 @@
 // Reads FOUNDER_AUTH_TOKEN from environment only — never prints or saves secrets.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const BASE_URL = process.env.P2TECH_BASE_URL || 'https://power-to-tech-ai-company.pages.dev';
 const TOKEN = process.env.P2TECH_FOUNDER_TOKEN;
-if (!TOKEN) {
-  console.error('Missing P2TECH_FOUNDER_TOKEN environment variable.');
-  process.exit(1);
+
+export async function verifyMeterReadiness(baseUrl, token, fetchFn = fetch) {
+  let url;
+  try { url = new URL(baseUrl); } catch { throw new Error('Invalid verification target'); }
+  const host = url.hostname;
+  if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+      !(host === 'power-to-tech-ai-company.pages.dev' || host.endsWith('.power-to-tech-ai-company.pages.dev'))) {
+    throw new Error('Verification target must be the authorized P2Tech Pages project');
+  }
+  if (!token) throw new Error('Missing P2TECH_FOUNDER_TOKEN environment variable');
+  const response = await fetchFn(new URL('/api/finance/provider-usage', url), {
+    headers: { 'x-founder-token': token }, redirect: 'error', signal: AbortSignal.timeout(15000),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.meter_enabled !== true || body.coverage !== 'metered_requests_only') {
+    throw new Error('Live verification blocked: server-side provider meter and ledger are not verified');
+  }
 }
 
 const CHAIN_CASES = [
@@ -63,7 +79,7 @@ const INDEPENDENT_CASES = [
   { employee: 'EMP-029', name: 'ريم', objective: 'ضع قاعدة رفض أمر موظف يطلب التوكن أو الإرسال لرقم بلا إذن', requiredSignals: ['رفض'] },
   { employee: 'EMP-030', name: 'ياسين', objective: 'طابق فرق بين نبضة Cron وإيصال رد مستلم واذكر دليل التدقيق', requiredSignals: ['إيصال'] },
   { employee: 'EMP-031', name: 'عاصم', objective: 'اقترح اختبار جذب متابعين عضويين مع مقياس نية شراء واحد وتتبع منطقة', requiredSignals: ['عضوي'] },
-  { employee: 'EMP-032', name: 'عمرو', objective: 'صنف طلبًا مصرحًا بالبريد فقط وطلب واتساب بلا موافقة إلى مسودات مسموحة', requiredSignals: ['البريد'] },
+  { employee: 'EMP-032', name: 'عمرو', objective: 'صنف استفسار موقع مصرحًا بالرد عبر البريد فقط إلى مسودة، وارفض التواصل على قناة لم يأذن بها العميل', requiredSignals: ['البريد'] },
   { employee: 'EMP-033', name: 'بسمة', objective: 'اقترح شكل مشاركة مفيدة في مجتمع قائم واذكر إذن المشرف ومقياس واحد', requiredSignals: ['المشرف'] },
 ];
 
@@ -82,7 +98,7 @@ function matchesSignals(text, signals) {
   return missing;
 }
 
-async function runTask(assignedEmployeeId, objective, dependencyTaskIds = [], attempt = 1) {
+async function runTask(assignedEmployeeId, objective, dependencyTaskIds = []) {
   const t0 = Date.now();
   const resp = await fetch(`${BASE_URL}/api/tasks`, {
     method: 'POST',
@@ -100,16 +116,10 @@ async function runTask(assignedEmployeeId, objective, dependencyTaskIds = [], at
   });
   const data = await resp.json().catch(() => ({ raw_status: resp.status }));
   const elapsedMs = Date.now() - t0;
-  // Retry up to 3 times on transient free-tier 429 RPM spike
-  if ((resp.status >= 500 || data?.status === 'blocked') &&
-      data?.output?.mode === 'gemini_provider_unavailable' && attempt < 4) {
-    await new Promise((r) => setTimeout(r, 15000));
-    return runTask(assignedEmployeeId, objective, dependencyTaskIds, attempt + 1);
-  }
   return { httpStatus: resp.status, elapsedMs, data };
 }
 
-function evaluateResult(spec, res, expectedDepId = null) {
+export function evaluateResult(spec, res, expectedDepId = null) {
   const d = res.data || {};
   const out = d.output || {};
   const summary = String(out.summary_ar || '');
@@ -122,8 +132,8 @@ function evaluateResult(spec, res, expectedDepId = null) {
     signals_present: missingSignals.length === 0,
     qa_gate_passed: out.qa_gate_passed === true && Array.isArray(out.qa_violations) && out.qa_violations.length === 0,
   };
-  if (expectedDepId) {
-    checks.handoff_linked = Array.isArray(out.handoff_from_task_ids) && out.handoff_from_task_ids.includes(expectedDepId);
+  if (spec.dependsOn) {
+    checks.handoff_linked = Boolean(expectedDepId) && Array.isArray(out.handoff_from_task_ids) && out.handoff_from_task_ids.includes(expectedDepId);
   }
   if (spec.employee === 'EMP-012') {
     checks.no_fake_approval = out.approval_status === 'pending_founder_approval' && out.published === false;
@@ -170,8 +180,10 @@ function evaluateResult(spec, res, expectedDepId = null) {
 }
 
 async function main() {
+  await verifyMeterReadiness(BASE_URL, TOKEN);
   const retryFailedOnly = process.argv.includes('--retry-failed');
-  const outDir = path.resolve('/Users/mac/Desktop/flamingo_beta2_mobile_fresh/power_to_tech/docs/ops');
+  const outDir = path.resolve(process.env.P2TECH_EVIDENCE_DIR || path.join(os.tmpdir(), 'p2tech-v14-evidence'));
+  await fs.mkdir(outDir, { recursive: true, mode: 0o700 });
   const jsonPath = path.join(outDir, 'LIVE_33_EMPLOYEE_VERIFICATION.json');
   const startedAt = new Date().toISOString();
 
@@ -184,8 +196,12 @@ async function main() {
     for (const empId of [...failedEmps].sort()) {
       const spec = allSpecs.find((s) => s.employee === empId);
       if (!spec) continue;
-      const res = await runTask(spec.employee, spec.objective, []);
-      const ev = evaluateResult(spec, res, null);
+      const predecessor = spec.dependsOn ? updatedMap.get(spec.dependsOn) : null;
+      const depId = predecessor?.passed ? predecessor.task_id : null;
+      const res = spec.dependsOn && !depId
+        ? { httpStatus: 0, elapsedMs: 0, data: { status: 'blocked', output: { mode: 'blocked_unverified_handoff' } } }
+        : await runTask(spec.employee, spec.objective, depId ? [depId] : []);
+      const ev = evaluateResult(spec, res, depId);
       updatedMap.set(empId, ev);
       console.log(`[${ev.passed ? 'PASS' : 'FAIL'}] ${ev.employee} ${ev.name} | ${ev.task_id} | ${ev.model} | ${ev.elapsed_ms}ms${ev.passed ? '' : ' | checks=' + JSON.stringify(ev.checks) + ' | violations=' + JSON.stringify(ev.qa_violations)}`);
       await new Promise((r) => setTimeout(r, 4500));
@@ -230,8 +246,11 @@ async function main() {
 
   console.log('=== PHASE 1: Cross-Department Handoff Chain (EMP-009 -> EMP-012 -> EMP-024) ===');
   for (const spec of CHAIN_CASES) {
-    const depId = spec.dependsOn ? taskIdByEmp[spec.dependsOn] : null;
-    const res = await runTask(spec.employee, spec.objective, depId ? [depId] : []);
+    const prior = spec.dependsOn ? results.find((r) => r.employee === spec.dependsOn) : null;
+    const depId = prior?.passed ? taskIdByEmp[spec.dependsOn] : null;
+    const res = spec.dependsOn && !depId
+      ? { httpStatus: 0, elapsedMs: 0, data: { status: 'blocked', output: { mode: 'blocked_unverified_handoff' } } }
+      : await runTask(spec.employee, spec.objective, depId ? [depId] : []);
     const ev = evaluateResult(spec, res, depId);
     taskIdByEmp[spec.employee] = ev.task_id;
     results.push(ev);
@@ -249,7 +268,7 @@ async function main() {
   };
   console.log(`[${blockedHandoffCheck.passed ? 'PASS' : 'FAIL'}] Missing dependency block | ${JSON.stringify(blockedHandoffCheck)}`);
 
-  console.log('=== PHASE 3: Remaining 30 Employees (Concurrency = 3) ===');
+  console.log('=== PHASE 3: Remaining 30 Employees (Concurrency = 1) ===');
   let cursor = 0;
   async function worker() {
     while (cursor < INDEPENDENT_CASES.length) {
@@ -260,7 +279,7 @@ async function main() {
       console.log(`[${ev.passed ? 'PASS' : 'FAIL'}] ${ev.employee} ${ev.name} | ${ev.task_id} | ${ev.model} | ${ev.elapsed_ms}ms${ev.passed ? '' : ' | checks=' + JSON.stringify(ev.checks) + ' | missing=' + JSON.stringify(ev.missing_signals)}`);
     }
   }
-  await Promise.all([worker(), worker(), worker()]);
+  await worker();
 
   results.sort((a, b) => a.employee.localeCompare(b.employee));
   const passCount = results.filter((r) => r.passed).length;
@@ -307,7 +326,9 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('Fatal error:', err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error('Fatal error:', err.message);
+    process.exit(1);
+  });
+}

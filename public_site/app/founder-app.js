@@ -524,16 +524,12 @@
     const failedTasks = state.tasks.filter((t) => String(t.status || '').includes('fail')).length;
     const completedTasks = state.tasks.filter((t) => t.status === 'completed').length;
     const activeEmps = state.employees.filter((e) => e.status === 'working' || e.status === 'active').length;
-    const collectedEgp = Number(state.finance?.verified_collected_revenue_egp ?? state.finance?.collected_cash_egp ?? 0);
-    const expensesEgp = Number(state.finance?.actual_expenses_egp ?? 0);
-    const netEgp = collectedEgp - expensesEgp;
-    const followers = Number(state.audience?.kpis?.current_followers ?? 46);
 
+    const hasProof = task => task.result_stage === 'provider_receipt_recorded';
     if (state.activeView === 'overview') {
-      const hasProof = (t) => t.status === 'completed' && String(t.completion_evidence || '').trim().length > 0;
       const verified = state.tasks.filter(hasProof);
       const qualified = state.leads.filter((l) => ['qualified','contact eligible','contacted','interested','demo','proposal'].includes(String(l.stage || '').toLowerCase()));
-      const rawRevenue = state.finance?.verified_collected_revenue_egp ?? state.finance?.collected_cash_egp;
+      const rawRevenue = state.finance?.actual?.collected_cash_egp ?? state.finance?.verified_collected_revenue_egp ?? state.finance?.collected_cash_egp;
       const fmt = new Intl.NumberFormat(en ? 'en-EG' : 'ar-EG');
       const amount = Number.isFinite(Number(rawRevenue)) && rawRevenue !== null && rawRevenue !== undefined ? fmt.format(Number(rawRevenue)) + (en ? ' EGP' : ' ج.م') : '—';
       const todayByDate = {};
@@ -557,7 +553,7 @@
       const kpis = [
         [en?'Collected revenue':'الإيراد المحصّل',amount,'creditCard'],
         [en?'Qualified opportunities':'الفرص المؤهلة',state.readStatus.leads ? fmt.format(qualified.length) : '—','briefcase'],
-        [en?'Completed with evidence':'مهام مكتملة بدليل',state.readStatus.tasks ? fmt.format(verified.length) : '—','listChecks'],
+        [en?'Provider receipts recorded':'إيصالات تنفيذ من مزوّد القناة',state.readStatus.tasks ? fmt.format(verified.length) : '—','listChecks'],
         [en?'Customer conversations':'محادثات العملاء',state.readStatus.inbox ? fmt.format((state.inbox.conversations || []).length) : '—','inbox'],
       ];
       return `
@@ -609,7 +605,7 @@
         ${[...groups].map(([group,items],i)=>`<details class="p2-directory-group" ${q||state.empDept!=='ALL'||i===0?'open':''}><summary><strong>${esc(group)}</strong> <span class="small">(${items.length})</span></summary><ul class="p2-directory-list">${items.map((e)=>{
           const tasks=state.tasks.filter(t=>t.assigned_employee_id===e.id);
           const current=tasks.find(t=>String(t.status||'').toLowerCase()==='in_progress');
-          const last=tasks.find(t=>t.status==='completed' && String(t.completion_evidence||'').trim());
+          const last=tasks.find(hasProof);
           return `<li><button type="button" data-open-emp="${esc(e.id)}" class="p2-directory-row">${avatarHtml(e,34)}<span><strong>${esc(en?e.name_en:e.name_ar)}</strong><small>${esc(e.role)}</small></span><span class="p2-directory-task"><span>${esc(current?.objective || (en?'No active task recorded':'مفيش مهمة جارية مسجّلة'))}</span>${last ? `<small dir="auto">${en?'Last evidence:':'آخر دليل:'} ${esc(String(last.completed_at||last.updated_at||last.created_at||'').slice(0,16))}</small>` : ''}</span><span class="badge ${current?'badge-primary':'badge-neutral'}">${current?(en?'In progress':'قيد التنفيذ'):(en?'No active task':'مفيش مهمة جارية')}</span></button></li>`;
         }).join('')}</ul></details>`).join('') || `<div class="empty-state">${en?'No matching records.':'مفيش نتائج مطابقة.'}</div>`}
       `;
@@ -936,8 +932,8 @@
       const k = state.audience?.kpis || {};
       return `
         <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Real Followers' : 'المتابعون الحقيقيون'}</div><div class="kpi-value">${k.current_followers ?? 46}</div><div class="kpi-sub">Power2Tech FB</div></div>
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Net Organic Growth' : 'صافي النمو العضوي'}</div><div class="kpi-value">+${k.net_new_followers ?? 0}</div><div class="kpi-sub">${en ? 'Target: +100..300' : 'الهدف: +100..300'}</div></div>
+          <div class="kpi-card"><div class="kpi-label">${en ? 'Real Followers' : 'المتابعون الحقيقيون'}</div><div class="kpi-value">${k.current_followers ?? '—'}</div><div class="kpi-sub">${en ? 'P2Tech Facebook Page' : 'صفحة P2Tech على Facebook'}</div></div>
+          <div class="kpi-card"><div class="kpi-label">${en ? 'Net Organic Growth' : 'صافي النمو العضوي'}</div><div class="kpi-value">${Number.isFinite(k.net_new_followers) ? new Intl.NumberFormat(en ? 'en-EG' : 'ar-EG', {signDisplay:'exceptZero'}).format(k.net_new_followers) : '—'}</div><div class="kpi-sub">${en ? 'Target: +100..300' : 'الهدف: +100..300'}</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Active Experiments' : 'تجارب النمو النشطة'}</div><div class="kpi-value">${(state.audience?.experiments || []).length}</div><div class="kpi-sub">EMP-031 Assem</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Manual Safe Queue' : 'قائمة التنفيذ اليدوي الآمن'}</div><div class="kpi-value">${(state.audience?.manual_action_queue || []).length}</div></div>
         </div>
@@ -951,7 +947,7 @@
     if (state.activeView === 'finance') {
       return `
         <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">${en ? 'Verified Cash Collected' : 'الكاش المحصل المؤكد'}</div><div class="kpi-value">${collectedEgp.toFixed(2)} EGP</div></div>
+          <div class="kpi-card"><div class="kpi-label">${en ? 'Verified Cash Collected' : 'الكاش المحصل المؤكد'}</div><div class="kpi-value">${Number.isFinite(state.finance?.actual?.collected_cash_egp) ? state.finance.actual.collected_cash_egp.toFixed(2) + ' EGP' : en ? 'Unavailable' : 'غير متاح'}</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Month-1 Paid Ad Spend' : 'ميزانية إعلانات الشهر 1'}</div><div class="kpi-value">0.00 EGP</div><div class="kpi-sub">${en ? 'Hard-locked 0 EGP' : 'مقفول برمجياً 0 ج.م'}</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Month-1 Revenue Target' : 'هدف إيراد الشهر 1'}</div><div class="kpi-value">18,494 EGP</div><div class="kpi-sub">6 Customers</div></div>
           <div class="kpi-card"><div class="kpi-label">${en ? 'Target Net Surplus' : 'هدف الفائض الصافي'}</div><div class="kpi-value">10,000+ EGP</div></div>

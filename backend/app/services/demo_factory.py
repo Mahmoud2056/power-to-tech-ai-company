@@ -188,7 +188,7 @@ def _render_demo_html(demo: dict[str, Any], package: dict[str, Any]) -> str:
       <div class="price">{package['monthly_price_egp']:.0f} جنيه / شهرياً</div>
       <p class="meta">رسوم التأسيس (مرة واحدة): {package['setup_fee_egp']:.0f} جنيه | عدد التعديلات: {package['revision_limit']} | مدة التجهيز: {package['delivery_sla_days']} أيام عمل</p>
       <p class="meta">ميزانية الإعلانات الممولة ورسوم رسائل Meta الرسمية منفصلة عن قيمة الباقة وتُدفع مباشرة للمنصات.</p>
-      <a class="cta" href="https://www.facebook.com/profile.php?id=100071362991372" target="_blank">تواصل مع Power To Tech لتفعيل الخدمة</a>
+      <a class="cta" href="https://power-to-tech-ai-company.pages.dev/contact/" target="_blank">تواصل مع Power To Tech لتفعيل الخدمة</a>
     </div>
 
     <p class="meta">Power To Tech — ركز في شغلك وسيب التسويق والمبيعات علينا | Your Intelligent Business Partner</p>

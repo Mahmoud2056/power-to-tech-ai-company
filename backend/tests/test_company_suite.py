@@ -129,6 +129,8 @@ def test_05_sales_state_transitions(test_env):
             "city": "Cairo",
             "source_url": "https://lifecycleshop.eg",
             "contact_value": "contact@lifecycleshop.eg",
+            "source_engine": "Inbound email",
+            "consent_status": "inbound_inquiry",
             "observable_issues": ["Irregular posts", "No WhatsApp bot"],
         },
     ).json()["lead"]

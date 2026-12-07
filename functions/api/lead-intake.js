@@ -1,3 +1,5 @@
+import { websiteReferral } from '../_referral-provenance.js';
+
 const sectors = new Map(Object.entries({
   supermarkets: 'سوبر ماركت', pharmacies: 'صيدلية', restaurants: 'مطعم أو كافيه',
   clothing: 'ملابس وأزياء', ecommerce: 'متجر إلكتروني', services: 'خدمات محلية', agency: 'وكالة تسويق',
@@ -56,7 +58,12 @@ export async function onRequest({request,env}) {
   if(!env?.DB) return reply(503,{code:'UNAVAILABLE'});
   const id='WEB-'+submission.toLowerCase();
   const now=new Date().toISOString();
-  const lead={id,business_name:business,industry,city,contact_value:email?contact:digits,stage:'New',source_engine:'Website Contact',consent_status:'opted_in',consent_scope:'this_inquiry_only',consent_recorded_at:now,assigned_closer_id:'EMP-016',created_at:now};
+  const attribution = Object.fromEntries(['utm_source','utm_medium','utm_campaign','utm_content']
+    .filter(name=>typeof b[name]==='string' && /^[a-z0-9_.-]{1,80}$/i.test(b[name]))
+    .map(name=>[name,b[name]]));
+  const referral=await websiteReferral(env.DB,b.referral_code,now);
+  if (referral) attribution.referral_code=referral;
+  const lead={id,business_name:business,industry,city,contact_value:email?contact:digits,stage:'New',source_engine:'Website Contact',consent_status:'opted_in',consent_scope:'this_inquiry_only',consent_recorded_at:now,attribution,assigned_closer_id:'EMP-016',created_at:now};
   const triage={
     summary_ar:'تم استلام طلب من الموقع بموافقة صريحة للتواصل بخصوصه فقط. الطلب جديد وغير مؤهل بعد.',
     mode:'deterministic_web_intake',execution_scope:'internal_triage',tokens_used:0,

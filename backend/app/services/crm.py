@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from ..config import now_cairo_iso
 from ..db import log_event
 from ..models import ALLOWED_STAGE_TRANSITIONS, SALES_STAGES
-from ..security import check_or_record_idempotency, check_outreach_compliance
+from ..security import check_contact_eligibility, check_or_record_idempotency, check_outreach_compliance
 from .finance import record_ledger_entry, validate_package_profitability
 
 
@@ -79,7 +79,9 @@ def create_lead(conn: sqlite3.Connection, payload: dict[str, Any]) -> tuple[dict
         bool(payload.get("source_verified", True)),
     )
     closer_id, closer_strategy = _pick_fair_closer(conn)
-    stage = "Qualified" if score >= 60 else "Discovered"
+    consent = payload.get("consent_status", "public_business_inquiry_pending_approval")
+    has_inquiry = consent == "inbound_inquiry" and str(payload.get("source_engine", "")).lower().startswith("inbound ") and bool(issues)
+    stage = "Qualified" if has_inquiry and score >= 60 else "Discovered"
     lead_id = f"LEAD-{uuid.uuid4().hex[:8].upper()}"
     now = now_cairo_iso()
 
@@ -91,7 +93,7 @@ def create_lead(conn: sqlite3.Connection, payload: dict[str, Any]) -> tuple[dict
             consent_status, contact_eligible, suppressed, observable_issues_json,
             qualification_score, recommended_package_id, stage, assigned_hunter_id,
             assigned_closer_id, closer_strategy, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             lead_id,
@@ -105,7 +107,7 @@ def create_lead(conn: sqlite3.Connection, payload: dict[str, Any]) -> tuple[dict
             1 if payload.get("source_verified", True) else 0,
             payload.get("contact_channel", "official_website_form"),
             payload["contact_value"],
-            payload.get("consent_status", "public_business_inquiry_pending_approval"),
+            "inbound_inquiry" if has_inquiry else "opted_out" if consent == "opted_out" else "public_business_inquiry_pending_approval",
             json.dumps(issues, ensure_ascii=False),
             score,
             rec_pkg,
@@ -155,7 +157,7 @@ def update_lead_consent(
         raise KeyError(f"Lead not found: {lead_id}")
 
     is_suppressed = 1 if (suppressed or consent_status == "opted_out") else 0
-    contact_eligible = 0 if is_suppressed else 1
+    contact_eligible = int(not is_suppressed and consent_status == "opted_in")
     now = now_cairo_iso()
     conn.execute(
         """
@@ -242,7 +244,7 @@ def queue_outreach(
     if not lead:
         raise KeyError(f"Lead not found: {lead_id}")
 
-    ok, compliance_note = check_outreach_compliance(conn, lead, message_ar)
+    ok, compliance_note = check_outreach_compliance(conn, lead, message_ar, channel)
     outreach_id = f"OUT-{uuid.uuid4().hex[:8].upper()}"
     now = now_cairo_iso()
     status = "pending_review" if ok else "blocked_compliance"
@@ -291,8 +293,9 @@ def approve_outreach(conn: sqlite3.Connection, outreach_id: str, approve: bool) 
         raise KeyError(f"Outreach not found: {outreach_id}")
     lead = conn.execute("SELECT * FROM leads WHERE id = ?", (row["lead_id"],)).fetchone()
     if approve:
-        if int(lead["suppressed"]) == 1 or lead["consent_status"] == "opted_out":
-            raise PermissionError("Cannot approve outreach for an opted-out or suppressed recipient.")
+        eligible, reason = check_contact_eligibility(lead, row["channel"])
+        if not eligible:
+            raise PermissionError(reason)
         new_status = "approved"
     else:
         new_status = "rejected"

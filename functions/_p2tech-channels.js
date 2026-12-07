@@ -1,3 +1,5 @@
+import { fetchGemini } from './_gemini-meter.js';
+import { recordSignedInquiry } from './_channel-authorization.js';
 import { channelVoiceWasDisclosed, employeeVoiceInstructions, falselyClaimsHumanIdentity, hasEmployeeAIDisclosure, plainEmployeeVoice } from './_employee-voice-eg.js';
 
 // P2Tech (by Power To Tech) — Isolated Omnichannel AI Employee Engine (Messenger + WhatsApp + Facebook Page Growth).
@@ -160,16 +162,16 @@ export function routeCustomerMessage(text) {
   };
 }
 
-async function callChannelGemini(env, systemPrompt, userPrompt, history = []) {
+async function callChannelGemini(env, systemPrompt, userPrompt, history = [], meter) {
   if (!env?.GEMINI_API_KEY) return null;
   const contents = [...history, { role: 'user', parts: [{ text: userPrompt }] }];
-  for (const model of CHANNEL_GEMINI_MODELS) {
+  for (const [retry,model] of CHANNEL_GEMINI_MODELS.entries()) {
     try {
       const cfg = { temperature: 0.35, maxOutputTokens: 450 };
       if (model.startsWith('gemini-3.') && !model.includes('lite')) {
         cfg.thinkingConfig = { thinkingLevel: 'low' };
       }
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const resp = await fetchGemini(env,model, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
         signal: AbortSignal.timeout(16000),
@@ -178,7 +180,7 @@ async function callChannelGemini(env, systemPrompt, userPrompt, history = []) {
           contents,
           generationConfig: cfg,
         }),
-      });
+      }, {...meter,retry});
       if (!resp.ok) continue;
       const data = await resp.json();
       const cand = data?.candidates?.[0] || {};
@@ -231,7 +233,7 @@ ${route.recommendedPackage ? `الباقة الأنسب مبدئياً لو سأ
 
   const englishMessage = !/\p{Script=Arabic}/u.test(String(messageText || ''))
     && /[a-z]{2}/i.test(String(messageText || ''));
-  const ai = await callChannelGemini(env, systemPrompt, userPrompt, history);
+  const ai = await callChannelGemini(env, systemPrompt, userPrompt, history, {workflow:'inbox_draft',employeeId:route.employeeId});
   const unsafeIdentity = dmVoice && !!ai?.text && falselyClaimsHumanIdentity(ai.text);
   const introduce = !disclosed || unsafeIdentity;
   const fallbackIntro = introduce ? 'معاك مساعد P2Tech الذكي. ' : '';
@@ -280,8 +282,8 @@ export async function verifyP2TechPageIdentity(token) {
       ok: true,
       page_id: String(data.id),
       page_name: String(data.name || 'P2Tech'),
-      followers_count: Number(data.followers_count ?? 0),
-      fan_count: Number(data.fan_count ?? 0),
+      followers_count: Number.isSafeInteger(data.followers_count) && data.followers_count >= 0 ? data.followers_count : null,
+      fan_count: Number.isSafeInteger(data.fan_count) && data.fan_count >= 0 ? data.fan_count : null,
     };
   } catch (err) {
     return { ok: false, reason: 'meta_network_error', detail: String(err?.message || err) };
@@ -307,68 +309,19 @@ export async function sendP2TechMessengerReply(token, recipientPsid, text) {
       }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (resp.ok && typeof data?.message_id === 'string' && data.message_id) {
+    if (resp.ok && data?.recipient_id === recipientPsid && typeof data.message_id === 'string' && data.message_id) {
       return { sent: true, status: 'sent_via_p2tech_messenger_api', message_id: data.message_id };
     }
-    return { sent: false, status: `meta_send_rejected_http_${resp.status}`, error: data?.error?.message || null };
+    return { sent: false, status: resp.ok ? 'meta_send_unconfirmed' : `meta_send_rejected_http_${resp.status}` };
   } catch {
     return { sent: false, status: 'meta_send_network_error' };
   }
 }
 
 /**
- * Sends a verified WhatsApp Cloud API reply ONLY when configured with P2Tech WhatsApp Cloud token & phone ID.
- */
-async function sendP2TechWhatsAppReply(env, recipientWaId, text) {
-  const token = env?.P2TECH_WA_ACCESS_TOKEN || env?.WHATSAPP_CLOUD_ACCESS_TOKEN;
-  const phoneId = env?.P2TECH_NEXT_WA_PHONE_ID || env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID;
-  if (!token || !phoneId) return { sent: false, status: 'draft_ready_requires_wa_cloud_token' };
-  if (env?.P2TECH_WA_TEST_RECIPIENT && String(recipientWaId) !== String(env.P2TECH_WA_TEST_RECIPIENT)) {
-    return { sent: false, status: 'draft_ready_non_test_recipient_held' };
-  }
-  try {
-    const resp = await fetch(`https://graph.facebook.com/v22.0/${phoneId}/messages`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      redirect: 'manual',
-      signal: AbortSignal.timeout(12000),
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to: String(recipientWaId),
-        type: 'text',
-        text: { body: String(text).slice(0, 1000) },
-      }),
-    });
-    const data = await resp.json().catch(() => ({}));
-    const msgId = data?.messages?.[0]?.id || null;
-    if (resp.ok && msgId) {
-      return { sent: true, status: 'sent_via_whatsapp_cloud_api', message_id: msgId };
-    }
-    return { sent: false, status: `wa_send_rejected_http_${resp.status}`, error: data?.error?.message || null };
-  } catch {
-    return { sent: false, status: 'wa_send_network_error' };
-  }
-}
-
-async function notifyFounderTelegram(env, text) {
-  if (!env?.TELEGRAM_BOT_TOKEN || !env?.TELEGRAM_FOUNDER_CHAT_ID) return false;
-  try {
-    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: AbortSignal.timeout(6000),
-      body: JSON.stringify({ chat_id: env.TELEGRAM_FOUNDER_CHAT_ID, text: String(text).slice(0, 3900) }),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Full end-to-end inbound handler for P2Tech Messenger or WhatsApp messages.
  * Deduplicates by external_mid, routes to the right AI employee, drafts grounded Egyptian Arabic reply,
- * logs CRM Lead + Task in D1, and ONLY dispatches externally when explicitly authorized by env flags.
+ * and stores a CRM lead and internal draft. Delivery uses the separately approved inbox route.
  */
 export async function processInboundChannelMessage(env, {
   channel,
@@ -378,6 +331,7 @@ export async function processInboundChannelMessage(env, {
   senderName = '',
   messageText,
   isSimulation = false,
+  signedInboundTimestamp = null,
 }) {
   const db = env?.DB;
   const now = nowIsoCairo();
@@ -401,6 +355,13 @@ export async function processInboundChannelMessage(env, {
   }
 
   const route = routeCustomerMessage(messageText);
+  if (!isSimulation && db && signedInboundTimestamp !== null) {
+    await recordSignedInquiry(db, {
+      channel, assetId: String(pageOrPhoneId || ''), recipientId: String(senderId || ''),
+      inboundId: externalMid, inboundMs: Number(signedInboundTimestamp), optedOut: route.intent === 'opt_out',
+    }).catch(() => {});
+  }
+
 
   // Pull bounded conversation history for multi-turn context
   const history = [];
@@ -422,7 +383,7 @@ export async function processInboundChannelMessage(env, {
     history,
   });
 
-  // Store inbound messages as drafts until the public messaging permission and approvals are verified.
+  // Public delivery requires an individual founder approval after reviewing the stored draft.
   const deliveryStatus = isSimulation ? 'simulation_draft_only_not_sent' : 'draft_pending_approval';
   const approvalStatus = route.intent === 'opt_out' ? 'auto_compliance_opt_out' : 'pending_approval';
   const outgoingId = null;
@@ -466,8 +427,9 @@ export async function processInboundChannelMessage(env, {
           contact_channel: channel,
           contact_value: String(senderId),
           consent_status: 'inbound_customer_initiated',
-          qualification_score: route.intent === 'demo_request' || route.intent === 'pricing_inquiry' ? 86 : 75,
-          stage: 'Qualified',
+          qualification_score: route.intent === 'demo_request' || route.intent === 'pricing_inquiry' ? 86 : 40,
+          stage: route.intent === 'demo_request' || route.intent === 'pricing_inquiry' ? 'Qualified' : 'New',
+          contact_eligible: false,
           assigned_closer_id: route.employeeId,
           created_at: now,
         }),
@@ -499,12 +461,6 @@ export async function processInboundChannelMessage(env, {
     ).run().catch(() => {});
   }
 
-  if (!isSimulation) {
-    await notifyFounderTelegram(
-      env,
-      `💬 رسالة واردة على P2Tech (${channel}) — ${route.employeeName} (${route.employeeId})\nالنية: ${route.intent}\nالعميل: ${String(messageText || '').slice(0, 180)}\nالرد المقترح:\n${generated.replyAr}\nالحالة: ${deliveryStatus}${outgoingId ? ` (ID: ${outgoingId})` : ''}`
-    );
-  }
 
   return {
     id: inboxId,
@@ -534,7 +490,7 @@ export async function processInboundChannelMessage(env, {
  *    ONLY when P2TECH_PAGE_PUBLISH_MODE === 'live_publish'.
  * 3) Optionally triages recent page comments for buying intent (Youssef EMP-004 + Nada EMP-024).
  */
-export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forceDraftOnly = false } = {}) {
+export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual' } = {}) {
   const db = env?.DB;
   const now = nowIsoCairo();
   const today = now.slice(0, 10);
@@ -557,11 +513,11 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
   if (pageToken) {
     const idCheck = await verifyP2TechPageIdentity(pageToken);
     result.page_identity = idCheck;
-    if (idCheck.ok && db) {
+    if (idCheck.ok && db && idCheck.followers_count !== null) {
       const mId = makeId('PMET');
       await db.prepare(
         'INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-      ).bind(mId, idCheck.page_id, idCheck.page_name, idCheck.followers_count, idCheck.fan_count, 'p2tech_graph_v27_live', now).run().catch(() => {});
+      ).bind(mId, idCheck.page_id, idCheck.page_name, idCheck.followers_count, idCheck.fan_count, 'p2tech_verified_graph_v27', now).run().catch(() => {});
       result.followers_synced = { id: mId, followers_count: idCheck.followers_count, fan_count: idCheck.fan_count };
     }
   } else {
@@ -602,7 +558,9 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
 - ممنوع أي نسب مئوية أو أرقام إحصائية غير موثقة أو وعود أرباح مضمونة أو خصومات غير رسمية.
 - اختم بدعوة واضحة لتجربة الأدوات المجانية أو طلب ديمو باسم مشروعهم عبر https://power-to-tech-ai-company.pages.dev/contact/.
 - اكتب نص البوست فقط (من 4 إلى 6 سطور طبيعية وجذابة + 3 هاشتاجات مصرية).`,
-      `موضوع اليوم (${today}): ${topic}`
+      `موضوع اليوم (${today}): ${topic}`,
+      [],
+      {workflow:'organic_post_draft',employeeId:'EMP-009'}
     );
 
     const captionAr = aiPost?.text ||
@@ -670,8 +628,8 @@ export async function runP2TechPageGrowthCycle(env, { slotLabel = 'manual', forc
               messageText: c.message,
               route,
             });
-            let cDelivery = 'draft_not_sent';
-            let replyCommentId = null;
+            const cDelivery = 'draft_not_sent';
+            const replyCommentId = null;
             await db.prepare(
               `INSERT OR IGNORE INTO p2tech_comment_triage (id, comment_id, post_id, page_id, commenter_name, comment_text, intent, assigned_employee_id, draft_reply_ar, delivery_status, reply_comment_id, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`

@@ -1,3 +1,5 @@
+import { fetchGemini } from '../functions/_gemini-meter.js';
+import { runHourlySupervision, supervisionCoverage } from './supervision.js';
 // Power To Tech 5.0 — Independent 24/7 Cloudflare Scheduled Cron Worker (0 EGP Free Tier)
 // Production D1 Binding: power-to-tech-db (ee132301-7c15-47d7-bfc2-27e55962cbcd) | Cron: */15 * * * *
 // Runs every 15 minutes on Cloudflare's Edge even when Antigravity, Chrome, and Founder's Mac are completely powered off.
@@ -65,7 +67,7 @@ const EMPLOYEE_ROLES_33 = {
   'EMP-024': ['ندى', 'مديرة نجاح العملاء — متابعة رضا العملاء واستمرارية التجديد الشهري'],
   'EMP-025': ['علي', 'مهندس التكاملات — متابعة Meta Graph وTelegram وWebhooks وحدود الأمان'],
   'EMP-026': ['حسن', 'مهندس البنية السحابية (DevOps) — مراقبة Cloudflare Pages وD1 وCron وGitHub Actions بـ 0 جنيه'],
-  'EMP-027': ['مصطفى', 'المدير المالي (CFO) — تدقيق الكاش المؤكد (0.00 ج.م حالياً)، منع أي مصروفات، وصافي الفائض'],
+  'EMP-027': ['مصطفى', 'المدير المالي (CFO) — تدقيق الكاش المؤكد من مصدر تسوية، منع أي مصروفات، وصافي الفائض'],
   'EMP-028': ['هاجر', 'مديرة ضمان الجودة (QA) — فحص عدم وجود أرقام وهمية أو أخطاء عربية في الفيديوهات والردود'],
   'EMP-029': ['ريم', 'مسؤولة الامتثال والأمان — ضمان الإفصاح عن AI واحترام الرفض وحماية التوكنات وعدم تجاوز قيود Meta'],
   'EMP-030': ['ياسين', 'المدقق المستقل للأداء — تقييم نتائج الفريق وتجارب النمو بصرامة وحقائق فعلية فقط'],
@@ -141,16 +143,16 @@ async function syncMetaFollowersLive(env, db, cairo) {
       signal: AbortSignal.timeout(10000),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || String(data?.id || '') !== P2TECH_OFFICIAL_PAGE_ID || data.followers_count === undefined) return null;
+    if (!resp.ok || String(data?.id || '') !== P2TECH_OFFICIAL_PAGE_ID || (!Number.isSafeInteger(data.followers_count) || data.followers_count < 0)) return null;
     await db.prepare(`CREATE TABLE IF NOT EXISTS p2tech_page_metrics (
       id TEXT PRIMARY KEY, page_id TEXT NOT NULL, page_name TEXT NOT NULL,
       followers_count INTEGER NOT NULL, fan_count INTEGER DEFAULT 0, data_source TEXT NOT NULL, captured_at TEXT NOT NULL
     )`).run();
-    const count = Number(data.followers_count);
+    const count = data.followers_count;
     const snapId = uid('PMET');
     await db.prepare(
       'INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).bind(snapId, P2TECH_OFFICIAL_PAGE_ID, String(data.name || 'P2Tech'), count, Number(data.fan_count ?? 0), 'cloudflare_cron_p2tech_v27', cairo.iso).run();
+    ).bind(snapId, P2TECH_OFFICIAL_PAGE_ID, String(data.name || 'P2Tech'), count, Number.isSafeInteger(data.fan_count) && data.fan_count >= 0 ? data.fan_count : null, 'cloudflare_cron_verified_p2tech_v27', cairo.iso).run();
     return { snapshot_id: snapId, page_id: P2TECH_OFFICIAL_PAGE_ID, followers_count: count };
   } catch (_) {
     return null;
@@ -167,6 +169,7 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
   const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
   let reportedTokens = 0;
   let usageReported = false;
+  let retry = 0;
   for (const model of models) {
     const maxAttempts = model === 'gemini-3.5-flash-lite' ? 2 : 1;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -177,7 +180,7 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
         };
         if (!model.includes('lite')) cfg.thinkingConfig = { thinkingLevel: 'low' };
         if (opts.jsonMode) cfg.responseMimeType = 'application/json';
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        const r = await fetchGemini(env,model, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
           signal: AbortSignal.timeout(model.includes('lite') ? 18000 : 12000),
@@ -185,7 +188,7 @@ async function callGeminiSmartCron(env, promptText, opts = {}) {
             contents: [{ role: 'user', parts: [{ text: promptText }] }],
             generationConfig: cfg,
           }),
-        });
+        }, {workflow:'cron_generation',...opts.meter,retry:retry++});
         if (r.ok) {
           const j = await r.json();
           const tokens = j?.usageMetadata?.totalTokenCount;
@@ -356,11 +359,11 @@ async function getLiveBriefingMetrics(db) {
   let recentOpps = [];
   let recentDemos = [];
   try {
-    const p2Snap = await db.prepare('SELECT followers_count FROM p2tech_page_metrics WHERE page_id = ? ORDER BY captured_at DESC LIMIT 1').bind(P2TECH_OFFICIAL_PAGE_ID).first().catch(() => null);
-    const p2Base = await db.prepare('SELECT followers_count FROM p2tech_page_metrics WHERE page_id = ? ORDER BY captured_at ASC LIMIT 1').bind(P2TECH_OFFICIAL_PAGE_ID).first().catch(() => null);
+    const p2Snap = await db.prepare("SELECT followers_count,captured_at FROM p2tech_page_metrics WHERE page_id = ? AND data_source IN ('p2tech_verified_graph_v27','telegram_verified_p2tech_sync','cloudflare_cron_verified_p2tech_v27','cron_verified_p2tech_graph_v27') ORDER BY captured_at DESC LIMIT 1").bind(P2TECH_OFFICIAL_PAGE_ID).first().catch(() => null);
+    const p2Base = p2Snap && await db.prepare("SELECT followers_count FROM p2tech_page_metrics WHERE page_id = ? AND captured_at < ? AND data_source IN ('p2tech_verified_graph_v27','telegram_verified_p2tech_sync','cloudflare_cron_verified_p2tech_v27','cron_verified_p2tech_graph_v27') ORDER BY captured_at ASC LIMIT 1").bind(P2TECH_OFFICIAL_PAGE_ID,p2Snap.captured_at).first().catch(() => null);
     if (p2Snap?.followers_count != null) {
       followers = Number(p2Snap.followers_count);
-      netNew = followers - Number(p2Base?.followers_count ?? followers);
+      if (p2Base?.followers_count != null) netNew = followers - Number(p2Base.followers_count);
     }
     const l = await db.prepare("SELECT COUNT(*) AS cnt FROM leads_runtime WHERE CASE WHEN json_valid(data_json) THEN COALESCE(json_extract(data_json,'$.is_test'),0) ELSE 0 END <> 1").first().catch(() => null);
     if (l) leads = Number(l.cnt || 0);
@@ -658,7 +661,7 @@ async function sendFivePmProgressReport(env, db, cairo) {
     perEmp[eid].push(String(t.objective || '').slice(0, 85));
   }
 
-  let executiveRecap = `تم تنفيذ ${todayTasks.length} مهمة حقيقية عبر ${Object.keys(perEmp).length} موظف اليوم مع ${todayCron} دورة Cron مستقلة، دون أي اختلاق للعوائد (الكاش 0.00 ج.م).`;
+  let executiveRecap = `تم تنفيذ ${todayTasks.length} مهمة حقيقية عبر ${Object.keys(perEmp).length} موظف اليوم مع ${todayCron} دورة Cron مستقلة، دون أي اختلاق للعوائد (الكاش غير متاح من مصدر تسوية).`;
   if (env?.GEMINI_API_KEY) {
     const summaryInput = Object.entries(perEmp).slice(0, 12).map(([k, v]) => `${k}(${v.length}): ${v[0]}`).join('\n');
     const g5 = await callGeminiSmartCron(
@@ -678,7 +681,7 @@ async function sendFivePmProgressReport(env, db, cairo) {
     `• المهام المنفذة اليوم: ${todayTasks.length} مهمة (${Object.keys(perEmp).length} موظف نشط اليوم)`,
     `• دورات الـ Cron المستقلة اليوم: ${todayCron} | أخطاء مستردة تقنياً: ${quotaRow?.recovered_errors || 0}`,
     `• فرص OSM اليوم: +${todayOpps} (إجمالي ${m.opps}) | CRM: ${m.leads} | ديموهات: ${m.demos}`,
-    `• متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew}) | الكاش المؤكد: 0.00 ج.م`,
+    `• متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew}) | الكاش المؤكد: غير متاح`,
     ``,
     `✅ تفاصيل ما نفذه الموظفون اليوم حتى الآن:`,
   ];
@@ -829,7 +832,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
             const m = await getLiveBriefingMetrics(db);
             await notifyTelegram(
               env,
-              `📊 ملخص P2Tech 6.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: 0.00 ج.م (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
+              `📊 ملخص P2Tech 6.0 اليومي (21:00 القاهرة):\n✅ السحابة شغالة 24/7 (${m.cronRuns} دورة Cron | 33 موظف | تكلفة 0 جنيه).\n📈 متابعو P2Tech (1476777775520022): ${m.followers} (+${m.netNew} صافي عضوي)\n💼 فرص CRM المسجلة: ${m.leads} | 💰 الكاش المحصل المؤكد: غير متاح (الهدف 6 عملاء)\n⚙️ إجمالي مهام الفريق في D1: ${m.tasks}\nلوحة القيادة: https://power-to-tech-ai-company.pages.dev/app/`
             );
           }
         } catch (slotErr) {
@@ -862,7 +865,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
 - صفحة السوشيال الحالية: ${mLive.followers} متابع (+${mLive.netNew}) | المنشورات في السجل: ${mLive.pubs}
 - فرص CRM المسجلة: ${mLive.leads} | الديموهات الحية (${mLive.demos}): ${mLive.recentDemos.join(' ; ') || 'جاهزة في CRM'}
 - فرص OpenStreetMap الموثقة (${mLive.opps}): ${mLive.recentOpps.join(' ; ') || 'صيد 08:15 شغال'}
-- دورات Cron المسجلة: ${mLive.cronRuns} | الكاش المحصّل المؤكد: 0.00 ج.م (الهدف 6 عملاء، الباقات الرسمية: 999، 1,999، 2,999، 4,499 ج.م).
+- دورات Cron المسجلة: ${mLive.cronRuns} | الكاش المحصّل المؤكد: غير متاح (الهدف 6 عملاء، الباقات الرسمية: 999، 1,999، 2,999، 4,499 ج.م).
 
 المهمة المطلوبة منك الآن (${matchedSlot}): ${objective}
 سياسة منع السلوك الضعيف (No Weak Behavior Policy): ممنوع تماماً التوقف عند أول خطأ أو ادعاء الإنجاز بدون دليل أو الاكتفاء بتبرير «القناة مقفولة». شخّص السبب الجذري ← اختبر البديل الشرعي الأذكى مع زياد (EMP-002) وعلي (EMP-025) ← نفّذ ← تحقّق ← وثّق الدليل ← حدّد الخطوة التالية الأفضل.
@@ -870,7 +873,7 @@ async function runAutonomousTick(env, triggerSource = 'cloudflare_cron_worker') 
       const gTask = await callGeminiSmartCron(
         env,
         cronPrompt,
-        { maxTokens: 1400, temperature: 0.42 }
+        { maxTokens: 1400, temperature: 0.42, meter:{workflow:'cron_employee_task',employeeId:targetEmp,taskId} }
       );
       usageTokens = gTask?.usageTokens ?? null;
       if (gTask?.text) {
@@ -944,6 +947,9 @@ async function validManualTrigger(request, env) {
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runAutonomousTick(env, `cloudflare_cron:${event.cron}`));
+    if (env?.P2TECH_HOURLY_SUPERVISION === 'true') {
+      ctx.waitUntil(runHourlySupervision(env.DB, event.scheduledTime).catch(() => 'unavailable'));
+    }
     if (meetReminderEnabled(env)) {
       // Separate from employee/model budgets. Same 15-minute trigger, no new cron or paid service.
       ctx.waitUntil(deliverFounderMeetReminder(env).catch(() => ({ status: 'reminder_state_unavailable' })));
@@ -957,6 +963,15 @@ export default {
       }
       const res = await runAutonomousTick(env, 'manual_cloud_trigger');
       return new Response(JSON.stringify(res), { headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }
+    if (url.pathname === '/supervision' && request.method === 'GET') {
+      if (!await validManualTrigger(request, env)) return new Response('Not authorized.', { status: 401 });
+      if (env?.P2TECH_HOURLY_SUPERVISION !== 'true' || !env.DB) return Response.json({ status: 'disabled' }, { status: 503 });
+      try {
+        return Response.json(await supervisionCoverage(env.DB), { headers: { 'Cache-Control': 'no-store' } });
+      } catch {
+        return Response.json({ status: 'unavailable' }, { status: 503 });
+      }
     }
     const cnt = env.DB ? await env.DB.prepare('SELECT COUNT(*) AS cnt FROM cron_executions').first().catch(() => ({ cnt: 0 })) : { cnt: 0 };
     return new Response(

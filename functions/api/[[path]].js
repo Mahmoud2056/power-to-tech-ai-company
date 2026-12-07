@@ -1,9 +1,20 @@
+import { createReferralCode, recordReferralConversion, recordResearchSource } from '../_referral-provenance.js';
+import { fetchGemini, geminiMeterEnabled, readGeminiUsage } from '../_gemini-meter.js';
+import { applicableFounderPolicies, recordFounderPolicy } from '../_founder-policies.js';
+import { taskWithEvidence } from '../_task-evidence.js';
+import { advanceCommercialCase, openCommercialCase, readCommercialCase } from '../_commercial-cases.js';
+import { businessSuiteEvidence, cairoDate, collectMetaInsights, readMetaEvidence, saveMetaEvidence, validateMetaReport } from '../_meta-insights.js';
 import { isTelegramTransportCheck, runTelegramTransportCheck } from '../_telegram-transport-check.js';
 // Power To Tech 5.0 — Durable Cloudflare D1 + Pages Functions Edge API (0 EGP Free Tier, 24/7 Cloud Independent)
 // Features: 31 AI Employees (incl. EMP-031 Assem), D1 persistence, DST-aware Africa/Cairo 13:00 Standup,
 // Interactive Voice Meetings & Meeting-to-Task automation, Organic Audience Growth Engine, Free Value Tools,
 // Official Meta Graph API v22.0, WhatsApp Business Cloud API, Founder Telegram Control Center, Gemini Live/TTS Voice Abstraction.
 import { VIDEO_RUNNER_REPO, VIDEO_RUNNER_SCHEDULE_UTC, requestVideoRender } from '../_video-runner.js';
+import { readFinancialReceipts, reconcileStatement, recordVerifiedReceipt, validateReceipt, validStatementReview } from '../_financial-receipts.js';
+import {
+  allowsCustomerOrigin, customerSessionCookie, customerSessionDigest, hashCustomerPassword,
+  issueCustomerSession, reserveCustomerAuthBudget, validCustomerPassword, verifyCustomerPassword,
+} from '../_customer-auth.js';
 import { SEED_DATA } from '../_data.js';
 import { pilotTurn } from '../_meeting-turn-pilot.js';
 import { internalColleagueStyle, isColleagueConversation, gateInternalColleagueIdentity, isOwnPagePublicationQuestion, ownPagePublicationStatus } from '../_internal-colleague-voice.js';
@@ -20,7 +31,6 @@ import {
 import {
   runP2TechPageGrowthCycle,
   verifyP2TechPageIdentity,
-  sendP2TechMessengerReply,
 } from '../_p2tech-channels.js';
 
 let FALLBACK_STATE = null;
@@ -436,37 +446,32 @@ async function getAllDemos(env) {
 async function getAudienceDashboard(env) {
   const seedAg = SEED_DATA.audience_growth || {};
   const db = env && env.DB;
-  let snaps = seedAg.snapshots || [];
+  let snaps = [];
   let exps = seedAg.experiments || [];
   let queue = seedAg.manual_action_queue || [];
   let freeUses = 0;
-  let freeLeads = 0;
 
   let p2techMetrics = [];
   if (db) {
     await ensureD1(db);
     snaps = (await db.prepare('SELECT * FROM audience_snapshots WHERE page_id = ? ORDER BY created_at DESC LIMIT 30').bind(NEW_P2TECH_PAGE_ID).all().catch(() => ({ results: [] }))).results || [];
-    p2techMetrics = (await db.prepare('SELECT * FROM p2tech_page_metrics WHERE page_id = ? ORDER BY captured_at DESC LIMIT 30').bind(NEW_P2TECH_PAGE_ID).all().catch(() => ({ results: [] }))).results || [];
+    p2techMetrics = (await db.prepare("SELECT * FROM p2tech_page_metrics WHERE page_id = ? AND data_source IN ('p2tech_verified_graph_v27','telegram_verified_p2tech_sync','cloudflare_cron_verified_p2tech_v27','cron_verified_p2tech_graph_v27') ORDER BY captured_at DESC LIMIT 30").bind(NEW_P2TECH_PAGE_ID).all().catch(() => ({ results: [] }))).results || [];
     exps = ((await db.prepare('SELECT * FROM growth_experiments ORDER BY created_at DESC').all()).results || []).map((r) => ({
       ...r, collaborators: JSON.parse(r.collaborators_json || '[]'),
     }));
     queue = (await db.prepare('SELECT * FROM growth_manual_queue ORDER BY created_at DESC').all()).results || queue;
     const f1 = await db.prepare('SELECT COUNT(*) AS cnt FROM free_tools_usage').first();
-    const f2 = await db.prepare('SELECT COUNT(*) AS cnt FROM free_tools_usage WHERE opted_in = 1').first();
     freeUses = Number(f1?.cnt || 0);
-    freeLeads = Number(f2?.cnt || 0);
   }
 
-  const latestMetric = p2techMetrics[0] || null;
-  const firstMetric = p2techMetrics[p2techMetrics.length - 1] || latestMetric;
-  const latest = latestMetric
-    ? { followers_count: Number(latestMetric.followers_count || 0), net_new_followers: Number(latestMetric.followers_count || 0) - Number(firstMetric?.followers_count || 0), unfollows: 0, organic_reach: 0, non_follower_reach: 0, engagement_rate_pct: 0, video_completion_rate_pct: 0, shares_count: 0, profile_visits: 0, website_visits: 0, qualified_leads_attributed: 0, paying_customers_attributed: 0, snapshot_date: String(latestMetric.captured_at || '').slice(0, 10), data_source: latestMetric.data_source || 'p2tech_graph_v27_live' }
-    : (snaps[0] || { followers_count: 2, net_new_followers: 0, unfollows: 0, organic_reach: 0, non_follower_reach: 0, engagement_rate_pct: 0, video_completion_rate_pct: 0, shares_count: 0, profile_visits: 0, website_visits: 0, qualified_leads_attributed: 0, paying_customers_attributed: 0, snapshot_date: todayCairo(), data_source: 'p2tech_initial_baseline' });
-  const baseline = firstMetric
-    ? { followers_count: Number(firstMetric.followers_count || 0), snapshot_date: String(firstMetric.captured_at || '').slice(0, 10) }
-    : (snaps[snaps.length - 1] || latest);
-  const followersNow = Number(latest.followers_count || 0);
-  const netSince = followersNow - Number(baseline.followers_count || 0);
+  const providerSnapshots = p2techMetrics.filter(row => Number.isSafeInteger(row.followers_count) && row.followers_count >= 0);
+  const currentMetric = providerSnapshots[0];
+  const olderMetric = providerSnapshots.findLast(row => row.captured_at < currentMetric.captured_at);
+  const snapshot = row => row ? { followers_count:row.followers_count, captured_at:row.captured_at, data_source:row.data_source } : null;
+  const latest = snapshot(currentMetric);
+  const baseline = snapshot(olderMetric);
+  const followersNow = latest?.followers_count ?? null;
+  const netSince = baseline ? followersNow - baseline.followers_count : null;
 
   return {
     owner: { employee_id: 'EMP-031', name_ar: 'عاصم', name_en: 'Assem', role: 'Organic Audience Growth Specialist', manager_id: 'EMP-003' },
@@ -476,23 +481,23 @@ async function getAudienceDashboard(env) {
     current: latest,
     kpis: {
       current_followers: followersNow,
-      baseline_followers: Number(baseline.followers_count || 0),
+      baseline_followers: baseline?.followers_count ?? null,
       net_new_followers: netSince,
       month_one_target_min: 100,
       month_one_target_max: 300,
-      unfollows: Number(latest.unfollows || 0),
-      organic_reach: Number(latest.organic_reach || 0),
-      non_follower_reach: Number(latest.non_follower_reach || 0),
-      engagement_rate_pct: Number(latest.engagement_rate_pct || 0),
-      video_completion_rate_pct: Number(latest.video_completion_rate_pct || 0),
-      shares_count: Number(latest.shares_count || 0),
-      profile_visits: Number(latest.profile_visits || 0),
-      website_visits: Number(latest.website_visits || 0),
-      qualified_leads_attributed: Number(latest.qualified_leads_attributed || 0) + freeLeads,
-      paying_customers_attributed: Number(latest.paying_customers_attributed || 0),
+      unfollows: null,
+      organic_reach: null,
+      non_follower_reach: null,
+      engagement_rate_pct: null,
+      video_completion_rate_pct: null,
+      shares_count: null,
+      profile_visits: null,
+      website_visits: null,
+      qualified_leads_attributed: null,
+      paying_customers_attributed: null,
       free_tools_uses: freeUses,
     },
-    generated_strategy_ar: `صفحة P2Tech الرسمية (${NEW_P2TECH_PAGE_ID}) حالياً عند ${followersNow} متابع حقيقي (نمو صافي +${netSince}). خطة عاصم وليلى ونور وفارس وجنى تعمل أوتوماتيك 24/7: 2 ريلز سينمائية يومياً (09:00 صباحاً و18:00 مساءً) + بوستات نمو عضوي + ردود Messenger فورية بتكلفة إعلانات 0 جنيه.`,
+    generated_strategy_ar: 'حضّر محتوى عضوي مرتبط بديمو الملابس، وراجع مسودة واحدة في اليوم ورندر لحد ثلاثة فيديوهات في الأسبوع. الموافقة مطلوبة قبل إرسال أو نشر المحتوى. ميزانية الإعلانات صفر.',
     strategies: seedAg.strategies || [],
     content_series: seedAg.content_series || [],
     experiments: exps,
@@ -526,19 +531,16 @@ async function callGeminiSmart(env, systemPrompt, userPrompt, opts = {}) {
         generationConfig.thinkingConfig = { thinkingLevel: 'low' };
       }
       if (opts.jsonMode) generationConfig.responseMimeType = 'application/json';
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-          signal: AbortSignal.timeout(12000),
-          body: JSON.stringify({
-            ...(systemPrompt ? { system_instruction: { parts: [{ text: systemPrompt }] } } : {}),
-            contents,
-            generationConfig,
-          }),
-        }
-      );
+      const resp = await fetchGemini(env, model, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          ...(systemPrompt ? { system_instruction: { parts: [{ text: systemPrompt }] } } : {}),
+          contents,
+          generationConfig,
+        }),
+      }, { workflow:'pages_generation', ...opts.meter, retry:(opts.meter?.retry || 0) + attempts.length });
       if (resp.ok) {
         const j = await resp.json();
         const tokens = j?.usageMetadata?.totalTokenCount;
@@ -613,8 +615,8 @@ async function buildCompanyLiveSnapshot(env) {
     active_contingency: contingencies.map((c) => `[${c.id} • ${c.owner_employee_id}] ${String(c.alternative_ar || '').slice(0, 180)}`).join(' ; '),
     cron_runs: cronRuns,
     tasks_done: tasksDone,
-    verified_cash_egp: 0.0,
-    paying_customers: 0,
+    verified_cash_egp: null,
+    paying_customers: null,
     month_1_targets: '6 paying customers, ~18,494 EGP revenue, >=10,000 EGP surplus, 0 EGP ads, +100..300 organic followers',
     packages_official: 'POWER START 999 ج.م/شهر | POWER GROWTH 1,999 ج.م/شهر + 750 تأسيس | POWER SALES 2,999 ج.م/شهر + 750 تأسيس | POWER AUTOPILOT 4,499 ج.م/شهر + 750 تأسيس (+ باقات إكسبرس من 750 ج.م)',
     website_and_free_tools: 'https://power-to-tech-ai-company.pages.dev/ (مركز الأدوات المجانية /free-tools/ + صفحة الأسعار /pricing/ + الديموهات /demos/ + التواصل /contact/ + الخصوصية /privacy/)',
@@ -637,8 +639,8 @@ ${P2TECH_B2B_IDENTITY_LOCK}
 
 ${roleContract ? `عقد دورك الإلزامي (${emp.id}):\n${roleContract}\n` : ''}
 بيانات شركة P2Tech الحية الموثّقة الآن من قاعدة البيانات (${snapshot.cairo_now}):
-- الكاش المحصّل المؤكد: ${snapshot.verified_cash_egp} ج.م | العملاء الدافعون: ${snapshot.paying_customers}/6 | أهداف الشهر 1: ${snapshot.month_1_targets}
-- مؤشرات الحساب التاريخي إن وُجدت: ${snapshot.followers} متابع (صافي ${snapshot.net_new_followers}). مؤشرات صفحة P2Tech الجديدة تتطلب إثباتًا منفصلًا من الحساب الجديد. أحدث سجلات المحتوى: ${snapshot.recent_social_pubs.join(' ; ') || 'لا توجد منشورات موثقة في السجل'}
+- الكاش المحصّل المؤكد: غير متاح | عدد العملاء الدافعين غير متاح، والهدف ٦ | أهداف الشهر 1: ${snapshot.month_1_targets}
+- صفحة P2Tech الجديدة، آخر قياس متاح للمتابعين: ${snapshot.followers ?? 'غير متاح'}، والتغيير بين قراءتين: ${snapshot.net_new_followers ?? 'غير متاح'}. أحدث سجلات المحتوى: ${snapshot.recent_social_pubs.join(' ; ') || 'لا توجد منشورات موثقة في السجل'}
 - فرص OpenStreetMap الحقيقية المؤكدة: ${snapshot.verified_osm_opportunities.join(' ; ') || 'استخدم أداة البحث لفتح فرص جديدة'}
 - أبرز العملاء في CRM (${snapshot.leads_count}): ${snapshot.top_leads.join(' ; ')}
 - الديموهات الجاهزة (${snapshot.demos_count}): ${snapshot.top_demos.join(' ; ')}
@@ -922,10 +924,11 @@ async function buildPreNoonPlanEdge(env, sendTg = true) {
     latestAlt = { id: invented.id, alternative_ar: invented.alternative_ar, created_at: invented.created_at };
   }
 
+  const finance = await buildFinanceSummary({}, db);
   const gExec = await callGeminiSmart(
     env,
     'أنت عمر (EMP-001 CEO) بالتعاون مع زياد (EMP-002 CTO) تكتب خطة عمل ما قبل 12 ظهراً للمؤسس محمود في مصر. التزم بالأرقام الحقيقية فقط بدون أي تجميل.',
-    `تاريخ اليوم: ${todayStr} (${now} القاهرة)\nبيانات الشركة الحية:\n- متابعو Power2Tech: ${snapshot.followers} (صافي +${snapshot.net_new_followers})\n- عملاء CRM: ${snapshot.leads_count} | الديموهات: ${snapshot.demos_count} | فرص OSM: ${snapshot.verified_osm_opportunities.length}\n- دورات Cron: ${snapshot.cron_runs} | الكاش المحصل: 0.00 ج.م (الهدف 6 عملاء)\n- البديل التقني النشط (${latestAlt.id}): ${String(latestAlt.alternative_ar || '').slice(0, 320)}\n\nاكتب 6 إلى 8 سطور مركزة بالعامية المصرية الذكية توضح:\n1) أولوية اليوم التجارية قبل اجتماع الساعة 1:00.\n2) كيف نوزع الجهد رغم العوائق عبر البديل التقني الشرعي 0-جنيه.\n3) هدف نهاية اليوم المطلوب قياسه الساعة 5 مساءً.`,
+    `تاريخ اليوم: ${todayStr} (${now} القاهرة)\nبيانات الشركة الحية:\n- متابعو P2Tech في آخر قياس: ${snapshot.followers ?? 'غير متاح'} (صافي ${snapshot.net_new_followers ?? 'غير متاح'})\n- عملاء CRM: ${snapshot.leads_count} | الديموهات: ${snapshot.demos_count} | فرص OSM: ${snapshot.verified_osm_opportunities.length}\n- دورات Cron: ${snapshot.cron_runs} | الكاش المحصل: ${finance.actual.collected_cash_egp ?? 'غير متاح'} ج.م (الهدف 6 عملاء)\n- البديل التقني النشط (${latestAlt.id}): ${String(latestAlt.alternative_ar || '').slice(0, 320)}\n\nاكتب 6 إلى 8 سطور مركزة بالعامية المصرية الذكية توضح:\n1) أولوية اليوم التجارية قبل اجتماع الساعة 1:00.\n2) كيف نوزع الجهد رغم العوائق عبر البديل التقني الشرعي 0-جنيه.\n3) هدف نهاية اليوم المطلوب قياسه الساعة 5 مساءً.`,
     { maxTokens: 900, temperature: 0.4 }
   );
 
@@ -1024,14 +1027,14 @@ async function buildFivePmReportEdge(env, sendTg = true) {
 - دورات Cron المستقلة اليوم: ${cronToday} | أخطاء تم معالجتها تلقائياً بالبديل التقني: ${recoveredErrors}
 - فرص OSM جديدة اليوم: ${oppsToday} | عملاء CRM اليوم: ${leadsToday} | ديموهات اليوم: ${demosToday} | منشورات فيسبوك اليوم: ${pubsToday}
 - متابعو Power2Tech الحاليون: ${ag.kpis.current_followers} (صافي +${ag.kpis.net_new_followers})
-- الكاش المحصل اليوم: 0.00 ج.م | البديل التقني النشط: ${latestAlt?.id || 'متاح عبر الموقع وفيسبوك'}
+- الكاش المحصل اليوم: غير متاح | البديل التقني النشط: ${latestAlt?.id || 'متاح عبر الموقع وفيسبوك'}
 
 اكتب خلاصة صادقة ومركزة بالعامية المصرية (4 إلى 6 سطور): ماذا تم فعلاً، أين توجد فجوة/عائق، وكيف يغطي البديل التقني قبل نهاية اليوم.`,
     { maxTokens: 700, temperature: 0.35 }
   );
 
   const auditSummary = gRep?.text ||
-    `حتى الساعة 5:00 مساءً نُفذت ${todayTasks.length} مهمة عبر ${Object.keys(byEmp).length} موظف و${cronToday} دورة Cron مستقلة بتكلفة 0 ج.م، وتم اكتشاف ${oppsToday} فرصة OSM. الكاش المحصل ما زال 0.00 ج.م ويتطلب متابعة إغلاق ديموهات CRM وتفعيل البديل التقني عبر الموقع وفيسبوك.`;
+    `حتى الساعة 5:00 مساءً نُفذت ${todayTasks.length} مهمة عبر ${Object.keys(byEmp).length} موظف و${cronToday} دورة Cron مستقلة بتكلفة 0 ج.م، وتم اكتشاف ${oppsToday} فرصة OSM. الكاش المحصل غير متاح من مصدر تسوية ويتطلب متابعة إغلاق ديموهات CRM وتفعيل البديل التقني عبر الموقع وفيسبوك.`;
 
   const reportText =
 `🌆 تقرير الإنجاز الفعلي الساعة 5:00 مساءً — Power To Tech (${todayStr})
@@ -1042,7 +1045,7 @@ async function buildFivePmReportEdge(env, sendTg = true) {
 • دورات Cron اليوم: ${cronToday} | تعافي ذاتي بالبديل: ${recoveredErrors}
 • فرص OSM اليوم: ${oppsToday} | عملاء جدد اليوم: ${leadsToday} | ديموهات اليوم: ${demosToday}
 • منشورات اليوم: ${pubsToday} | متابعو Power2Tech: ${ag.kpis.current_followers} (+${ag.kpis.net_new_followers})
-• 💰 الكاش المؤكد: 0.00 ج.م (العملاء الدافعون: 0/6)
+• 💰 الكاش المؤكد وعدد العملاء الدافعين: غير متاحين من مصدر تسوية
 
 🔎 الخلاصة التنفيذية:
 ${auditSummary}
@@ -1158,6 +1161,8 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   const emp = employees.find((e) => e.id === empId) || employees[0];
   const db = env?.DB;
   const now = nowCairo();
+  const taskId = uid('TSK');
+  const meter = { workflow:'employee_task',employeeId:emp.id,taskId };
   const dependencyIds = Array.isArray(deps) ? [...new Set(deps.map(String))] : [];
   const unmet = [];
   const completedPredecessors = [];
@@ -1180,6 +1185,18 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
     completedPredecessors.push(previous);
   }
 
+  const policyWorkflow = requester === 'FOUNDER_TELEGRAM' ? 'telegram' : 'internal_task';
+  let policyStoreUnavailable = false;
+  const policies = await applicableFounderPolicies(db,emp.id,policyWorkflow).catch(() => {
+    policyStoreUnavailable = true;
+    return [];
+  });
+  const policyPrompt = policies.map(policy => `[${policy.correction_id} v${policy.version}] ${policy.approved_rule}`).join('\n');
+  const applyPrivacy = policies.some(policy => policy.rule_key === 'privacy');
+  const makePrompt = (snapshot, mode) => {
+    const scoped = applyPrivacy ? { ...snapshot, top_leads:[], top_demos:[], verified_osm_opportunities:[] } : snapshot;
+    return buildEmployeePersonaPrompt(emp,scoped,mode) + (policyPrompt ? '\n\nقواعد تشغيل المؤسس المعتمدة:\n' + policyPrompt : '');
+  };
   const verifiedMath = computeDeterministicMathAudit(objective, emp.id);
   const handoffPrompt = formatHandoffContext(completedPredecessors);
   let llmRes = null;
@@ -1188,11 +1205,11 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   let attempts = [];
   if (!unmet.length && env?.GEMINI_API_KEY) {
     const snapshot = opts.snapshot || await buildCompanyLiveSnapshot(env);
-    const sysPrompt = buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || (requester === 'FOUNDER_TELEGRAM' ? 'telegram_direct' : 'executive_task'));
+    const sysPrompt = makePrompt(snapshot, opts.modeHint || (requester === 'FOUNDER_TELEGRAM' ? 'telegram_direct' : 'executive_task'));
     const userSegments = [
-      handoffPrompt,
+      applyPrivacy ? '' : handoffPrompt,
       verifiedMath?.prompt_block_ar || '',
-      opts.extraContext || '',
+      applyPrivacy ? '' : opts.extraContext || '',
       `أمر/مهمة المؤسس الآن: ${objective}`,
     ].filter(Boolean);
     const fullUserPrompt = userSegments.join('\n\n');
@@ -1200,7 +1217,7 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
       env,
       sysPrompt,
       fullUserPrompt,
-      { history: opts.history || [], maxTokens: opts.maxTokens ?? 1600, temperature: opts.temperature ?? 0.35 }
+      { history: applyPrivacy ? [] : opts.history || [], meter, maxTokens: opts.maxTokens ?? 1600, temperature: opts.temperature ?? 0.35 }
     );
     if (Array.isArray(llmRes?.attempts)) attempts = [...llmRes.attempts];
     if (Number.isSafeInteger(llmRes?.usageTokens)) {
@@ -1219,15 +1236,15 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   // Automatic 1-shot self-healing retry ONLY if a concrete governance/math violation was caught
   if (hasCandidate && !gated.governance.qa_gate_passed && opts.allowSelfHeal !== false && env?.GEMINI_API_KEY) {
     const snapshot = opts.snapshot || await buildCompanyLiveSnapshot(env);
-    const sysPrompt = buildEmployeePersonaPrompt(emp, snapshot, opts.modeHint || 'executive_task');
+    const sysPrompt = makePrompt(snapshot, opts.modeHint || 'executive_task');
     const identityRepair = gated.governance.qa_violations.includes('unverified_human_identity_or_personal_history')
       ? ' وضّح إنك مساعد ذكي، من غير ادعاء حياة أو خبرة شخصية بشرية.' : '';
-    const repairPrompt = `${handoffPrompt ? handoffPrompt + '\n\n' : ''}${verifiedMath?.prompt_block_ar ? verifiedMath.prompt_block_ar + '\n\n' : ''}أمر/مهمة المؤسس: ${objective}\n\n[تنبيه حارس الحوكمة والتحقق]: الرد السابق خالف القواعد التالية: ${gated.governance.qa_violations.join(', ')}.\nأعد كتابة الرد بالكامل بالعامية المصرية الاحترافية مع تصحيح كل مخالفة حرفياً: التزم بالأرقام الحتمية إن وجدت، ولا تدّعِ الموافقة أو النشر أو الإرسال أو إنشاء ديمو بدون إيصال فعلي، واذكر حالة المسودة والخطوة التالية بوضوح.${identityRepair}`;
+    const repairPrompt = `${!applyPrivacy && handoffPrompt ? handoffPrompt + '\n\n' : ''}${verifiedMath?.prompt_block_ar ? verifiedMath.prompt_block_ar + '\n\n' : ''}أمر/مهمة المؤسس: ${objective}\n\n[تنبيه حارس الحوكمة والتحقق]: الرد السابق خالف القواعد التالية: ${gated.governance.qa_violations.join(', ')}.\nأعد كتابة الرد بالكامل بالعامية المصرية الاحترافية مع تصحيح كل مخالفة حرفياً: التزم بالأرقام الحتمية إن وجدت، ولا تدّعِ الموافقة أو النشر أو الإرسال أو إنشاء ديمو بدون إيصال فعلي، واذكر حالة المسودة والخطوة التالية بوضوح.${identityRepair}`;
     const retryRes = await callGeminiSmart(
       env,
       sysPrompt,
       repairPrompt,
-      { maxTokens: opts.maxTokens ?? 1600, temperature: 0.2 }
+      { maxTokens: opts.maxTokens ?? 1600, temperature: 0.2, meter:{...meter,retry:attempts.length} }
     );
     if (Array.isArray(retryRes?.attempts)) attempts = [...attempts, ...retryRes.attempts];
     if (Number.isSafeInteger(retryRes?.usageTokens)) {
@@ -1241,18 +1258,19 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   }
 
   const identityRejected = gated.governance.qa_violations.includes('unverified_human_identity_or_personal_history');
-  const hasAnalysis = hasCandidate && !identityRejected;
+  const qaRejected = hasCandidate && !gated.governance.qa_gate_passed;
+  const hasAnalysis = hasCandidate && !qaRejected;
   const usedModel = llmRes?.model || null;
   const status = hasAnalysis ? 'completed' : 'blocked';
   const mode = unmet.length ? 'blocked_dependency'
     : hasAnalysis ? `live_${usedModel.replace(/[^a-z0-9]/gi, '_')}`
     : identityRejected ? 'internal_identity_unverified'
+    : qaRejected ? 'qa_rejected'
     : !env?.GEMINI_API_KEY ? 'missing_gemini_key'
     : llmRes?.partial ? 'incomplete_provider_response' : 'gemini_provider_unavailable';
-  const summaryAr = (hasAnalysis || identityRejected) ? gated.text
+  const summaryAr = (hasAnalysis || qaRejected) ? gated.text
     : unmet.length ? 'المهمة مستنية مهمة سابقة ما اكتملتش.'
     : 'المحاولة اتسجلت، لكن مزود الذكاء الاصطناعي ما رجعش بتحليل مكتمل.';
-  const taskId = uid('TSK');
   const usageTokens = usageReported ? totalTokens : (llmRes?.usageTokens ?? null);
   const outputObj = {
     employee: `${emp.name_ar} (${emp.role})`,
@@ -1264,6 +1282,11 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
     unmet_dependency_task_ids: unmet,
     handoff_from_task_ids: completedPredecessors.map((p) => p.id),
     model_attempts: attempts,
+    founder_policy_store: !db || policyStoreUnavailable ? 'unavailable' : 'available',
+    founder_policies: policies.map(({ correction_id,rule_key,version }) => ({
+      correction_id, rule_key, version,
+      effect: !attempts.length ? 'retrieved_no_provider_attempt' : rule_key === 'privacy' ? 'reduced_prompt_context' : 'included_in_prompt',
+    })),
     ...gated.governance,
   };
   const place = db ? 'Cloudflare D1' : 'non-durable memory';
@@ -1304,17 +1327,21 @@ async function createAndRunTask(env, empId, objective, requester = 'FOUNDER', de
   return taskObj;
 }
 
-function buildFinanceSummary(controls) {
+async function buildFinanceSummary(controls, db) {
+  const now = nowCairo();
+  const ledger = await readFinancialReceipts(db, now.slice(0, 7));
+  const actual = ledger.status === 'FOUNDER_RECONCILED' ? ledger.recorded_totals : null;
   return {
     currency: 'EGP',
-    as_of: nowCairo(),
+    as_of: now,
+    ledger_status: ledger.status,
+    recorded_totals: ledger.recorded_totals,
     actual: {
-      collected_cash_egp: 0.0, recognized_revenue_egp: 0.0, unearned_deferred_revenue_egp: 0.0,
-      mrr_egp: 0.0, unpaid_invoices_egp: 0.0, paying_customers_verified: 0,
-      direct_delivery_costs_egp: 0.0, onboarding_costs_egp: 0.0, infra_costs_egp: 0.0,
-      ai_usage_costs_egp: 0.0, ad_spend_egp: 0.0, referral_commissions_egp: 0.0,
-      refunds_egp: 0.0, tax_provisions_egp: 0.0, founder_labor_egp: 0.0,
-      total_cash_outflow_egp: 0.0, operating_cash_surplus_egp: 0.0, accounting_profit_egp: 0.0, target_progress_pct: 0.0,
+      status: actual ? 'FOUNDER_RECONCILED' : 'UNAVAILABLE',
+      collected_cash_egp: actual?.collected_cash_egp ?? null, recognized_revenue_egp: null,
+      mrr_egp: null, unpaid_invoices_egp: null, paying_customers_verified: actual?.paid_cases ?? null,
+      total_cash_outflow_egp: actual ? Math.round((actual.refunds_egp + actual.direct_delivery_costs_egp + actual.operating_expense_egp) * 100) / 100 : null,
+      operating_cash_surplus_egp: actual?.operating_cash_surplus_egp ?? null,
     },
     provisional_month1_target: {
       label: 'Provisional Month-1 Target Model (NOT actual realized revenue)',
@@ -1425,19 +1452,13 @@ async function sha256Hex(input) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function makeCustomerToken() {
-  const bytes = new Uint8Array(24);
-  crypto.getRandomValues(bytes);
-  return 'PTTC-' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-}
-
 function buildDefaultCustomerState(account) {
   const now = nowCairo();
   const biz = account.business_name || 'مشروعك';
   const ind = account.industry || 'retail';
   const pkg = (SEED_DATA.packages || []).find((p) => p.id === account.plan_id) || (SEED_DATA.packages || []).find((p) => p.id === 'pkg_power_growth') || { id: 'pkg_power_growth', name_en: 'POWER GROWTH', name_ar: 'باقة النمو الذكي', monthly_price_egp: 1999, setup_fee_egp: 750, ai_replies_limit: 500 };
   const demoTag = account.is_demo ? 'DEMO' : 'SAMPLE_TEMPLATE';
-  return {
+  const state = {
     profile: {
       business_name: biz,
       industry: ind,
@@ -1512,37 +1533,49 @@ function buildDefaultCustomerState(account) {
     },
     support_tickets: [],
   };
+  if (!account.is_demo) {
+    state.content = [];
+    state.inbox = [];
+    state.leads = [];
+    state.profile.catalog_items = [];
+    state.profile.faqs = [];
+    state.channels[0] = { ...state.channels[0], status: 'ready_to_connect', last_sync: null,
+      note_ar: 'يتفعّل بعد إعداد الكتالوج والتحقق من الربط.', note_en: 'Available after catalog setup and verification.' };
+  }
+  return state;
 }
 
-async function getCustomerWorkspaceByToken(env, request) {
-  const db = env && env.DB;
-  const tok = request.headers.get('x-customer-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!tok || !tok.startsWith('PTTC-')) return null;
-  if (db) {
-    const acc = await db.prepare('SELECT id, email, full_name, business_name, industry, phone, plan_id, is_demo, created_at FROM customer_accounts WHERE session_token = ?').bind(tok).first().catch(() => null);
-    if (!acc) return null;
-    const stRow = await db.prepare('SELECT * FROM customer_workspace_state WHERE account_id = ?').bind(acc.id).first().catch(() => null);
-    let state = null;
-    if (stRow) {
-      state = {
-        profile: JSON.parse(stRow.profile_json),
-        channels: JSON.parse(stRow.channels_json),
-        content: JSON.parse(stRow.content_json),
-        inbox: JSON.parse(stRow.inbox_json),
-        leads: JSON.parse(stRow.leads_json),
-        billing: JSON.parse(stRow.billing_json),
-        support_tickets: JSON.parse(stRow.support_tickets_json),
-        updated_at: stRow.updated_at,
-      };
-    } else {
-      state = buildDefaultCustomerState(acc);
-    }
-    return { account: acc, state, token: tok };
+function customerResponse(data, status = 200, cookie) {
+  const headers = { 'Cache-Control': 'no-store' };
+  if (cookie) headers['Set-Cookie'] = cookie;
+  return Response.json(data, { status, headers });
+}
+
+function publicCustomerAccount(row) {
+  const { id, email, full_name, business_name, industry, phone, plan_id, is_demo, created_at } = row;
+  return { id, email, full_name, business_name, industry, phone, plan_id, is_demo: Boolean(is_demo), created_at };
+}
+
+async function readCustomerState(db, account) {
+  const row = await db.prepare('SELECT * FROM customer_workspace_state WHERE account_id = ?').bind(account.id).first();
+  if (!row) return buildDefaultCustomerState(account);
+  const state = {};
+  for (const field of ['profile', 'channels', 'content', 'inbox', 'leads', 'billing', 'support_tickets']) {
+    state[field] = JSON.parse(row[field + '_json']);
   }
-  const fb = getFallback();
-  fb.customers = fb.customers || {};
-  const entry = Object.values(fb.customers).find((c) => c.token === tok);
-  return entry || null;
+  return { ...state, updated_at: row.updated_at };
+}
+
+async function readAuthenticatedCustomerWorkspace(db, request) {
+  const digest = await customerSessionDigest(request);
+  if (!digest) return null;
+  const row = await db.prepare(`SELECT a.id, a.email, a.full_name, a.business_name, a.industry, a.phone,
+    a.plan_id, a.is_demo, a.created_at FROM customer_sessions s
+    JOIN customer_accounts a ON a.id = s.account_id WHERE s.token_digest = ? AND s.expires_at > ?`)
+    .bind(digest, Date.now()).first();
+  if (!row) return null;
+  const account = publicCustomerAccount(row);
+  return { account, state: await readCustomerState(db, account), digest };
 }
 
 async function saveCustomerWorkspaceState(env, accountId, state) {
@@ -1613,149 +1646,145 @@ export async function onRequest(context) {
     if (method!=='POST') return jsonRes({detail:'الطريقة مش مدعومة.'},405);
     if (!db) return jsonRes({detail:'قاعدة البيانات مش متاحة.'},503);
   }
-  if (db) await ensureD1(db);
-
-  // Founder Auth Protection (Section 23 & 29):
-  // When env.FOUNDER_AUTH_TOKEN is configured in Cloudflare Secrets, protect ALL non-public GET & mutation endpoints!
+  // A missing founder secret must not open the operations API.
   const PUBLIC_PREFIXES = ['auth/', 'analyzer', 'packages', 'webhooks/', 'tools/', 'customer/'];
   const isPublicReelAudio = method === 'GET' && /^reels\/[^/]+\/audio$/.test(path);
   const isPublicPath = isPublicReelAudio || PUBLIC_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
   const suppliedToken = request.headers.get('x-founder-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const authRequired = Boolean(env && env.FOUNDER_AUTH_TOKEN);
-  const authValid = !authRequired || timingSafeEqualStr(suppliedToken, env.FOUNDER_AUTH_TOKEN);
+  const authValid = authRequired && timingSafeEqualStr(suppliedToken, env.FOUNDER_AUTH_TOKEN);
 
   if (path === 'auth/status' && method === 'GET') {
-    return jsonRes({ auth_required: authRequired, authenticated: authValid, mode: authRequired ? 'founder_token_rotated_locked' : 'open_until_secret_configured' });
+    return jsonRes({ auth_required: true, authenticated: authValid, mode: authRequired ? 'founder_token_rotated_locked' : 'founder_secret_missing_locked' });
   }
   if (path === 'auth/verify' && method === 'POST') {
     const b = await request.json().catch(() => ({}));
     const tok = String(b.token || suppliedToken || '');
-    const ok = !authRequired || timingSafeEqualStr(tok, env.FOUNDER_AUTH_TOKEN);
+    const ok = authRequired && timingSafeEqualStr(tok, env.FOUNDER_AUTH_TOKEN);
     if (!ok) return jsonRes({ authenticated: false, detail: 'رمز المؤسس غير صحيح.' }, 401);
     return jsonRes({ authenticated: true, auth_required: authRequired });
   }
-  if (authRequired && !isPublicPath && !authValid) {
+  if (!isPublicPath && !authValid) {
     return jsonRes({ detail: 'UNAUTHORIZED: Valid Founder token required (X-Founder-Token / Bearer).' }, 401);
   }
+
+  if (db) await ensureD1(db);
 
   try {
     // ------------------------------------------------------------------
     // 0. ISOLATED CUSTOMER WORKSPACE API (/api/customer/* — ZERO FOUNDER DATA)
     // ------------------------------------------------------------------
     if (path.startsWith('customer/')) {
+      if (!db) return customerResponse({ detail: 'قاعدة بيانات العملاء غير متاحة.' }, 503);
+      if (!allowsCustomerOrigin(request)) return customerResponse({ detail: 'طلب من موقع غير مسموح.' }, 403);
       const now = nowCairo();
       if (path === 'customer/register' && method === 'POST') {
         const b = await request.json().catch(() => ({}));
         const email = String(b.email || '').trim().toLowerCase();
-        const password = String(b.password || '');
-        const fullName = String(b.full_name || '').trim();
-        const businessName = String(b.business_name || '').trim();
-        const industry = String(b.industry || 'retail').trim();
-        const phone = String(b.phone || '').trim();
+        const password = b.password;
+        const fullName = String(b.full_name || '').trim().slice(0, 120);
+        const businessName = String(b.business_name || '').trim().slice(0, 160);
+        const industry = String(b.industry || 'retail').trim().slice(0, 80);
+        const phone = String(b.phone || '').trim().slice(0, 32);
         const planId = String(b.plan_id || 'pkg_power_growth').trim();
-        if (!email || !email.includes('@') || password.length < 6 || !businessName) {
-          return jsonRes({ detail: 'يرجى إدخال بريد إلكتروني صحيح واسم المشروع وكلمة مرور (6 أحرف على الأقل).' }, 400);
+        if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+            email === 'demo@business.eg' || email.endsWith('@example.invalid') ||
+            !validCustomerPassword(password) || !businessName ||
+            !SEED_DATA.packages.some(plan => plan.id === planId)) {
+          return customerResponse({ detail: 'أدخل بريد صحيح واسم مشروع وباقة معروفة وكلمة مرور من ١٢ حرف على الأقل.' }, 400);
         }
-        const passHash = await sha256Hex(`ptt-v7:${email}:${password}`);
-        const accId = uid('CUST');
-        const tok = makeCustomerToken();
-        const account = { id: accId, email, full_name: fullName || businessName, business_name: businessName, industry, phone, plan_id: planId, is_demo: 0, created_at: now };
-        const state = buildDefaultCustomerState(account);
-        if (db) {
-          const exists = await db.prepare('SELECT id FROM customer_accounts WHERE email = ?').bind(email).first().catch(() => null);
-          if (exists) return jsonRes({ detail: 'هذا البريد الإلكتروني مسجل بالفعل — يمكنك تسجيل الدخول مباشرة.' }, 409);
-          await db.prepare(
-            'INSERT INTO customer_accounts (id, email, password_hash, full_name, business_name, industry, phone, plan_id, is_demo, session_token, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)'
-          ).bind(accId, email, passHash, account.full_name, businessName, industry, phone, planId, tok, now, now).run();
-          await saveCustomerWorkspaceState(env, accId, state);
-          // Also log an inbound qualified lead in Founder CRM
-          const leadId = uid('LEAD');
-          await db.prepare('INSERT INTO leads_runtime (id, data_json, created_at) VALUES (?, ?, ?)').bind(
-            leadId,
-            JSON.stringify({ id: leadId, business_name: businessName, industry, city: 'Egypt', source_engine: 'Customer Workspace Registration', source_url: 'https://power-to-tech-ai-company.pages.dev/portal/', contact_channel: 'customer_portal', contact_value: phone || email, consent_status: 'opted_in', qualification_score: 90, stage: 'Qualified', assigned_closer_id: 'EMP-016', created_at: now }),
-            now
-          ).run().catch(() => {});
-        } else {
-          const fb = getFallback();
-          fb.customers = fb.customers || {};
-          fb.customers[accId] = { account, password_hash: passHash, token: tok, state };
+        if (!await reserveCustomerAuthBudget(db, request, email)) {
+          return customerResponse({ detail: 'محاولات كثيرة. جرّب كمان ربع ساعة.' }, 429);
         }
-        await logEvent(env, 'customer.registered', 'EMP-023', 'F', { account_id: accId, business_name: businessName, industry, plan_id: planId });
-        return jsonRes({ authenticated: true, token: tok, account, workspace: state }, 201);
+        const account = { id: crypto.randomUUID(), email, full_name: fullName || businessName, business_name: businessName,
+          industry, phone, plan_id: planId, is_demo: false, created_at: now };
+        const passwordHash = await hashCustomerPassword(password);
+        const inserted = await db.prepare(`INSERT INTO customer_accounts
+          (id, email, password_hash, full_name, business_name, industry, phone, plan_id, is_demo, session_token, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, '', ?, ?) ON CONFLICT(email) DO NOTHING RETURNING id`)
+          .bind(account.id, email, passwordHash, account.full_name, businessName, industry, phone, planId, now, now).first();
+        if (!inserted) return customerResponse({ detail: 'البريد متسجل. سجّل دخولك.' }, 409);
+        const workspace = buildDefaultCustomerState(account);
+        await saveCustomerWorkspaceState(env, account.id, workspace);
+        // Registration grants access to the portal only. Marketing consent is collected separately.
+        await logEvent(env, 'customer.registered', 'EMP-023', 'F', { account_id: account.id, industry, plan_id: planId });
+        return customerResponse({ authenticated: true, account, workspace }, 201, await issueCustomerSession(db, account.id));
+      }
+
+      if (path === 'customer/demo' && method === 'POST') {
+        if (!await reserveCustomerAuthBudget(db, request, null)) {
+          return customerResponse({ detail: 'محاولات كثيرة. جرّب كمان ربع ساعة.' }, 429);
+        }
+        const id = crypto.randomUUID();
+        const account = { id, email: `demo-${id}@example.invalid`, full_name: 'عميل تجريبي', business_name: 'متجر ملابس تجريبي',
+          industry: 'clothing', phone: '', plan_id: 'pkg_power_growth', is_demo: true, created_at: now };
+        await db.prepare(`INSERT INTO customer_accounts
+          (id, email, password_hash, full_name, business_name, industry, phone, plan_id, is_demo, session_token, created_at, updated_at)
+          VALUES (?, ?, '', ?, ?, ?, '', ?, 1, '', ?, ?)`)
+          .bind(id, account.email, account.full_name, account.business_name, account.industry, account.plan_id, now, now).run();
+        return customerResponse({ authenticated: true, account, workspace: buildDefaultCustomerState(account) }, 201,
+          await issueCustomerSession(db, id, Date.now(), 3600));
       }
 
       if (path === 'customer/login' && method === 'POST') {
         const b = await request.json().catch(() => ({}));
         const email = String(b.email || '').trim().toLowerCase();
-        const password = String(b.password || '');
-        const isDemoCred = email === 'demo@business.eg' && password === 'Demo@2026';
-        const passHash = await sha256Hex(`ptt-v7:${email}:${password}`);
-        if (db) {
-          let row = await db.prepare('SELECT * FROM customer_accounts WHERE email = ?').bind(email).first().catch(() => null);
-          if (!row && isDemoCred) {
-            const demoId = 'CUST-DEMO-01';
-            const demoTok = makeCustomerToken();
-            const demoAcc = { id: demoId, email: 'demo@business.eg', full_name: 'عميل تجريبي (DEMO)', business_name: 'متجر النيل للأزياء — DEMO', industry: 'clothing', phone: '01000000000', plan_id: 'pkg_power_growth', is_demo: 1, created_at: now };
-            await db.prepare(
-              'INSERT OR IGNORE INTO customer_accounts (id, email, password_hash, full_name, business_name, industry, phone, plan_id, is_demo, session_token, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)'
-            ).bind(demoId, demoAcc.email, passHash, demoAcc.full_name, demoAcc.business_name, demoAcc.industry, demoAcc.phone, demoAcc.plan_id, demoTok, now, now).run();
-            await saveCustomerWorkspaceState(env, demoId, buildDefaultCustomerState(demoAcc));
-            row = await db.prepare('SELECT * FROM customer_accounts WHERE id = ?').bind(demoId).first();
-          }
-          if (!row || !timingSafeEqualStr(row.password_hash, passHash)) {
-            return jsonRes({ detail: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' }, 401);
-          }
-          const newTok = makeCustomerToken();
-          await db.prepare('UPDATE customer_accounts SET session_token = ?, updated_at = ? WHERE id = ?').bind(newTok, now, row.id).run();
-          const stRow = await db.prepare('SELECT * FROM customer_workspace_state WHERE account_id = ?').bind(row.id).first().catch(() => null);
-          const account = { id: row.id, email: row.email, full_name: row.full_name, business_name: row.business_name, industry: row.industry, phone: row.phone, plan_id: row.plan_id, is_demo: Boolean(row.is_demo), created_at: row.created_at };
-          const state = stRow ? {
-            profile: JSON.parse(stRow.profile_json),
-            channels: JSON.parse(stRow.channels_json),
-            content: JSON.parse(stRow.content_json),
-            inbox: JSON.parse(stRow.inbox_json),
-            leads: JSON.parse(stRow.leads_json),
-            billing: JSON.parse(stRow.billing_json),
-            support_tickets: JSON.parse(stRow.support_tickets_json),
-            updated_at: stRow.updated_at,
-          } : buildDefaultCustomerState(account);
-          return jsonRes({ authenticated: true, token: newTok, account, workspace: state });
+        if (email.length > 254 || !validCustomerPassword(b.password, 1)) return customerResponse({ detail: 'بيانات الدخول غير صحيحة.' }, 401);
+        if (!await reserveCustomerAuthBudget(db, request, email)) {
+          return customerResponse({ detail: 'محاولات كثيرة. جرّب كمان ربع ساعة.' }, 429);
         }
-        return jsonRes({ detail: 'قاعدة البيانات غير متاحة مؤقتاً.' }, 503);
+        const row = await db.prepare('SELECT * FROM customer_accounts WHERE email = ? AND is_demo = 0').bind(email).first();
+        const check = await verifyCustomerPassword(email, b.password, row?.password_hash);
+        if (!row || !check.valid) return customerResponse({ detail: 'بيانات الدخول غير صحيحة.' }, 401);
+        if (check.legacy) {
+          const upgraded = await hashCustomerPassword(b.password);
+          await db.prepare("UPDATE customer_accounts SET password_hash = ?, session_token = '', updated_at = ? WHERE id = ? AND password_hash = ?")
+            .bind(upgraded, now, row.id, row.password_hash).run();
+        }
+        const account = publicCustomerAccount(row);
+        const workspace = await readCustomerState(db, account);
+        return customerResponse({ authenticated: true, account, workspace }, 200, await issueCustomerSession(db, account.id));
       }
 
-      const authCtx = await getCustomerWorkspaceByToken(env, request);
-      if (!authCtx) return jsonRes({ detail: 'CUSTOMER_UNAUTHORIZED: يرجى تسجيل الدخول إلى مساحة العملاء.' }, 401);
-      const { account, state } = authCtx;
-
+      const authCtx = await readAuthenticatedCustomerWorkspace(db, request);
+      if (!authCtx) return customerResponse({ detail: 'سجّل دخولك لمساحة العملاء.' }, 401);
+      const { account, state, digest } = authCtx;
       if (path === 'customer/me' && method === 'GET') {
-        return jsonRes({ authenticated: true, account: { ...account, is_demo: Boolean(account.is_demo) }, workspace: state });
+        return customerResponse({ authenticated: true, account, workspace: state });
       }
       if (path === 'customer/logout' && method === 'POST') {
-        if (db) await db.prepare('UPDATE customer_accounts SET session_token = ?, updated_at = ? WHERE id = ?').bind(makeCustomerToken(), now, account.id).run();
-        return jsonRes({ logged_out: true });
+        await db.prepare('DELETE FROM customer_sessions WHERE account_id = ? AND token_digest = ?').bind(account.id, digest).run();
+        return customerResponse({ logged_out: true }, 200, customerSessionCookie('', 0));
       }
       if (path === 'customer/business' && (method === 'PATCH' || method === 'POST')) {
-        const b = await request.json().catch(() => ({}));
-        state.profile = { ...state.profile, ...b };
-        if (b.business_name && db) {
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return customerResponse({ detail: 'بيانات غير صحيحة.' }, 400);
+        const values = {};
+        for (const field of ['business_name','industry','city','working_hours','tone_ar','website_or_page']) {
+          if (typeof body[field] === 'string') values[field] = body[field].trim().slice(0, 320);
+        }
+        for (const field of ['catalog_items','faqs']) {
+          if (Array.isArray(body[field])) values[field] = body[field].slice(0, 100);
+        }
+        state.profile = { ...state.profile, ...values };
+        if (values.business_name || values.industry) {
           await db.prepare('UPDATE customer_accounts SET business_name = ?, industry = ?, updated_at = ? WHERE id = ?')
-            .bind(String(b.business_name), String(b.industry || account.industry), now, account.id).run();
+            .bind(values.business_name || account.business_name, values.industry || account.industry, now, account.id).run();
         }
         await saveCustomerWorkspaceState(env, account.id, state);
-        return jsonRes({ saved: true, profile: state.profile });
+        return customerResponse({ saved: true, profile: state.profile });
       }
       if (path === 'customer/channels/toggle' && method === 'POST') {
         const b = await request.json().catch(() => ({}));
         const ch = (state.channels || []).find((c) => c.id === b.channel_id);
-        if (!ch) return jsonRes({ detail: 'القناة غير موجودة.' }, 404);
+        if (!ch) return customerResponse({ detail: 'القناة غير موجودة.' }, 404);
         if (!ch.eligible) {
-          return jsonRes({ detail: 'PENDING_META_APPROVAL: هذه القناة غير متاحة للتفعيل الآلي حالياً حتى اكتمال موافقة Meta الرسمية.', channel: ch }, 400);
+          return customerResponse({ detail: 'PENDING_META_APPROVAL: هذه القناة غير متاحة للتفعيل الآلي حالياً حتى اكتمال موافقة Meta الرسمية.', channel: ch }, 400);
         }
         ch.status = ch.status === 'connected' ? 'ready_to_connect' : 'connected';
         ch.last_sync = ch.status === 'connected' ? now : null;
         await saveCustomerWorkspaceState(env, account.id, state);
-        return jsonRes({ updated: true, channel: ch, channels: state.channels });
+        return customerResponse({ updated: true, channel: ch, channels: state.channels });
       }
       if (path === 'customer/content' && method === 'POST') {
         const b = await request.json().catch(() => ({}));
@@ -1773,24 +1802,24 @@ export async function onRequest(context) {
         };
         state.content.unshift(item);
         await saveCustomerWorkspaceState(env, account.id, state);
-        return jsonRes({ created: true, item, content: state.content }, 201);
+        return customerResponse({ created: true, item, content: state.content }, 201);
       }
       if (path.startsWith('customer/content/') && path.endsWith('/decision') && method === 'POST') {
         const cid = path.split('/')[2];
         const b = await request.json().catch(() => ({}));
         const item = (state.content || []).find((c) => c.id === cid);
-        if (!item) return jsonRes({ detail: 'العنصر غير موجود.' }, 404);
+        if (!item) return customerResponse({ detail: 'العنصر غير موجود.' }, 404);
         const action = String(b.action || 'approve');
         item.status = action === 'approve' ? 'approved_scheduled' : 'revision_requested';
         item.revision_note = String(b.note || '');
         await saveCustomerWorkspaceState(env, account.id, state);
-        return jsonRes({ updated: true, item, content: state.content });
+        return customerResponse({ updated: true, item, content: state.content });
       }
       if (path.startsWith('customer/inbox/') && path.endsWith('/reply') && method === 'POST') {
         const tid = path.split('/')[2];
         const b = await request.json().catch(() => ({}));
         const thread = (state.inbox || []).find((t) => t.id === tid);
-        if (!thread) return jsonRes({ detail: 'المحادثة غير موجودة.' }, 404);
+        if (!thread) return customerResponse({ detail: 'المحادثة غير موجودة.' }, 404);
         const mode = String(b.mode || 'human');
         if (mode === 'escalate') {
           const reason = String(b.reason || 'طلب متابعة بشرية مباشرة من العميل');
@@ -1810,14 +1839,14 @@ export async function onRequest(context) {
           state.billing.ai_replies_used = Number(state.billing.ai_replies_used || 0) + 1;
         } else {
           const txt = String(b.text || '').trim();
-          if (!txt) return jsonRes({ detail: 'اكتب نص الرد أولاً.' }, 400);
+          if (!txt) return customerResponse({ detail: 'اكتب نص الرد أولاً.' }, 400);
           thread.messages.push({ id: uid('MSG'), sender: 'human', text: txt, at: now });
           thread.status = 'human_replied';
           thread.ai_handled = false;
         }
         thread.updated_at = now;
         await saveCustomerWorkspaceState(env, account.id, state);
-        return jsonRes({ updated: true, thread, inbox: state.inbox, billing: state.billing });
+        return customerResponse({ updated: true, thread, inbox: state.inbox, billing: state.billing });
       }
       if (path === 'customer/leads' && method === 'POST') {
         const b = await request.json().catch(() => ({}));
@@ -1842,7 +1871,7 @@ export async function onRequest(context) {
           });
         }
         await saveCustomerWorkspaceState(env, account.id, state);
-        return jsonRes({ saved: true, leads: state.leads });
+        return customerResponse({ saved: true, leads: state.leads });
       }
       if (path === 'customer/support' && method === 'POST') {
         const b = await request.json().catch(() => ({}));
@@ -1858,9 +1887,9 @@ export async function onRequest(context) {
         state.support_tickets.unshift(ticket);
         await saveCustomerWorkspaceState(env, account.id, state);
         await logEvent(env, 'customer.support_ticket', 'EMP-023', 'F', { account_id: account.id, ticket_id: ticket.id, subject: ticket.subject });
-        return jsonRes({ created: true, ticket, support_tickets: state.support_tickets }, 201);
+        return customerResponse({ created: true, ticket, support_tickets: state.support_tickets }, 201);
       }
-      return jsonRes({ detail: 'Customer endpoint not found' }, 404);
+      return customerResponse({ detail: 'Customer endpoint not found' }, 404);
     }
 
     const controls = await getControls(env);
@@ -1879,7 +1908,7 @@ export async function onRequest(context) {
 
       const warnings = [
         { code: 'NO_VERIFIED_SALES_YET', severity: 'high', owner: 'EMP-013', title_ar: 'لم يتم تسجيل أول عميل دافع مؤكد بعد (الهدف: 6 عملاء)', detail: `${demos.length} live private demos ready to share.` },
-        { code: 'AUDIENCE_BASELINE', severity: 'medium', owner: 'EMP-031', title_ar: `المتابعون الحقيقيون على Power2Tech: ${ag.kpis.current_followers} (+${ag.kpis.net_new_followers} صافي)`, detail: 'Target: +100 to +300 genuine Egyptian SMB followers in Month 1 (0 EGP ads).' },
+        { code: 'AUDIENCE_BASELINE', severity: 'medium', owner: 'EMP-031', title_ar: `آخر قياس لمتابعي P2Tech: ${ag.kpis.current_followers ?? 'غير متاح'} (التغيّر: ${ag.kpis.net_new_followers ?? 'غير متاح'})`, detail: 'Target: +100 to +300 genuine Egyptian SMB followers in Month 1 (0 EGP ads).' },
       ];
       if (!env?.META_PAGE_ACCESS_TOKEN) warnings.push({ code: 'META_TOKEN_MISSING', severity: 'medium', owner: 'EMP-025', title_ar: 'Meta Graph API بانتظار META_PAGE_ACCESS_TOKEN', detail: 'Add secret in Cloudflare to enable live Facebook publishing & Insights.' });
       if (!env?.WHATSAPP_CLOUD_ACCESS_TOKEN) warnings.push({ code: 'WA_TOKEN_MISSING', severity: 'medium', owner: 'EMP-025', title_ar: 'WhatsApp Cloud API بانتظار توكن الإرسال الرسمي', detail: 'Webhook active; add WHATSAPP_CLOUD_ACCESS_TOKEN for outbound delivery.' });
@@ -1893,7 +1922,7 @@ export async function onRequest(context) {
         auto_pilot_enabled: controls.auto_pilot_enabled,
         operation_mode: controls.operation_mode,
         controls,
-        finance: buildFinanceSummary(controls),
+        finance: await buildFinanceSummary(controls, db),
         audience_kpis: ag.kpis,
         pipeline: {
           total_opportunities: leads.length,
@@ -1979,9 +2008,16 @@ export async function onRequest(context) {
     if (path === 'tasks' && method === 'GET') {
       if (db) {
         const rows = (await db.prepare('SELECT * FROM tasks ORDER BY created_at DESC LIMIT 60').all()).results || [];
-        return jsonRes(rows.map((r) => ({ ...r, output: r.output_json ? JSON.parse(r.output_json) : null, dependency_task_ids: JSON.parse(r.dependency_task_ids_json || '[]') })));
+        const ids = rows.map(row => row.id);
+        const transport = ids.length ? await db.prepare(`SELECT task_id, outgoing_message_id
+          FROM p2tech_channel_inbox WHERE channel='messenger' AND page_or_phone_id=?
+          AND is_simulation=0 AND delivery_status='sent_via_p2tech_messenger_api'
+          AND LENGTH(TRIM(outgoing_message_id)) > 0 AND task_id IN (${ids.map(() => '?').join(',')})`)
+          .bind(NEW_P2TECH_PAGE_ID,...ids).all().catch(() => ({results:[]})) : {results:[]};
+        const receipts = new Map(transport.results.map(row => [row.task_id, { channel:'messenger', id:row.outgoing_message_id }]));
+        return jsonRes(rows.map(row => taskWithEvidence(row, receipts.get(row.id))));
       }
-      return jsonRes(getFallback().tasks);
+      return jsonRes(getFallback().tasks.map(task => taskWithEvidence(task)));
     }
 
     if (path === 'tasks' && method === 'POST') {
@@ -1993,7 +2029,7 @@ export async function onRequest(context) {
         return jsonRes({ detail: 'Unknown employee.' }, 404);
       }
       const t = await createAndRunTask(env, assigned, obj, body.requester_employee_id || 'FOUNDER', body.dependency_task_ids || []);
-      return jsonRes(t);
+      return jsonRes(taskWithEvidence(t));
     }
 
     if (path === 'events' && method === 'GET') {
@@ -2002,6 +2038,38 @@ export async function onRequest(context) {
         return jsonRes(rows.map((r) => ({ ...r, payload: JSON.parse(r.payload_json || '{}') })));
       }
       return jsonRes(getFallback().events);
+    }
+
+    if (path === 'founder/policies' && method === 'POST') {
+      if (!db) return jsonRes({ code:'policy_store_unavailable' },503);
+      const body = await request.json().catch(() => null);
+      const {status,...result} = await recordFounderPolicy(db,body);
+      return jsonRes(result,status);
+    }
+
+    if (method === 'POST' && ['commercial/research','commercial/referral-codes','commercial/referral-conversions'].includes(path)) {
+      if (!db) return jsonRes({ code:'provenance_store_unavailable' },503);
+      const body=await request.json().catch(()=>null);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonRes({ code:'invalid_provenance_request' },400);
+      const record=path === 'commercial/research' ? recordResearchSource
+        : path === 'commercial/referral-codes' ? createReferralCode : recordReferralConversion;
+      const {status,...result}=await record(db,body);
+      return jsonRes(result,status);
+    }
+
+    if (path === 'commercial/cases' && (method === 'GET' || method === 'POST')) {
+      if (!db) return jsonRes({ status: 'commercial_case_store_unavailable' }, 503);
+      if (method === 'GET') {
+        const id = url.searchParams.get('id') || '';
+        const row = /^CASE-WEB-[a-f0-9-]{36}$/i.test(id) ? await readCommercialCase(db,id) : null;
+        return jsonRes(row ? { case:row } : { code:'case_not_found' }, row ? 200 : 404);
+      }
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object') return jsonRes({ code:'invalid_case_request' }, 400);
+      const { status,...result } = body.action === 'open' ? await openCommercialCase(db,body)
+        : body.action === 'advance' ? await advanceCommercialCase(db,body,url.origin)
+        : { status:400, code:'invalid_case_operation' };
+      return jsonRes(result,status);
     }
 
     if (path === 'leads' && method === 'GET') return jsonRes(await getAllLeads(env));
@@ -2016,10 +2084,11 @@ export async function onRequest(context) {
         source_url: data.source_url || '',
         contact_channel: data.contact_channel || 'official_business_inquiry',
         contact_value: data.contact_value || '',
-        consent_status: data.consent_status || 'public_business_inquiry_pending_approval',
+        consent_status: 'public_business_inquiry_pending_approval',
+        contact_eligible: false,
         observable_issues: data.observable_issues || [],
-        qualification_score: 78,
-        stage: 'Qualified',
+        qualification_score: 0,
+        stage: 'Discovered',
         assigned_hunter_id: data.assigned_hunter_id || 'EMP-004',
         assigned_closer_id: (await getAllLeads(env)).length % 2 === 0 ? 'EMP-016' : 'EMP-017',
         created_at: nowCairo(),
@@ -2142,14 +2211,46 @@ export async function onRequest(context) {
       });
     }
 
-    if (path === 'finance/summary' && method === 'GET') return jsonRes(buildFinanceSummary(controls));
+    if (path === 'finance/summary' && method === 'GET') return jsonRes(await buildFinanceSummary(controls, db));
+    if (path === 'finance/provider-usage' && method === 'GET') {
+      if (!db) return jsonRes({status:'provider_usage_unavailable'},503);
+      const usage = await readGeminiUsage(db).catch(()=>null);
+      return usage ? jsonRes({ meter_enabled:geminiMeterEnabled(env),...usage })
+        : jsonRes({ status:'provider_usage_unavailable' },503);
+    }
+
+    if (path === 'finance/receipts' && method === 'POST') {
+      if (!authRequired || !authValid) return jsonRes({ detail: 'Founder authorization required.' }, 401);
+      if (!db) return jsonRes({ detail: 'Financial ledger unavailable.' }, 503);
+      const body = await request.json().catch(() => null);
+      const now = nowCairo();
+      if (!validateReceipt(body, now.slice(0, 10))) return jsonRes({ detail: 'Invalid receipt.' }, 400);
+      try {
+        const result = await recordVerifiedReceipt(db, body, now);
+        return jsonRes({ status: result }, result === 'recorded' ? 201 : result === 'already_recorded' ? 200 : 409);
+      } catch {
+        return jsonRes({ detail: 'Financial ledger unavailable.' }, 503);
+      }
+    }
     if (path === 'finance/projections' && method === 'POST') return jsonRes(buildProjections(await request.json()));
+    if (path === 'finance/reconcile' && method === 'POST') {
+      if (!db) return jsonRes({ detail: 'Financial ledger unavailable.' }, 503);
+      const body = await request.json().catch(() => null);
+      const now = nowCairo();
+      if (!validStatementReview(body, now.slice(0, 10))) return jsonRes({ detail: 'Invalid statement review.' }, 400);
+      try {
+        const matched = await reconcileStatement(db, body, now);
+        return jsonRes({ status: matched ? 'founder_reconciled' : 'statement_does_not_match_ledger' }, matched ? 200 : 409);
+      } catch {
+        return jsonRes({ detail: 'Financial statement review unavailable.' }, 503);
+      }
+    }
     if (path === 'finance/expense' && method === 'POST') {
-      const body = await request.json();
+      const body = await request.json().catch(() => ({}));
       if (body.entry_type === 'ad_spend') {
         return jsonRes({ detail: 'MONTH_ONE_ZERO_AD_RULE: Month-1 paid advertising spend is strictly 0 EGP.' }, 403);
       }
-      return jsonRes({ status: 'recorded', entry_type: body.entry_type, amount_egp: body.amount_egp });
+      return jsonRes({ detail: 'Use the receipt ledger with the source reference and amount.' }, 422);
     }
 
     // ------------------------------------------------------------------
@@ -2158,28 +2259,7 @@ export async function onRequest(context) {
     if (path === 'audience-growth' && method === 'GET') return jsonRes(await getAudienceDashboard(env));
 
     if (path === 'audience-growth/snapshot' && method === 'POST') {
-      const b = await request.json();
-      const ag = await getAudienceDashboard(env);
-      const prev = ag.kpis.current_followers;
-      const newCount = Number(b.followers_count ?? prev);
-      const snap = {
-        id: uid('SNAP'), platform: b.platform || 'facebook', page_id: b.page_id || '146942974167044',
-        snapshot_date: b.snapshot_date || todayCairo(), followers_count: newCount,
-        net_new_followers: Number(b.net_new_followers ?? (newCount - prev)), unfollows: Number(b.unfollows || 0),
-        organic_reach: Number(b.organic_reach || 0), non_follower_reach: Number(b.non_follower_reach || 0),
-        engagement_rate_pct: Number(b.engagement_rate_pct || 0), video_completion_rate_pct: Number(b.video_completion_rate_pct || 0),
-        shares_count: Number(b.shares_count || 0), profile_visits: Number(b.profile_visits || 0), website_visits: Number(b.website_visits || 0),
-        qualified_leads_attributed: Number(b.qualified_leads_attributed || 0), paying_customers_attributed: Number(b.paying_customers_attributed || 0),
-        page_restrictions: b.page_restrictions || 'none', data_source: b.data_source || 'meta_insights_api', notes_ar: b.notes_ar || '', created_at: nowCairo(),
-      };
-      if (db) {
-        await db.prepare(
-          `INSERT INTO audience_snapshots (id, platform, page_id, snapshot_date, followers_count, net_new_followers, unfollows, organic_reach, non_follower_reach, engagement_rate_pct, video_completion_rate_pct, shares_count, profile_visits, website_visits, qualified_leads_attributed, paying_customers_attributed, page_restrictions, data_source, notes_ar, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(snap.id, snap.platform, snap.page_id, snap.snapshot_date, snap.followers_count, snap.net_new_followers, snap.unfollows, snap.organic_reach, snap.non_follower_reach, snap.engagement_rate_pct, snap.video_completion_rate_pct, snap.shares_count, snap.profile_visits, snap.website_visits, snap.qualified_leads_attributed, snap.paying_customers_attributed, snap.page_restrictions, snap.data_source, snap.notes_ar, snap.created_at).run();
-      }
-      await logEvent(env, 'audience.snapshot_recorded', 'EMP-031', 'B', { id: snap.id, followers: snap.followers_count });
-      return jsonRes(snap);
+      return jsonRes({ code:'use_scoped_insights_evidence', path:'/api/integrations/meta/insights' }, 410);
     }
 
     if (path === 'audience-growth/experiments' && method === 'POST') {
@@ -2487,6 +2567,9 @@ export async function onRequest(context) {
 
     // Server-side Voice Abstraction (Section 16 — NEVER exposes long-lived GEMINI_API_KEY!)
     if (path === 'voice/ephemeral-token' && method === 'POST') {
+      if (geminiMeterEnabled(env)) {
+        return jsonRes({ mode:'fallback_hybrid_voice',reason:'streaming_usage_cannot_be_metered_by_pages' });
+      }
       if (!env || !env.GEMINI_API_KEY) {
         return jsonRes({
           mode: 'fallback_hybrid_voice',
@@ -2497,16 +2580,16 @@ export async function onRequest(context) {
       try {
         const expireTime = new Date(Date.now() + 15 * 60 * 1000).toISOString();
         const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1alpha/auth_tokens?key=${env.GEMINI_API_KEY}`, {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1alpha/auth_tokens', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-goog-api-key':env.GEMINI_API_KEY },
           body: JSON.stringify({ uses: 1, expire_time: expireTime, new_session_expire_time: newSessionExpireTime }),
         });
         const j = await r.json().catch(() => ({}));
         if (r.ok && j.name) {
           return jsonRes({ mode: 'gemini_live_ephemeral', live_model: 'gemini-3.8-live', api_version: 'v1beta', token_name: j.name, expires_at: expireTime });
         }
-        return jsonRes({ mode: 'fallback_hybrid_voice', live_model: 'gemini-3.8-live', reason: `Ephemeral token HTTP ${r.status}`, details: j });
+        return jsonRes({ mode: 'fallback_hybrid_voice', live_model: 'gemini-3.8-live', reason: `Ephemeral token HTTP ${r.status}` });
       } catch (e) {
         return jsonRes({ mode: 'fallback_hybrid_voice', reason: String(e) });
       }
@@ -2520,14 +2603,14 @@ export async function onRequest(context) {
         return jsonRes({ mode: 'browser_speech_fallback', reason: 'GEMINI_API_KEY secret not set in Cloudflare; using zero-cost Browser Egyptian Arabic speech synthesis.', voice });
       }
       try {
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${env.GEMINI_API_KEY}`, {
+        const resp = await fetchGemini(env,'gemini-3.8-flash-tts', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text }] }],
             generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
           }),
-        });
+        }, {workflow:'founder_voice_tts'});
         if (resp.ok) {
           const j = await resp.json();
           const inline = j?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
@@ -2535,7 +2618,7 @@ export async function onRequest(context) {
             return jsonRes({ mode: 'gemini_tts_live', mime_type: inline.mimeType || 'audio/wav', audio_base64: inline.data, voice });
           }
         }
-        return jsonRes({ mode: 'browser_speech_fallback', reason: `Gemini TTS HTTP ${resp.status} (Free Tier 10/day quota); seamlessly falling back to Browser Arabic voice.`, voice });
+        return jsonRes({ mode: 'browser_speech_fallback', reason: `Gemini TTS HTTP ${resp.status}`, voice });
       } catch (e) {
         return jsonRes({ mode: 'browser_speech_fallback', reason: String(e), voice });
       }
@@ -2656,7 +2739,7 @@ export async function onRequest(context) {
     }
 
     if (path === 'integrations/meta/publish' && method === 'POST') {
-      return jsonRes({ status:'approval_required', page_id:NEW_P2TECH_PAGE_ID },403);
+      return jsonRes({ status: 'scoped_approval_required', operation: 'facebook_publish' }, 403);
     }
 
     // ------------------------------------------------------------------
@@ -2766,14 +2849,14 @@ export async function onRequest(context) {
           const scenes = row ? JSON.parse(row.scenes_json || '[]') : [];
           const narration = scenes.map((s) => String(s.voiceover || '').trim()).filter(Boolean).join(' ... ').slice(0, 750);
           if (narration) {
-            for (const ttsModel of ['gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts']) {
-              const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent?key=${env.GEMINI_API_KEY}`, {
+            for (const [retry,ttsModel] of ['gemini-3.8-flash-tts','gemini-2.5-flash-preview-tts'].entries()) {
+              const resp = await fetchGemini(env,ttsModel, {
                 method: 'POST', headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({
                   contents: [{ role: 'user', parts: [{ text: `اقرأي النص التسويقي التالي بصوت بنت مصرية طبيعية دافية وواثقة وسريعة الإيقاع بدون أي مقدمات:\n${narration}` }] }],
                   generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } } },
                 }),
-              });
+              }, {workflow:'reel_voice_tts',employeeId:'EMP-011',taskId:reelId,retry});
               if (resp.ok) {
                 const j = await resp.json();
                 const inline = j?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
@@ -2821,22 +2904,7 @@ export async function onRequest(context) {
     }
 
     if (path === 'integrations/whatsapp/send-test' && method === 'POST') {
-      if (controls.emergency_stop || !controls.external_communication) {
-        return jsonRes({ detail: 'BLOCKED: Emergency stop or external_communication is paused.' }, 403);
-      }
-      const b = await request.json();
-      const to = String(b.to || '').replace(/[^0-9]/g, '');
-      const text = String(b.text_ar || 'أهلاً بحضرتك من Power To Tech 5.1 (مساعد مبيعات بالذكاء الاصطناعي).');
-      if (!to) return jsonRes({ detail: 'Recipient phone number (to) is required in E.164 digits without +' }, 400);
-      if (!env?.WHATSAPP_CLOUD_ACCESS_TOKEN || !env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) {
-        return jsonRes({ status: 'requires_whatsapp_cloud_credentials', blocker: 'Add WHATSAPP_CLOUD_PHONE_NUMBER_ID and WHATSAPP_CLOUD_ACCESS_TOKEN in Cloudflare Secrets after attaching a Meta Business Portfolio.' }, 412);
-      }
-      const r = await fetch(`https://graph.facebook.com/v22.0/${env.WHATSAPP_CLOUD_PHONE_NUMBER_ID}/messages`, {
-        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${env.WHATSAPP_CLOUD_ACCESS_TOKEN}` },
-        body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: text } }),
-      });
-      const data = await r.json().catch(() => ({}));
-      return jsonRes({ status: r.ok ? 'sent_via_whatsapp_cloud_api' : 'failed', http_status: r.status, response: data }, r.ok ? 200 : 502);
+      return jsonRes({ status: 'scoped_approval_required', operation: 'whatsapp_reply' }, 403);
     }
 
     // Real Authorized Public Opportunity Discovery (OpenStreetMap Nominatim/Overpass — ZERO fictional Gemini leads!)
@@ -2959,7 +3027,7 @@ export async function onRequest(context) {
 
     // Authorized Messenger Official Send API v27.0 — STRICTLY P2Tech 1476777775520022
     if ((path === 'integrations/meta/messenger-send' || path === 'integrations/meta/instagram-send') && method === 'POST') {
-      return jsonRes({ status:'approval_required' },403);
+      return jsonRes({ status: 'scoped_approval_required', operation: 'customer_reply' }, 403);
     }
 
     // Authorized Messenger & Instagram Webhooks (GET Verify + POST HMAC-SHA256 + Gemini Sales Reply + D1 CRM)
@@ -2967,7 +3035,8 @@ export async function onRequest(context) {
       const mode = url.searchParams.get('hub.mode');
       const token = url.searchParams.get('hub.verify_token');
       const challenge = url.searchParams.get('hub.challenge') || '';
-      const expected = env?.META_VERIFY_TOKEN || 'ptt_meta_verify_2026';
+      const expected = env?.META_VERIFY_TOKEN;
+      if (!expected) return jsonRes({ detail: 'Verification unavailable' }, 503);
       if (mode === 'subscribe' && token === expected) return new Response(challenge, { status: 200 });
       return jsonRes({ detail: 'Invalid Meta verify_token' }, 403);
     }
@@ -2976,7 +3045,8 @@ export async function onRequest(context) {
       const channel = path.endsWith('instagram') ? 'instagram_dm' : 'facebook_messenger';
       const raw = await request.text();
       const sig = request.headers.get('x-hub-signature-256') || '';
-      const secret = env?.META_APP_SECRET || 'ptt-dev-webhook-secret-change-in-prod';
+      const secret = env?.META_APP_SECRET;
+      if (!secret) return jsonRes({ detail: 'Webhook unavailable' }, 503);
       if (!(await verifyHmacSha256(raw, sig, secret))) return jsonRes({ detail: 'Invalid X-Hub-Signature-256' }, 403);
       const payload = JSON.parse(raw || '{}');
       const incoming = [];
@@ -3032,20 +3102,21 @@ export async function onRequest(context) {
     }
 
     if (path === 'integrations/meta/insights' && (method === 'GET' || method === 'POST')) {
-      const token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
-      if (!token) {
-        const ag = await getAudienceDashboard(env);
-        return jsonRes({ status: 'requires_authorization', blocker: 'P2TECH_PAGE_ACCESS_TOKEN not configured.', baseline: ag.baseline, current: ag.current, generated_strategy_ar: ag.generated_strategy_ar });
+      if (!db) return jsonRes({ status: 'evidence_store_unavailable' }, 503);
+      const body = method === 'GET' ? Object.fromEntries(url.searchParams) : await request.json().catch(() => null);
+      if (!body) return jsonRes({ status: 'invalid_request' }, 400);
+      const date = cairoDate(Date.now() - 86400000);
+      const report = validateMetaReport({ ...body, date: body.date || date });
+      if (!report) return jsonRes({ status: 'invalid_asset_or_reporting_period' }, 400);
+      if (method === 'GET') {
+        const evidence = await readMetaEvidence(db, report);
+        return jsonRes({ status: evidence.length ? 'evidence_available' : 'unavailable', evidence });
       }
-      const check = await verifyP2TechPageIdentity(token);
-      if (!check.ok) return jsonRes({ status: 'api_error', error: check }, 502);
-      const snapId = uid('PMET');
-      const now = nowCairo();
-      if (db) {
-        await db.prepare('INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .bind(snapId, NEW_P2TECH_PAGE_ID, check.page_name, check.followers_count, check.fan_count, 'p2tech_graph_v27_live', now).run().catch(() => {});
-      }
-      return jsonRes({ status: 'synced_live', snapshot_id: snapId, page_id: NEW_P2TECH_PAGE_ID, page_name: check.page_name, followers_count: check.followers_count, fan_count: check.fan_count });
+      const result = body.source === 'business_suite_export'
+        ? businessSuiteEvidence(report, body) : await collectMetaInsights(env, report);
+      if (!result) return jsonRes({ status: 'invalid_business_suite_evidence' }, 400);
+      await saveMetaEvidence(db, report, result);
+      return jsonRes(result);
     }
 
     // Meta & WhatsApp Webhook GET Verification Challenge
@@ -3053,7 +3124,8 @@ export async function onRequest(context) {
       const mode = url.searchParams.get('hub.mode');
       const token = url.searchParams.get('hub.verify_token');
       const challenge = url.searchParams.get('hub.challenge') || '';
-      const expected = env?.META_VERIFY_TOKEN || 'ptt_meta_verify_2026';
+      const expected = env?.META_VERIFY_TOKEN;
+      if (!expected) return jsonRes({ detail: 'Verification unavailable' }, 503);
       if (mode === 'subscribe' && token === expected) return new Response(challenge, { status: 200 });
       return jsonRes({ detail: 'Invalid Meta verify_token' }, 403);
     }
@@ -3062,7 +3134,8 @@ export async function onRequest(context) {
     if (path === 'webhooks/meta' && method === 'POST') {
       const raw = await request.text();
       const sig = request.headers.get('x-hub-signature-256') || '';
-      const secret = env?.META_APP_SECRET || 'ptt-dev-webhook-secret-change-in-prod';
+      const secret = env?.META_APP_SECRET;
+      if (!secret) return jsonRes({ detail: 'Webhook unavailable' }, 503);
       if (!(await verifyHmacSha256(raw, sig, secret))) return jsonRes({ detail: 'Invalid X-Hub-Signature-256' }, 403);
       const payload = JSON.parse(raw || '{}');
       await logEvent(env, 'webhook.meta_verified', 'EMP-025', 'F', { object: payload.object || 'page' });
@@ -3073,7 +3146,8 @@ export async function onRequest(context) {
     if (path === 'webhooks/whatsapp' && method === 'POST') {
       const raw = await request.text();
       const sig = request.headers.get('x-hub-signature-256') || '';
-      const secret = env?.META_APP_SECRET || 'ptt-dev-webhook-secret-change-in-prod';
+      const secret = env?.META_APP_SECRET;
+      if (!secret) return jsonRes({ detail: 'Webhook unavailable' }, 503);
       if (!(await verifyHmacSha256(raw, sig, secret))) return jsonRes({ detail: 'Invalid X-Hub-Signature-256' }, 403);
       const payload = JSON.parse(raw || '{}');
       const incoming = [];
@@ -3128,15 +3202,7 @@ export async function onRequest(context) {
           if (gWa?.text && gWa.text.length >= 20) replyAr = gWa.text;
         }
 
-        let delivery = 'recorded_outbound_requires_wa_token';
-        if (env?.WHATSAPP_CLOUD_ACCESS_TOKEN && env?.WHATSAPP_CLOUD_PHONE_NUMBER_ID) {
-          const r = await fetch(`https://graph.facebook.com/v22.0/${env.WHATSAPP_CLOUD_PHONE_NUMBER_ID}/messages`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', authorization: `Bearer ${env.WHATSAPP_CLOUD_ACCESS_TOKEN}` },
-            body: JSON.stringify({ messaging_product: 'whatsapp', to: item.wa_id, type: 'text', text: { body: replyAr } }),
-          });
-          delivery = r.ok ? 'sent_via_whatsapp_cloud_api' : `send_failed_http_${r.status}`;
-        }
+        const delivery = 'draft_pending_scoped_approval';
 
         const leadId = uid('LEAD');
         const convId = uid('WAC');
@@ -3146,18 +3212,7 @@ export async function onRequest(context) {
           await db.prepare('INSERT INTO whatsapp_conversations (id, wa_id, sender_name, channel, message_text, reply_text, detected_intent, business_type, assigned_closer_id, recommended_package_id, lead_id, ai_disclosed, delivery_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)').bind(convId, item.wa_id, item.sender_name, 'whatsapp_cloud_api', item.text, replyAr, intent, bizType, closerId, pkgId, leadId, delivery, now).run();
         }
         await logEvent(env, 'whatsapp.sales_handled', closerId, 'D', { conv_id: convId, lead_id: leadId, delivery });
-        if (env?.TELEGRAM_BOT_TOKEN && env?.TELEGRAM_FOUNDER_CHAT_ID) {
-          try {
-            await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({
-                chat_id: env.TELEGRAM_FOUNDER_CHAT_ID,
-                text: `💬 عميل جديد على واتساب (${leadId})!\nالاسم: ${item.sender_name || item.wa_id}\nالرسالة: ${item.text.slice(0, 160)}\nالمسؤول: ${closerName} (${closerId}) | الباقة: ${pkgTxt}\nحالة الإرسال: ${delivery}`,
-              }),
-            });
-          } catch (_) {}
-        }
+
         handled.push({ conversation_id: convId, lead_id: leadId, detected_intent: intent, business_type: bizType, assigned_closer_id: closerId, recommended_package_id: pkgId, ai_disclosed: true, reply_ar: replyAr, delivery_status: delivery });
       }
       return jsonRes({ status: 'accepted', verified: true, handled });
@@ -3243,19 +3298,21 @@ export async function onRequest(context) {
       }
       else if (low === '/sales' || low === '/finance') {
         const leads = await getAllLeads(env);
-        replyAr = `💰 تقرير مصطفى (CFO): الكاش المحصل المؤكد = 0.00 ج.م | العملاء الدافعون = 0/6 | فرص CRM = ${leads.length} | مصروفات الإعلانات والسحابة = 0.00 ج.م.`;
+        const ledger = await readFinancialReceipts(db, nowCairo().slice(0,7));
+        const actual = ledger.status === 'FOUNDER_RECONCILED' ? ledger.recorded_totals : null;
+        replyAr = `💰 تقرير مصطفى (CFO): الكاش المحصل المؤكد = ${actual ? actual.collected_cash_egp + ' ج.م' : 'غير متاح'} | العملاء الدافعون = ${actual?.paid_cases ?? 'غير متاح'} | هدف الشهر ٦ عملاء | سجلات CRM = ${leads.length}.`;
       }
       else if (low === '/followers' || low === '/sync_followers') {
         const p2Token = env?.P2TECH_PAGE_ACCESS_TOKEN || env?.P2TECH_DRAFT_PAGE_ACCESS_TOKEN;
         if (low === '/sync_followers' && p2Token) {
           const check = await verifyP2TechPageIdentity(p2Token);
-          if (check.ok && db) {
+          if (check.ok && db && Number.isSafeInteger(check.followers_count)) {
             await db.prepare('INSERT INTO p2tech_page_metrics (id, page_id, page_name, followers_count, fan_count, data_source, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-              .bind(uid('PMET'), NEW_P2TECH_PAGE_ID, check.page_name, check.followers_count, check.fan_count, 'telegram_p2tech_sync', nowCairo()).run().catch(() => {});
+              .bind(uid('PMET'), NEW_P2TECH_PAGE_ID, check.page_name, check.followers_count, check.fan_count, 'telegram_verified_p2tech_sync', nowCairo()).run().catch(() => {});
           }
         }
         const ag = await getAudienceDashboard(env);
-        replyAr = `📈 تقرير عاصم (صفحة P2Tech ${NEW_P2TECH_PAGE_ID}): المتابعون الحاليون = ${ag.kpis.current_followers} | صافي الزيادة = +${ag.kpis.net_new_followers} | هدف الشهر 1 = +100 إلى +300.`;
+        replyAr = `📈 تقرير عاصم (صفحة P2Tech ${NEW_P2TECH_PAGE_ID}): المتابعون الحاليون = ${ag.kpis.current_followers ?? 'غير متاح'} | صافي الزيادة = ${ag.kpis.net_new_followers ?? 'غير متاح'} | هدف الشهر 1 = +100 إلى +300.`;
       }
       else if (low === '/standup' || low === '/meeting') { replyAr = '🎙 موعد اجتماع الـ Standup اليومي: 1:00 ظهراً بتوقيت القاهرة (33 موظف).\nادخل الآن: https://power-to-tech-ai-company.pages.dev/app/'; }
       else if (low === '/plan12' || /(خطة اليوم|خطة العمل|تاسكات الموظفين|تاسكات ال.?33)/i.test(text)) {
@@ -3380,6 +3437,7 @@ export async function onRequest(context) {
 
     return jsonRes({ detail: `Endpoint not found: /api/${path}` }, 404);
   } catch (err) {
+    if (path.startsWith('customer/')) return customerResponse({ detail: 'مساحة العملاء مش متاحة مؤقتًا.' }, 503);
     return jsonRes({ detail: String(err) }, 500);
   }
 }

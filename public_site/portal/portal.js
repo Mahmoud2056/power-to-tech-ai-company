@@ -1,6 +1,5 @@
 /* Power To Tech V7.0 — Isolated Authenticated Customer Workspace (/portal/) */
 (function () {
-  const TOKEN_KEY = 'ptt_customer_token';
   const root = document.getElementById('portalRoot');
 
   const NAV = [
@@ -23,8 +22,7 @@
     ]},
   ];
 
-  let token = '';
-  try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch (_) {}
+  try { localStorage.removeItem('ptt_customer_token'); } catch (_) {}
   let account = null;
   let ws = null;
   let activeView = 'overview';
@@ -38,7 +36,6 @@
 
   async function api(path, opts = {}) {
     const headers = { 'content-type': 'application/json', ...(opts.headers || {}) };
-    if (token) headers['X-Customer-Token'] = token;
     const res = await fetch(`/api/customer/${path}`, { ...opts, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
@@ -46,17 +43,14 @@
   }
 
   async function hydrateSession() {
-    if (!token) { render(); return; }
     try {
       const data = await api('me');
       account = data.account;
       ws = data.workspace;
       activeThreadId = activeThreadId || ws?.inbox?.[0]?.id || null;
     } catch (_) {
-      token = '';
       account = null;
       ws = null;
-      try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
     }
     render();
   }
@@ -147,7 +141,7 @@
                     <div class="field"><label for="rEmail">${en ? 'Email' : 'البريد الإلكتروني'}</label><input id="rEmail" type="email" dir="ltr" required placeholder="owner@business.eg" /></div>
                     <div class="field"><label for="rPhone">${en ? 'Phone' : 'رقم الموبايل'}</label><input id="rPhone" dir="ltr" placeholder="010xxxxxxxx" /></div>
                   </div>
-                  <div class="field"><label for="rPass">${en ? 'Password (6+ chars)' : 'كلمة المرور (6 أحرف على الأقل)'}</label><input id="rPass" type="password" dir="ltr" autocomplete="new-password" minlength="6" required placeholder="••••••••" /></div>
+                  <div class="field"><label for="rPass">${en ? 'Password (6+ chars)' : 'كلمة المرور (١٢ حرف على الأقل)'}</label><input id="rPass" type="password" dir="ltr" autocomplete="new-password" minlength="12" required placeholder="••••••••" /></div>
                   <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">${en ? 'Create Isolated Workspace' : 'إنشاء مساحة العمل الآن'}</button>
                 </form>
               `}
@@ -171,8 +165,7 @@
       authError = '';
       try {
         const res = await api('login', { method: 'POST', body: JSON.stringify({ email: document.getElementById('lEmail').value, password: document.getElementById('lPass').value }) });
-        token = res.token; account = res.account; ws = res.workspace; activeThreadId = ws?.inbox?.[0]?.id || null;
-        try { localStorage.setItem(TOKEN_KEY, token); } catch (_) {}
+        account = res.account; ws = res.workspace; activeThreadId = ws?.inbox?.[0]?.id || null;
         PTT.toast(isEn() ? 'Signed in to Customer Workspace' : 'تم تسجيل الدخول إلى مساحة العملاء');
         render();
       } catch (err) { authError = err.message; render(); }
@@ -181,9 +174,8 @@
     document.getElementById('demoLoginBtn')?.addEventListener('click', async () => {
       authError = '';
       try {
-        const res = await api('login', { method: 'POST', body: JSON.stringify({ email: 'demo@business.eg', password: 'Demo@2026' }) });
-        token = res.token; account = res.account; ws = res.workspace; activeThreadId = ws?.inbox?.[0]?.id || null;
-        try { localStorage.setItem(TOKEN_KEY, token); } catch (_) {}
+        const res = await api('demo', { method: 'POST' });
+        account = res.account; ws = res.workspace; activeThreadId = ws?.inbox?.[0]?.id || null;
         PTT.toast(isEn() ? 'Demo Customer Workspace opened' : 'تم فتح مساحة التجربة للعملاء (DEMO)');
         render();
       } catch (err) { authError = err.message; render(); }
@@ -205,8 +197,7 @@
             password: document.getElementById('rPass').value,
           }),
         });
-        token = res.token; account = res.account; ws = res.workspace; activeThreadId = ws?.inbox?.[0]?.id || null;
-        try { localStorage.setItem(TOKEN_KEY, token); } catch (_) {}
+        account = res.account; ws = res.workspace; activeThreadId = ws?.inbox?.[0]?.id || null;
         PTT.toast(isEn() ? 'Workspace created successfully!' : 'تم إنشاء مساحة عمل مشروعك بنجاح!');
         render();
       } catch (err) { authError = err.message; render(); }
@@ -598,8 +589,7 @@
 
     const doLogout = async () => {
       try { await api('logout', { method: 'POST' }); } catch (_) {}
-      token = ''; account = null; ws = null;
-      try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
+      account = null; ws = null;
       render();
     };
 

@@ -11,10 +11,17 @@
     const f=new FormData(form);
     const fields=['business_name','industry','plan_id','contact_value','city'];
     const payload=Object.fromEntries(fields.map(k=>[k,String(f.get(k)||'').trim()]));
+    const campaign=new URLSearchParams(location.search);
+    for(const key of ['utm_source','utm_medium','utm_campaign','utm_content']) {
+      const value=campaign.get(key);
+      if(value && /^[a-z0-9_.-]{1,80}$/i.test(value)) payload[key]=value;
+    }
+    const referral=campaign.get('ref');
+    if(referral && /^[a-z0-9_-]{6,32}$/.test(referral)) payload.referral_code=referral;
+    payload.consent=f.get('consent')==='on';
     const key=JSON.stringify(payload);
     if(lastKey!==key){lastKey=key;submissionId=crypto.randomUUID();}
     payload.submission_id=submissionId;
-    payload.consent=f.get('consent')==='on';
     const label=button.textContent;
     button.disabled=true;
     button.textContent=en?'Submitting…':'جارٍ إرسال الطلب…';

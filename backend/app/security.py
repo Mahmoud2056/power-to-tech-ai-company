@@ -92,20 +92,29 @@ def is_emergency_stop_active(conn: sqlite3.Connection) -> bool:
     return get_control(conn, "emergency_stop", "false").lower() == "true"
 
 
+def check_contact_eligibility(lead_row: sqlite3.Row, channel: str) -> tuple[bool, str]:
+    if int(lead_row["suppressed"]) == 1 or lead_row["consent_status"] == "opted_out":
+        return False, "BLOCKED_SUPPRESSED_OR_OPTED_OUT"
+    if lead_row["consent_status"] != "opted_in" or int(lead_row["contact_eligible"]) != 1:
+        return False, "BLOCKED_NO_EXPLICIT_OUTREACH_CONSENT"
+    if not channel or channel != lead_row["contact_channel"]:
+        return False, "BLOCKED_CONSENT_CHANNEL_MISMATCH"
+    return True, "CHANNEL_CONSENT_RECORDED"
+
+
 def check_outreach_compliance(
     conn: sqlite3.Connection,
     lead_row: sqlite3.Row,
     message_ar: str,
+    channel: str,
 ) -> tuple[bool, str]:
     """EMP-029 Reem compliance gate for external communications."""
     if is_emergency_stop_active(conn):
         return False, "BLOCKED_BY_EMERGENCY_STOP: Global emergency stop is active."
 
-    if int(lead_row["suppressed"]) == 1 or lead_row["consent_status"] == "opted_out":
-        return False, "BLOCKED_SUPPRESSED_OR_OPTED_OUT: Recipient declined or is on suppression list."
-
-    if int(lead_row["contact_eligible"]) != 1:
-        return False, "BLOCKED_INELIGIBLE_CHANNEL: Lead contact channel not verified eligible."
+    eligible, reason = check_contact_eligibility(lead_row, channel)
+    if not eligible:
+        return False, reason
 
     injected, patterns = detect_prompt_injection(message_ar)
     if injected:
