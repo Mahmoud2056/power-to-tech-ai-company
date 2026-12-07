@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { onRequest } from '../functions/api/ops/render-test.js';
+globalThis.crypto ||= webcrypto;
+
+function fixtureDb({ stopped = false } = {}) {
+  let receipt = null;
+  return { prepare(sql) { return {
+    run: async () => ({}),
+    bind(...args) { return {
+      first: async () => receipt,
+      run: async () => {
+        if (sql.includes('INSERT OR IGNORE')) {
+          if (receipt || stopped) return { meta: { changes: 0 } };
+          receipt = { status: 'requesting', updated_at: args[1] }; return { meta: { changes: 1 } };
+        }
+        if (sql.startsWith('UPDATE')) receipt = { status: args[0], updated_at: args[1] };
+        return { meta: { changes: 1 } };
+      },
+    }; },
+  }; } };
+}
+const cfg = db => ({ DB: db, FOUNDER_AUTH_TOKEN: 'founder', P2TECH_DRAFT_MODE: 'test',
+  P2TECH_DRAFT_TEST_RUN_ID: 'fixture_run', GITHUB_WORKFLOW_TOKEN: 'github-fixture' });
+function call(env, token, method = 'POST') {
+  return onRequest({ request: new Request('https://example.invalid/api/ops/render-test', { method, headers: { 'x-founder-token': token } }), env });
+}
+test('only authorized founder in test mode can dispatch and repeated requests never dispatch again', async t => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return new Response(null, { status: 204 }); });
+  const env = cfg(fixtureDb());
+  assert.equal((await call(env, 'wrong')).status, 401);
+  assert.equal((await call({ ...env, P2TECH_DRAFT_MODE:'live' }, 'founder')).status, 404);
+  assert.equal((await call(env, 'founder')).status, 202);
+  const repeated = await call(env, 'founder');
+  assert.equal(repeated.status, 200);
+  assert.equal((await repeated.json()).replay, true);
+  assert.equal(calls, 1);
+});
+test('emergency stop and missing token prevent dispatch', async t => {
+  t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected dispatch'));
+  assert.equal((await call(cfg(fixtureDb({ stopped: true })), 'founder')).status, 409);
+  assert.equal((await call({ ...cfg(fixtureDb()), GITHUB_WORKFLOW_TOKEN: '' }, 'founder')).status, 503);
+});

@@ -914,6 +914,11 @@
           <p class="small">${en ? 'Shows only messages from the configured test account. Reading does not send a reply.' : 'يعرض رسائل حساب الاختبار المحدد فقط. الفحص لا يرسل ردًا.'}</p>
           <button type="button" class="btn btn-secondary" id="p2MessengerRead">${en ? 'Check test inbox' : 'فحص صندوق الاختبار'}</button>
           <pre id="p2MessengerResult" style="white-space:pre-wrap" aria-live="polite"></pre>
+          <h3>${en ? '2057 review render test' : 'اختبار رندر 2057 للمراجعة'}</h3>
+          <p class="small">${en ? 'Requests one review render without publishing or messaging; check GitHub for completion.' : 'يطلب رندرًا واحدًا للمراجعة بدون نشر أو رسائل؛ راجع GitHub لتأكيد اكتماله.'}</p>
+          <button type="button" class="btn btn-secondary" id="p2RenderCreate">${en ? 'Request test render' : 'طلب رندر تجريبي'}</button>
+          <button type="button" class="btn btn-secondary" id="p2RenderRead">${en ? 'Check request' : 'فحص الطلب'}</button>
+          <pre id="p2RenderResult" style="white-space:pre-wrap" aria-live="polite"></pre>
         </div>
         <div class="alert-banner alert-info" style="margin-bottom:20px;">${PTT.icon('video', 18)}<div><strong>${en ? 'Video review and interactive previews:' : 'فيديو للمراجعة ومعاينات تفاعلية:'}</strong> ${en ? 'GitHub 2057 renders MP4 files for review; the links below are interactive previews. Publication requires approval.' : 'GitHub 2057 بيجهز ملفات MP4 للمراجعة، والروابط أدناه معاينات تفاعلية. النشر يحتاج موافقة.'}</div></div>
         <div class="card" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
@@ -1192,6 +1197,21 @@
       } catch (err) { result.textContent = (isEn() ? 'Test unavailable: ' : 'الاختبار غير متاح: ') + err.message; }
       finally { button.disabled = false; }
     });
+    const renderTestAction = async (method, button) => {
+      const result = document.getElementById('p2RenderResult');
+      button.disabled = true;
+      result.textContent = isEn() ? 'Checking…' : 'جارٍ التحقق…';
+      try {
+        const response = await fetch('/api/ops/render-test', {
+          method, headers: { 'X-Founder-Token': founderToken }, redirect: 'error', signal: AbortSignal.timeout(20000),
+        });
+        const body = await response.json().catch(() => ({}));
+        result.textContent = `HTTP ${response.status}\n` + JSON.stringify(body, null, 2);
+      } catch (err) { result.textContent = (isEn() ? 'Check the receipt before retrying: ' : 'افحص الإيصال قبل إعادة المحاولة: ') + err.message; }
+      finally { button.disabled = false; }
+    };
+    document.getElementById('p2RenderCreate')?.addEventListener('click', (e) => renderTestAction('POST', e.currentTarget));
+    document.getElementById('p2RenderRead')?.addEventListener('click', (e) => renderTestAction('GET', e.currentTarget));
     root.querySelectorAll('[data-marketing-filter]').forEach(b=>b.addEventListener('click',()=>{state.marketingFilter=b.dataset.marketingFilter;render();root.querySelector('[data-marketing-filter="'+state.marketingFilter+'"]')?.focus();}));
     document.getElementById('p2CalendarWeek')?.addEventListener('change',e=>{state.calendarWeek=e.target.value;render();document.getElementById('p2CalendarWeek')?.focus();});
     document.getElementById('p2MeetLinkForm')?.addEventListener('submit', (e) => {
