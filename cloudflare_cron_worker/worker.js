@@ -362,7 +362,7 @@ async function getLiveBriefingMetrics(db) {
       followers = Number(p2Snap.followers_count);
       netNew = followers - Number(p2Base?.followers_count ?? followers);
     }
-    const l = await db.prepare('SELECT COUNT(*) AS cnt FROM leads_runtime').first().catch(() => null);
+    const l = await db.prepare("SELECT COUNT(*) AS cnt FROM leads_runtime WHERE CASE WHEN json_valid(data_json) THEN COALESCE(json_extract(data_json,'$.is_test'),0) ELSE 0 END <> 1").first().catch(() => null);
     if (l) leads = Number(l.cnt || 0);
     const d = await db.prepare('SELECT COUNT(*) AS cnt FROM demos_runtime').first().catch(() => null);
     if (d) demos = Number(d.cnt || 0);

@@ -420,7 +420,7 @@ async function getAllLeads(env) {
   if (!db) return getFallback().leads;
   await ensureD1(db);
   const rows = (await db.prepare('SELECT data_json FROM leads_runtime ORDER BY created_at DESC').all()).results || [];
-  const dynamicLeads = rows.map((r) => JSON.parse(r.data_json));
+  const dynamicLeads = rows.map((r) => JSON.parse(r.data_json)).filter((lead) => lead.is_test !== true);
   return [...dynamicLeads, ...SEED_DATA.leads];
 }
 
@@ -999,7 +999,7 @@ async function buildFivePmReportEdge(env, sendTg = true) {
     cronToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM cron_executions WHERE created_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
     oppsToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM acquisition_opportunities WHERE discovered_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
     pubsToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM social_publications WHERE created_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
-    leadsToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM leads_runtime WHERE created_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
+    leadsToday = Number((await db.prepare("SELECT COUNT(*) AS cnt FROM leads_runtime WHERE created_at LIKE ? AND CASE WHEN json_valid(data_json) THEN COALESCE(json_extract(data_json,'$.is_test'),0) ELSE 0 END <> 1").bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
     demosToday = Number((await db.prepare('SELECT COUNT(*) AS cnt FROM demos_runtime WHERE created_at LIKE ?').bind(likeToday).first().catch(() => ({ cnt: 0 })))?.cnt || 0);
     const qRow = await db.prepare('SELECT recovered_errors FROM daily_quotas WHERE date_cairo = ?').bind(todayStr).first().catch(() => null);
     recoveredErrors = Number(qRow?.recovered_errors || 0);

@@ -91,7 +91,7 @@ export async function conveneEmployeePublishingMeeting(env, { meetingSlot = '08:
       .bind(P2TECH_PAGE_ID).first().catch(() => null);
     if (met?.followers_count != null) followers = Number(met.followers_count);
 
-    const lc = await db.prepare('SELECT COUNT(*) AS cnt FROM leads_runtime').first().catch(() => null);
+    const lc = await db.prepare("SELECT COUNT(*) AS cnt FROM leads_runtime WHERE CASE WHEN json_valid(data_json) THEN COALESCE(json_extract(data_json,'$.is_test'),0) ELSE 0 END <> 1").first().catch(() => null);
     if (lc?.cnt != null) leadsCount = Number(lc.cnt);
   }
 
