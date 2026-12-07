@@ -165,7 +165,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         signedInboundTimestamp: Number(ev.timestamp),
       }).catch(() => {}));
     }
-  } else if (channel === 'whatsapp' && (env.P2TECH_WA_AI_ENABLED === 'true' || env.P2TECH_WA_AUTO_REPLY === 'live_approved')) {
+  } else if (channel === 'whatsapp' && env.P2TECH_SCOPE_WHATSAPP_ENABLED === 'true' && (env.P2TECH_WA_AI_ENABLED === 'true' || env.P2TECH_WA_AUTO_REPLY === 'live_approved')) {
     for (const entry of payload.entry || []) {
       for (const ch of entry.changes || []) {
         const val = ch?.value || {};

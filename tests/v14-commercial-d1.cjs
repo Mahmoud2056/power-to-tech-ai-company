@@ -217,6 +217,10 @@ const origin = 'https://fixture.invalid';
       VALUES ('different-tenant','foreign-privacy','COR-FOREIGN','privacy','private foreign source',?,'EMP-024','internal_task',100,?,1,'test',?)`)
       .bind(POLICY_RULES.privacy,stamp,stamp).run();
     env.GEMINI_API_KEY='fixture-model';
+    Object.assign(env,{ P2TECH_GEMINI_METER:'enforce', P2TECH_GEMINI_DAILY_ATTEMPTS:'30',
+      P2TECH_GEMINI_ZERO_COST_MODELS:'gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.6-flash',
+      P2TECH_GEMINI_ZERO_COST_ATTESTED:'true' });
+    await DB.prepare("UPDATE system_controls SET value='false' WHERE key='emergency_stop'").run();
     let seenPrompt='';
     globalThis.fetch=async (input,init) => {
       assert.equal(new URL(input).hostname,'generativelanguage.googleapis.com');
@@ -237,6 +241,7 @@ const origin = 'https://fixture.invalid';
     assert.equal(corrected.output.founder_policies.find(row=>row.rule_key==='privacy').effect,'reduced_prompt_context');
     const other=await (await run('tasks',{assigned_employee_id:'EMP-015',objective:'راجع حالة تجريبية مختلفة'})).json();
     assert.deepEqual(other.output.founder_policies,[]);
+    await DB.prepare('DELETE FROM p2tech_provider_requests').run();
     const { fetchGemini } = await load('functions/_gemini-meter.js');
     const meterEnv={...env,P2TECH_GEMINI_METER:'enforce',P2TECH_GEMINI_DAILY_ATTEMPTS:'3',
       P2TECH_GEMINI_ZERO_COST_MODELS:'gemini-3.5-flash-lite',P2TECH_GEMINI_ZERO_COST_ATTESTED:'true'};

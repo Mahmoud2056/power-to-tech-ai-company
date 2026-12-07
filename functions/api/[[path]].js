@@ -2567,32 +2567,7 @@ export async function onRequest(context) {
 
     // Server-side Voice Abstraction (Section 16 — NEVER exposes long-lived GEMINI_API_KEY!)
     if (path === 'voice/ephemeral-token' && method === 'POST') {
-      if (geminiMeterEnabled(env)) {
-        return jsonRes({ mode:'fallback_hybrid_voice',reason:'streaming_usage_cannot_be_metered_by_pages' });
-      }
-      if (!env || !env.GEMINI_API_KEY) {
-        return jsonRes({
-          mode: 'fallback_hybrid_voice',
-          live_model: 'gemini-3.8-live',
-          reason: 'GEMINI_API_KEY secret not set in Cloudflare; using zero-cost studio clips + Browser ar-EG mic/TTS.',
-        });
-      }
-      try {
-        const expireTime = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-        const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
-        const r = await fetch('https://generativelanguage.googleapis.com/v1alpha/auth_tokens', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-goog-api-key':env.GEMINI_API_KEY },
-          body: JSON.stringify({ uses: 1, expire_time: expireTime, new_session_expire_time: newSessionExpireTime }),
-        });
-        const j = await r.json().catch(() => ({}));
-        if (r.ok && j.name) {
-          return jsonRes({ mode: 'gemini_live_ephemeral', live_model: 'gemini-3.8-live', api_version: 'v1beta', token_name: j.name, expires_at: expireTime });
-        }
-        return jsonRes({ mode: 'fallback_hybrid_voice', live_model: 'gemini-3.8-live', reason: `Ephemeral token HTTP ${r.status}` });
-      } catch (e) {
-        return jsonRes({ mode: 'fallback_hybrid_voice', reason: String(e) });
-      }
+      return jsonRes({ mode:'fallback_hybrid_voice',reason:'streaming_usage_cannot_be_metered_by_pages' });
     }
 
     if (path === 'voice/tts' && method === 'POST') {

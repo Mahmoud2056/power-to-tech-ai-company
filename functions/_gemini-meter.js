@@ -16,7 +16,7 @@ export async function fetchGemini(env, model, init, context = {}) {
   headers.set('x-goog-api-key',env.GEMINI_API_KEY);
   const url = ENDPOINT + model + ':generateContent';
   const request = { ...init, headers, redirect:'error', signal:init.signal || AbortSignal.timeout(15000) };
-  if (!geminiMeterEnabled(env)) return fetch(url,request);
+  if (!geminiMeterEnabled(env)) return denied('PROVIDER_METER_REQUIRED',503);
 
   const authorized = String(env.P2TECH_GEMINI_ZERO_COST_MODELS || '').split(',').map(name=>name.trim());
   const limit = Number(env.P2TECH_GEMINI_DAILY_ATTEMPTS || '');
