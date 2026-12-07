@@ -11,3 +11,9 @@ crons = ["*/15 * * * *"]
 binding = "DB"
 database_name = "power-to-tech-db"
 database_id = "ee132301-7c15-47d7-bfc2-27e55962cbcd"
+
+# Preview builds use the existing isolated, synthetic-data D1 database.
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "p2tech-meeting-preview-db"
+database_id = "b3ac3e76-09cd-4067-a986-22c84b3edcb0"
