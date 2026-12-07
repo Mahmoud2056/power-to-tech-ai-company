@@ -914,6 +914,7 @@
           <p class="small">${en ? 'Shows only messages from the configured test account. Reading does not send a reply.' : 'يعرض رسائل حساب الاختبار المحدد فقط. الفحص لا يرسل ردًا.'}</p>
           <button type="button" class="btn btn-secondary" id="p2MessengerRead">${en ? 'Check test inbox' : 'فحص صندوق الاختبار'}</button>
           <pre id="p2MessengerResult" style="white-space:pre-wrap" aria-live="polite"></pre>
+          <div id="p2MessengerMessages"></div>
           <h3>${en ? '2057 review render test' : 'اختبار رندر 2057 للمراجعة'}</h3>
           <p class="small">${en ? 'Requests one review render without publishing or messaging; check GitHub for completion.' : 'يطلب رندرًا واحدًا للمراجعة بدون نشر أو رسائل؛ راجع GitHub لتأكيد اكتماله.'}</p>
           <button type="button" class="btn btn-secondary" id="p2RenderCreate">${en ? 'Request test render' : 'طلب رندر تجريبي'}</button>
@@ -1183,9 +1184,9 @@
     document.getElementById('p2MetaDraftRead')?.addEventListener('click', (e) => metaDraftAction('post', 'GET', e.currentTarget));
     document.getElementById('p2MetaReelCreate')?.addEventListener('click', (e) => metaDraftAction('reel', 'POST', e.currentTarget));
     document.getElementById('p2MetaReelRead')?.addEventListener('click', (e) => metaDraftAction('reel', 'GET', e.currentTarget));
-    document.getElementById('p2MessengerRead')?.addEventListener('click', async (e) => {
-      const button = e.currentTarget;
+    const checkMessengerTest = async (button) => {
       const result = document.getElementById('p2MessengerResult');
+      const container = document.getElementById('p2MessengerMessages');
       button.disabled = true;
       result.textContent = isEn() ? 'Checking…' : 'جارٍ التحقق…';
       try {
@@ -1193,10 +1194,36 @@
           headers: { 'X-Founder-Token': founderToken }, redirect: 'error', signal: AbortSignal.timeout(15000),
         });
         const body = await response.json().catch(() => ({}));
-        result.textContent = `HTTP ${response.status}\n` + JSON.stringify(body, null, 2);
+        result.textContent = response.ok ? (isEn() ? `${body.messages.length} test messages` : `${body.messages.length} رسائل اختبار`) : `HTTP ${response.status}`;
+        container.replaceChildren();
+        for (const item of body.messages || []) {
+          const card = document.createElement('section'); card.className = 'card';
+          const info = document.createElement('p'); info.textContent = `${item.question || ''}\n${item.state || ''}\n${item.reply || ''}${item.outgoing_id ? `\n${item.outgoing_id}` : ''}`;
+          card.append(info);
+          const makeButton = (label, action) => {
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary'; b.textContent = label;
+            b.addEventListener('click', async () => {
+              b.disabled = true;
+              try {
+                const res = await fetch('/api/ops/messenger-test', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20000),
+                  headers: { 'X-Founder-Token': founderToken, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ mid: item.mid, action, ...(action === 'approve_and_send' ? { approved_reply: item.reply } : {}) }) });
+                const data = await res.json().catch(() => ({}));
+                result.textContent = `HTTP ${res.status}\n` + JSON.stringify(data, null, 2);
+                if (res.ok) await checkMessengerTest(button);
+              } catch (err) { result.textContent = (isEn() ? 'Check the receipt: ' : 'افحص الإيصال: ') + err.message; }
+              finally { b.disabled = false; }
+            });
+            return b;
+          };
+          if (item.state === 'received' || item.state === 'draft') card.append(makeButton(isEn() ? 'Prepare test reply' : 'جهّز رد اختبار', 'founder_test_draft'));
+          if (item.state === 'draft' && item.reply) card.append(makeButton(isEn() ? 'Approve and send to tester' : 'وافق وأرسل للمختبر', 'approve_and_send'));
+          container.append(card);
+        }
       } catch (err) { result.textContent = (isEn() ? 'Test unavailable: ' : 'الاختبار غير متاح: ') + err.message; }
       finally { button.disabled = false; }
-    });
+    };
+    document.getElementById('p2MessengerRead')?.addEventListener('click', (e) => checkMessengerTest(e.currentTarget));
     const renderTestAction = async (method, button) => {
       const result = document.getElementById('p2RenderResult');
       button.disabled = true;

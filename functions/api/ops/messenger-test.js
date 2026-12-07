@@ -30,8 +30,8 @@ export async function onRequest({ request, env }) {
   const method = request.method;
   const approver = await hasKey(request, env.P2TECH_MESSENGER_TEST_APPROVAL_KEY);
   const operator = await hasKey(request, env.P2TECH_MESSENGER_TEST_OPERATOR_KEY);
-  const founderRead = method === 'GET' && await hasFounderKey(request, env.FOUNDER_AUTH_TOKEN);
-  if (!approver && !operator && !founderRead) return json(401);
+  const founder = await hasFounderKey(request, env.FOUNDER_AUTH_TOKEN);
+  if (!approver && !operator && !founder) return json(401);
   const db = env.DB;
   try {
     await openInbox(db);
@@ -44,6 +44,23 @@ export async function onRequest({ request, env }) {
     if (method !== 'POST') return json(405);
     const body = await request.json().catch(() => null);
     if (!body || !/^m_[A-Za-z0-9_:\-.]{1,255}$/.test(body.mid || '')) return json(400);
+    if (body.action === 'founder_test_draft') {
+      if (!founder || !env.P2TECH_MESSENGER_TEST_OPERATOR_KEY) return json(403);
+      const row = await db.prepare(
+        "SELECT question FROM p2tech_messenger_test WHERE mid = ? AND state IN ('received','draft') AND received_ms > ?"
+      ).bind(body.mid, Date.now() - 86400000).first();
+      if (!row?.question) return json(409, { state: 'unavailable' });
+      const route = routeCustomerMessage(row.question);
+      const generated = await generateEmployeeCustomerReply({}, { channel: 'messenger', senderName: 'Test Customer', messageText: row.question, route });
+      const reply = String(generated.replyAr || '').trim().slice(0, 600);
+      if (!reply) return json(503, { state: 'draft_unavailable' });
+      const saved = await db.prepare(
+        "UPDATE p2tech_messenger_test SET reply = ?, category = ?, state = 'draft' WHERE mid = ? AND state IN ('received','draft') AND received_ms > ?"
+      ).bind(reply, route.category, body.mid, Date.now() - 86400000).run();
+      return json(saved.meta.changes === 1 ? 200 : 409, { state: saved.meta.changes === 1 ? 'draft' : 'unavailable',
+        assigned_employee_id: route.employeeId, assigned_employee_name: route.employeeName, category: route.category,
+        reply, model: 'deterministic_test_template', sent: false });
+    }
     if (body.action === 'erase') {
       if (!approver) return json(403);
       const result = await db.prepare(
@@ -86,9 +103,9 @@ export async function onRequest({ request, env }) {
       ).bind(reply, body.category, body.mid).run();
       return json(result.meta.changes === 1 ? 200 : 409, { state: result.meta.changes === 1 ? 'draft' : 'unavailable' });
     }
-    if (body.action !== 'approve_and_send' || !approver) return json(403);
+    if (body.action !== 'approve_and_send' || (!approver && !founder)) return json(403);
     const token = env.P2TECH_MESSENGER_TEST_ACCESS_TOKEN;
-    if (!token || !env.P2TECH_MESSENGER_TEST_OPERATOR_KEY || env.P2TECH_MESSENGER_TEST_OPERATOR_KEY === env.P2TECH_MESSENGER_TEST_APPROVAL_KEY) return json(503);
+    if (!token || !env.P2TECH_MESSENGER_TEST_OPERATOR_KEY || !env.P2TECH_MESSENGER_TEST_APPROVAL_KEY || env.P2TECH_MESSENGER_TEST_OPERATOR_KEY === env.P2TECH_MESSENGER_TEST_APPROVAL_KEY) return json(503);
     const row = await db.prepare(
       "SELECT reply FROM p2tech_messenger_test WHERE mid = ? AND state = 'draft' AND received_ms > ?"
     ).bind(body.mid, Date.now() - 86400000).first();

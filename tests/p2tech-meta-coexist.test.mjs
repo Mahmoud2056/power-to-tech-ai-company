@@ -74,6 +74,30 @@ test('Facebook receipts are signed and scoped to the new Page, never the legacy 
   assert.doesNotMatch(JSON.stringify(env.DB.writes),/SYNTHETIC_PERSONAL|fake-meta|1476777775520022|61597328244287/);
 });
 
+test('signed tester message produces only a test draft without model or CRM writes', async t => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('test message must not call external provider'));
+  const sqls = []; let received = false; let drafted = false;
+  const db = { prepare(sql) { sqls.push(sql); return { run: async () => ({}), bind() { return {
+    first: async () => received ? { question: 'ديمو للمقاسات؟' } : null,
+    run: async () => {
+      if (sql.includes('INSERT OR IGNORE INTO p2tech_messenger_test')) received = true;
+      if (sql.includes("SET category = ?, reply = ?, state = 'draft'")) drafted = true;
+      return { meta: { changes: 1 } };
+    },
+  }; } }; } };
+  const env = envFor({ DB: db, P2TECH_MESSENGER_TEST_MODE:'test', P2TECH_MESSENGER_TEST_PSID:'123456' });
+  const payload = JSON.stringify({ object:'page', entry:[{ id:pageId, messaging:[{
+    sender:{id:'123456'}, recipient:{id:pageId}, timestamp:Date.now(), message:{mid:'m_fixture', text:'P2TECH-TEST ديمو للمقاسات؟'}
+  }] }] });
+  const pending = [];
+  const response = await onRequest({ request:sign('facebook',payload), env, params:{ channel:'facebook' }, waitUntil:p => pending.push(p) });
+  await Promise.all(pending);
+  assert.equal(response.status, 200);
+  assert.equal(received, true);
+  assert.equal(drafted, true);
+  assert.equal(sqls.some(sql => /leads_runtime|p2tech_channel_inbox/i.test(sql)), false);
+});
+
 test('WhatsApp requires the exact new account and phone IDs without recording either', async (t) => {
   t.mock.method(globalThis, 'fetch', () => assert.fail('no network allowed'));
   const env=envFor();

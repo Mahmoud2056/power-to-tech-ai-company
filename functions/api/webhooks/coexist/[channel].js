@@ -1,6 +1,6 @@
 // Candidate coexistence lane. Pinned strictly to verified P2Tech assets.
 // Messenger API Settings identifies this Page by its Graph asset ID, not its public profile URL.
-import { PAGE_ID, captureTestMessages } from '../../../_p2tech-messenger-test.js';
+import { PAGE_ID, captureTestMessages, draftCapturedTestMessage, testEnabled } from '../../../_p2tech-messenger-test.js';
 import { processInboundChannelMessage } from '../../../_p2tech-channels.js';
 const MAX_BYTES = 256 * 1024;
 const textEncoder = new TextEncoder();
@@ -147,6 +147,11 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const msg = ev?.message;
       const text = msg?.text;
       if (!ev?.sender?.id || ev?.recipient?.id !== PAGE_ID || msg?.is_echo || typeof text !== 'string' || !text.trim()) continue;
+      if (testEnabled(env) && ev.sender.id === env.P2TECH_MESSENGER_TEST_PSID && text.startsWith('P2TECH-TEST ')) {
+        scheduleWork(draftCapturedTestMessage(env, msg.mid).catch(() => {}));
+        continue;
+      }
+      if (env.P2TECH_MESSENGER_TEST_MODE === 'test' && env.P2TECH_MESSENGER_AI_ENABLED !== 'true' && env.P2TECH_MESSENGER_AUTO_REPLY !== 'live_approved') continue;
       if (env.P2TECH_MESSENGER_AUTO_REPLY !== 'live_approved' && env.P2TECH_MESSENGER_TEST_PSID && ev.sender.id !== env.P2TECH_MESSENGER_TEST_PSID) {
         continue;
       }

@@ -1,4 +1,5 @@
 export const PAGE_ID = '1476777775520022';
+import { routeCustomerMessage, generateEmployeeCustomerReply } from './_p2tech-channels.js';
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function testEnabled(env) {
@@ -31,4 +32,18 @@ export async function captureTestMessages(payload, env) {
       "INSERT OR IGNORE INTO p2tech_messenger_test (mid, received_ms, question, state) VALUES (?, ?, ?, 'received')"
     ).bind(message.mid, event.timestamp, text.slice(12)).run();
   }
+}
+
+export async function draftCapturedTestMessage(env, mid) {
+  if (!testEnabled(env) || !/^m_[A-Za-z0-9_:\-.]{1,255}$/.test(mid || '')) return false;
+  const row = await env.DB.prepare("SELECT question FROM p2tech_messenger_test WHERE mid = ? AND state = 'received' AND received_ms > ?")
+    .bind(mid, Date.now() - MAX_AGE_MS).first();
+  if (!row?.question) return false;
+  const route = routeCustomerMessage(row.question);
+  const draft = await generateEmployeeCustomerReply({}, { channel: 'messenger', senderName: 'Test Customer', messageText: row.question, route });
+  const reply = String(draft.replyAr || '').trim().slice(0, 600);
+  if (!reply) return false;
+  const result = await env.DB.prepare("UPDATE p2tech_messenger_test SET category = ?, reply = ?, state = 'draft' WHERE mid = ? AND state = 'received' AND received_ms > ?")
+    .bind(route.category, reply, mid, Date.now() - MAX_AGE_MS).run();
+  return result.meta.changes === 1;
 }
