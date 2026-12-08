@@ -22,7 +22,7 @@ export async function onRequest({ request, env }) {
     }
     try {
       const response = await fetch(`https://api.github.com/repos/${VIDEO_RUNNER_REPO}/actions/workflows/${VIDEO_RUNNER_WORKFLOW}`, {
-        method:'GET', redirect:'error', signal:AbortSignal.timeout(10000),
+        method:'GET', redirect:'manual', signal:AbortSignal.timeout(10000),
         headers:{ Authorization:`Bearer ${env.GITHUB_WORKFLOW_TOKEN}`, Accept:'application/vnd.github+json', 'User-Agent':'P2Tech-Studio' },
       });
       return json(200, { status:'github_response', github_http_status:response.status, dispatch_attempted:false });

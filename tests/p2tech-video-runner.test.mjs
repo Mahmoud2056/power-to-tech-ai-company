@@ -10,7 +10,7 @@ test('dispatch requests only a render on the canonical repository', async () => 
     calls++;
     assert.equal(url, 'https://api.github.com/repos/engmahmoud2057-netizen/power-to-tech-ai-company/actions/workflows/cloud_video_studio.yml/dispatches');
     assert.equal(request.method, 'POST');
-    assert.equal(request.redirect, 'error');
+    assert.equal(request.redirect, 'manual');
     assert.deepEqual(JSON.parse(request.body), { ref: 'main' });
     return new Response(null, { status: 204 });
   });
@@ -22,6 +22,7 @@ test('missing token, rejected dispatch and uncertain delivery stay distinct', as
   assert.equal(await requestVideoRender({}, () => assert.fail('network request')), 'github_render_token_not_configured');
   const env = { GITHUB_WORKFLOW_TOKEN: 'fixture' };
   assert.equal(await requestVideoRender(env, () => new Response(null, { status: 403 })), 'github_dispatch_http_403');
+  assert.equal(await requestVideoRender(env, () => new Response(null, { status: 302, headers: { location: 'https://example.invalid/' } })), 'github_dispatch_http_302');
   assert.equal(await requestVideoRender(env, () => { throw new Error('timeout'); }), 'render_request_unconfirmed');
 });
 

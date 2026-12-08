@@ -48,6 +48,7 @@ test('founder-only GitHub diagnostic uses a single read-only request and never r
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     calls++;
     assert.equal(init.method, 'GET');
+    assert.equal(init.redirect, 'manual');
     assert.match(url, /^https:\/\/api\.github\.com\/repos\/engmahmoud2057-netizen\/power-to-tech-ai-company\/actions\/workflows\/cloud_video_studio\.yml$/);
     return new Response(null,{status:403});
   });

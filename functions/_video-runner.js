@@ -9,7 +9,8 @@ export async function requestVideoRender(env, send = fetch) {
   try {
     const response = await send(url, {
       method: 'POST',
-      redirect: 'error',
+      // Manual prevents forwarding the bearer token and works on older compatibility dates.
+      redirect: 'manual',
       signal: AbortSignal.timeout(10000),
       headers: {
         Authorization: `Bearer ${env.GITHUB_WORKFLOW_TOKEN}`,
