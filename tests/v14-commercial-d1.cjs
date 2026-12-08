@@ -224,6 +224,7 @@ const origin = 'https://fixture.invalid';
     let seenPrompt='';
     globalThis.fetch=async (input,init) => {
       assert.equal(new URL(input).hostname,'generativelanguage.googleapis.com');
+      assert.equal(init.redirect,'manual');
       seenPrompt=JSON.parse(init.body).system_instruction.parts[0].text;
       return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'هرتّب تحليل الطلبات داخليًا وأرفق الدليل قبل المراجعة.'}]}}],
         usageMetadata:{promptTokenCount:10,candidatesTokenCount:10,totalTokenCount:20}});
