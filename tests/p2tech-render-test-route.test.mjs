@@ -43,6 +43,13 @@ test('emergency stop and missing token prevent dispatch', async t => {
   assert.equal((await call(cfg(fixtureDb({ stopped: true })), 'founder')).status, 409);
   assert.equal((await call({ ...cfg(fixtureDb()), GITHUB_WORKFLOW_TOKEN: '' }, 'founder')).status, 503);
 });
+test('separate render test run is explicit and preserves the draft scope', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null,{status:204}));
+  const env={...cfg(fixtureDb()),P2TECH_RENDER_TEST_RUN_ID:'render_test_20261208'};
+  const data=await (await call(env,'founder')).json();
+  assert.equal(data.run,'render_test_20261208');
+  assert.equal(env.P2TECH_DRAFT_TEST_RUN_ID,'fixture_run');
+});
 test('founder-only GitHub diagnostic uses a single read-only request and never returns credentials', async t => {
   let calls = 0;
   t.mock.method(globalThis, 'fetch', async (url, init) => {

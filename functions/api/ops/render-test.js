@@ -10,7 +10,9 @@ async function founderAuthorized(request, secret) {
 }
 
 export async function onRequest({ request, env }) {
-  const run = env?.P2TECH_DRAFT_TEST_RUN_ID;
+  // A separate run ID permits a new explicit test without erasing earlier receipts
+  // or changing the Facebook and Messenger test scope.
+  const run = env?.P2TECH_RENDER_TEST_RUN_ID || env?.P2TECH_DRAFT_TEST_RUN_ID;
   if (env?.P2TECH_DRAFT_MODE !== 'test' || !/^[a-zA-Z0-9_-]{8,64}$/.test(run || '') || !env.DB) return json(404, {});
   if (!await founderAuthorized(request, env.FOUNDER_AUTH_TOKEN)) return json(401, {});
   if (!['GET', 'POST'].includes(request.method)) return json(405, {});
