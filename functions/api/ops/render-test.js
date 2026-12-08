@@ -16,6 +16,10 @@ export async function onRequest({ request, env }) {
   if (!['GET', 'POST'].includes(request.method)) return json(405, {});
   if (request.method === 'GET' && new URL(request.url).searchParams.get('diagnose') === 'github') {
     if (!env.GITHUB_WORKFLOW_TOKEN) return json(503, { status:'github_render_token_not_configured' });
+    // Only return a fixed category: never expose any portion of a secret or exception.
+    if (typeof env.GITHUB_WORKFLOW_TOKEN !== 'string' || !/^[\x21-\x7e]+$/.test(env.GITHUB_WORKFLOW_TOKEN)) {
+      return json(200, { status:'github_token_invalid_format', dispatch_attempted:false });
+    }
     try {
       const response = await fetch(`https://api.github.com/repos/${VIDEO_RUNNER_REPO}/actions/workflows/${VIDEO_RUNNER_WORKFLOW}`, {
         method:'GET', redirect:'error', signal:AbortSignal.timeout(10000),
@@ -23,7 +27,10 @@ export async function onRequest({ request, env }) {
       });
       return json(200, { status:'github_response', github_http_status:response.status, dispatch_attempted:false });
     } catch (error) {
-      return json(200, { status: error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'github_timeout' : 'github_network_error', dispatch_attempted:false });
+      const status = error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'github_timeout'
+        : /redirect/i.test(String(error?.message || '')) ? 'github_redirect_error'
+        : error?.name === 'TypeError' ? 'github_type_error' : 'github_network_error';
+      return json(200, { status, dispatch_attempted:false });
     }
   }
   try {

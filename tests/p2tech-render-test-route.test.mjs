@@ -60,3 +60,17 @@ test('founder-only GitHub diagnostic uses a single read-only request and never r
   assert.equal(JSON.stringify(data).includes(env.GITHUB_WORKFLOW_TOKEN),false);
   assert.equal(calls,1);
 });
+test('diagnostic categorizes malformed credentials without a request or exposing them', async t => {
+  t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected network request'));
+  const env={...cfg(fixtureDb()),GITHUB_WORKFLOW_TOKEN:'fixture\nsecret'};
+  const request=new Request('https://example.invalid/api/ops/render-test?diagnose=github',{headers:{'x-founder-token':'founder'}});
+  const data=await (await onRequest({request,env})).json();
+  assert.deepEqual(data,{status:'github_token_invalid_format',dispatch_attempted:false});
+  assert.equal(JSON.stringify(data).includes('fixture'),false);
+});
+test('diagnostic returns a fixed error category and never an exception message', async t => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('secret fixture detail'); });
+  const request=new Request('https://example.invalid/api/ops/render-test?diagnose=github',{headers:{'x-founder-token':'founder'}});
+  const data=await (await onRequest({request,env:cfg(fixtureDb())})).json();
+  assert.deepEqual(data,{status:'github_type_error',dispatch_attempted:false});
+});
